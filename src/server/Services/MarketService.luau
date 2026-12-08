@@ -106,6 +106,10 @@ function MarketService.SellBubbles(_self, player: Player): number
 		player.Character:SetAttribute("Bubbles", Bubbles.encode(current))
 	end
 	Net.fireClient("Notify", player, "sale", `Sold {sold} for {total} Sparks`)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root then
+		Net.fireAllClients("FxEvent", "sell", root.Position)
+	end
 	return total
 end
 

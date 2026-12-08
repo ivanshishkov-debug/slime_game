@@ -101,6 +101,7 @@ local function onCapture(player: Player, targetId: string)
 		end
 		lastCapture[player] = now
 		local speciesId = creature.speciesId
+		Net.fireAllClients("FxEvent", "capture", creature.root.Position, creature.species.color)
 		CreatureService:Despawn(creature.id)
 		store(player, newBubbles)
 
@@ -132,6 +133,7 @@ local function onCapture(player: Player, targetId: string)
 			return
 		end
 		lastCapture[player] = now
+		Net.fireAllClients("FxEvent", "capture", item.part.Position, item.part.Color)
 		ItemService:Despawn(item.uid)
 		store(player, newBubbles)
 	end
@@ -171,6 +173,7 @@ local function onRelease(player: Player, slot: number, aimDirection: Vector3)
 		end
 		creature.root.AssemblyLinearVelocity = velocity
 		creature.lastHopAt = os.clock() + 1 -- дать приземлиться до первого прыжка
+		Net.fireAllClients("FxEvent", "release", position, creature.species.color)
 		store(player, newBubbles)
 		CaptureService.CreatureReleased:Fire(player, creature)
 	else
@@ -183,6 +186,7 @@ local function onRelease(player: Player, slot: number, aimDirection: Vector3)
 			return
 		end
 		store(player, newBubbles)
+		Net.fireAllClients("FxEvent", "release", position, item.part.Color)
 	end
 end
 

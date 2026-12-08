@@ -18,6 +18,7 @@ local Items = require(Shared.Config.Items)
 local Signal = require(Shared.Util.Signal)
 local Diet = require(Shared.Logic.Diet)
 local Hop = require(Shared.Logic.Hop)
+local Net = require(Shared.Net)
 
 local CreatureService = require(script.Parent.CreatureService)
 local ItemService = require(script.Parent.ItemService)
@@ -95,6 +96,11 @@ local function produce(creature: CreatureService.Creature)
 	creature.produceCount = 0
 	CreatureAI.Produced:Fire(creature, resourceId, countToMake)
 	local outputs = if produceHook then produceHook(creature, resourceId, countToMake) else { [resourceId] = countToMake }
+	if next(outputs) then
+		local first = next(outputs)
+		local def = Items[first :: string]
+		Net.fireAllClients("FxEvent", "produce", creature.root.Position, if def then def.color else nil)
+	end
 	for itemId, n in outputs do
 		for _ = 1, n do
 			local spread = Vector3.new(random:NextNumber(-4, 4), 18, random:NextNumber(-4, 4))

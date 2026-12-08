@@ -68,7 +68,7 @@ local Species: { [string]: Types.SpeciesDef } = {
 		jumpsWallsWhenGrumpy = true,
 		hungerPerSecond = BASE_HUNGER_PER_SECOND * 0.9,
 		hop = { height = 8, interval = 3.5, speed = 7 },
-		color = Color3.fromHex("6A4C9C"),
+		color = Color3.fromHex("3E57B8"),
 	},
 }
 

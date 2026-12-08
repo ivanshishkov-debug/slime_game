@@ -321,6 +321,7 @@ local function sellTouched(owner: Player, hit: BasePart)
 		return
 	end
 	ItemService:Despawn(uid)
+	Net.fireAllClients("FxEvent", "sell", hit.Position)
 	local earned = MarketService:Sell(owner, item.itemId, 1)
 	if earned > 0 then
 		notify(owner, "sale", `+{earned} Sparks ({Items[item.itemId].displayName})`)
