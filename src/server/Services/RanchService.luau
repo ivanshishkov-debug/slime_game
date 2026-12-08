@@ -174,8 +174,11 @@ local function persist(player: Player, corral: CorralRuntime)
 		return
 	end
 	local list = {}
-	for _, member in members(corral) do
-		table.insert(list, { speciesId = member.speciesId, hunger = math.floor(member.hunger) })
+	for id in corral.members do
+		local creature = CreatureService:Get(id)
+		if creature then
+			table.insert(list, { speciesId = creature.speciesId, hunger = math.floor(creature.hunger), variant = creature.variant })
+		end
 	end
 	DataService:Update(player, { "ranch", "corrals", tostring(corral.index), "creatures" }, function()
 		return list
@@ -209,13 +212,14 @@ local function addMember(player: Player, corral: CorralRuntime, creature: Creatu
 	creatureHome[creature.id] = { player = player, corral = corral }
 end
 
-local function spawnMember(player: Player, corral: CorralRuntime, speciesId: string, hunger: number)
+local function spawnMember(player: Player, corral: CorralRuntime, speciesId: string, hunger: number, variant: string?)
 	local position = randomInside(corral)
 	local creature = CreatureService:Spawn(speciesId, CFrame.new(position), {
 		state = "Penned",
 		ownerUserId = player.UserId,
 		hunger = hunger,
 		wanderRadius = PENNED_WANDER,
+		variant = variant,
 	})
 	if creature then
 		addMember(player, corral, creature)
@@ -409,7 +413,7 @@ local function onLoaded(player: Player, data: any)
 		if corral then
 			ranch.corrals[index] = corral
 			for _, entry in saved.creatures do
-				spawnMember(player, corral, entry.speciesId, entry.hunger)
+				spawnMember(player, corral, entry.speciesId, entry.hunger, entry.variant)
 			end
 		end
 	end

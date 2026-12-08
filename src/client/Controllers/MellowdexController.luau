@@ -56,7 +56,17 @@ local function sortedSpecies(): { any }
 	return result
 end
 
-local function card(def: any, caught: boolean, order: number)
+local function wildHabit(def: any): string
+	local wild = def.wild
+	if wild and wild.flee then
+		return if wild.flee >= 14 then "runs away" else "shy"
+	elseif wild and wild.curious then
+		return "curious"
+	end
+	return "calm"
+end
+
+local function card(def: any, caught: boolean, order: number, shimmer: boolean)
 	local panel = Theme.panel(list, if caught then C.white else C.panelDark, { LayoutOrder = order })
 	local icon = Theme.cube(panel, if caught then def.color else C.gray, 64)
 	icon.Position = UDim2.fromOffset(10, 10)
@@ -71,7 +81,7 @@ local function card(def: any, caught: boolean, order: number)
 	end
 
 	local zone = Zones[def.zoneId]
-	Theme.label(panel, if caught then def.displayName else "???", 22, {
+	Theme.label(panel, if caught then def.displayName .. (if shimmer then " ✦" else "") else "???", 22, {
 		Position = UDim2.fromOffset(84, 8),
 		Size = UDim2.new(1, -92, 0, 26),
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -81,7 +91,7 @@ local function card(def: any, caught: boolean, order: number)
 		local food = Items[def.favoriteFood]
 		local resource = Items[def.resourceId]
 		lines = {
-			`{def.temperament} · lives in {if zone then zone.displayName else def.zoneId}`,
+			`{def.temperament} · {wildHabit(def)} · {if zone then zone.displayName else def.zoneId}`,
 			`Eats: {def.diet} · loves {if food then food.displayName else def.favoriteFood}`,
 			`Drops: {if resource then resource.displayName else def.resourceId}`,
 			`Friends: {names(def.likes)}`,
@@ -118,7 +128,7 @@ local function render()
 		if caught then
 			caughtCount += 1
 		end
-		card(def, caught, order)
+		card(def, caught, order, entry ~= nil and entry.shimmer == true)
 	end
 	progress.Text = `Caught {caughtCount} / {total}`
 end

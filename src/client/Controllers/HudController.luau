@@ -57,7 +57,7 @@ local toastCounter = 0
 
 local function slotKey(slot: any): string
 	if slot.kind == "creature" then
-		return `c:{slot.speciesId}`
+		return `c:{slot.speciesId}:{slot.variant or ""}`
 	elseif slot.kind == "item" then
 		return `i:{slot.itemId}:{slot.count}`
 	end
@@ -90,6 +90,16 @@ local function fillSlot(button: TextButton, slot: any)
 			eye.Size = UDim2.fromScale(0.1, 0.16)
 			eye.ZIndex = 3
 			eye.Parent = cube
+		end
+		if slot.variant == "shimmer" then
+			local star = Theme.outlinedLabel(content, "✦", 16, {
+				Name = "Shimmer",
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, -2, 0, 0),
+				Size = UDim2.fromOffset(18, 18),
+				ZIndex = 4,
+			})
+			star.TextColor3 = Color3.fromHex("FFE27A")
 		end
 	else
 		Theme.outlinedLabel(content, `×{slot.count}`, 15, {

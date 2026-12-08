@@ -166,6 +166,37 @@ local function build(speciesId: string): Model
 	return model
 end
 
+-- Редкий вариант «shimmer»: светлее, глянцевее, золотые искры и свечение.
+local SHIMMER_GOLD = Color3.fromHex("FFE27A")
+function CreatureModels.applyVariant(model: Model, variant: string)
+	if variant ~= "shimmer" then
+		return
+	end
+	local shell = model:FindFirstChild("Shell") :: BasePart?
+	local body = model.PrimaryPart
+	if shell == nil or body == nil then
+		return
+	end
+	shell.Color = shell.Color:Lerp(SHIMMER_GOLD, 0.35)
+	shell.Reflectance = 0.3
+	local sparkles = Instance.new("ParticleEmitter")
+	sparkles.Name = "Shimmer"
+	sparkles.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparkles.Color = ColorSequence.new(SHIMMER_GOLD)
+	sparkles.LightEmission = 1
+	sparkles.Rate = 8
+	sparkles.Lifetime = NumberRange.new(0.6, 1.2)
+	sparkles.Speed = NumberRange.new(0.5, 1.5)
+	sparkles.SpreadAngle = Vector2.new(180, 180)
+	sparkles.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) })
+	sparkles.Parent = shell
+	local glow = Instance.new("PointLight")
+	glow.Color = SHIMMER_GOLD
+	glow.Range = 10
+	glow.Brightness = 1.2
+	glow.Parent = shell
+end
+
 function CreatureModels.get(speciesId: string): Model
 	local template = templates[speciesId]
 	if template == nil then

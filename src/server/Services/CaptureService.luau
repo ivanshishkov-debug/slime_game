@@ -113,6 +113,7 @@ local function onCapture(player: Player, targetId: string)
 			kind = "creature",
 			speciesId = creature.speciesId,
 			hunger = math.floor(creature.hunger),
+			variant = creature.variant,
 		}, W.STACK_MAX)
 		if newBubbles == nil then
 			notify(player, "warning", "Bubbles are full")
@@ -120,6 +121,7 @@ local function onCapture(player: Player, targetId: string)
 		end
 		lastCapture[player] = now
 		local speciesId = creature.speciesId
+		local variant = creature.variant
 		Net.fireAllClients("FxEvent", "capture", creature.root.Position, creature.species.color)
 		CreatureService:Despawn(creature.id)
 		store(player, newBubbles)
@@ -130,6 +132,12 @@ local function onCapture(player: Player, targetId: string)
 				return { seen = true, caught = true }
 			end)
 			notify(player, "discovery", `New Mellow discovered: {Species[speciesId].displayName}!`)
+		end
+		if variant == "shimmer" and not (entry and entry.shimmer) then
+			DataService:Update(player, { "mellowdex", speciesId }, function()
+				return { seen = true, caught = true, shimmer = true }
+			end)
+			notify(player, "discovery", `Rare Shimmer {Species[speciesId].displayName}!`)
 		end
 		DataService:Update(player, { "stats", "caught" }, function(old: number)
 			return old + 1
@@ -189,7 +197,7 @@ local function onRelease(player: Player, slot: number, aimDirection: Vector3)
 		if lob then
 			velocity = lobVelocity(position, lob.position, lob.clearHeight - (position.Y - lob.position.Y))
 		end
-		local creature = CreatureService:Spawn(taken.speciesId, facing, { hunger = taken.hunger, state = "Wild" })
+		local creature = CreatureService:Spawn(taken.speciesId, facing, { hunger = taken.hunger, state = "Wild", variant = taken.variant })
 		if creature == nil then
 			notify(player, "warning", "Too many Mellows here")
 			return

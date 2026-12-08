@@ -18,6 +18,8 @@ local Items = require(Shared.Config.Items)
 local Signal = require(Shared.Util.Signal)
 local Diet = require(Shared.Logic.Diet)
 local Hop = require(Shared.Logic.Hop)
+local Behavior = require(Shared.Logic.Behavior)
+local Players = game:GetService("Players")
 local Net = require(Shared.Net)
 
 local CreatureService = require(script.Parent.CreatureService)
@@ -86,7 +88,7 @@ local function eat(creature: CreatureService.Creature, item: ItemService.WorldIt
 	CreatureService:SetHunger(creature, 0)
 	creature.foodTargetUid = nil
 	creature.produceAt = now + C.PRODUCE_DELAY
-	creature.produceCount = if favorite then C.FAVORITE_FOOD_DROPS else 1
+	creature.produceCount = (if favorite then C.FAVORITE_FOOD_DROPS else 1) * (if creature.variant == "shimmer" then 2 else 1)
 end
 
 local function produce(creature: CreatureService.Creature)
@@ -107,6 +109,43 @@ local function produce(creature: CreatureService.Creature)
 			ItemService:Spawn(itemId, CFrame.new(creature.root.Position + Vector3.new(0, 2, 0)), { velocity = spread })
 		end
 	end
+end
+
+-- Позиции игроков — один раз за тик.
+local playerPositions: { Vector3 } = {}
+
+local function nearestPlayer(position: Vector3): (Vector3?, number)
+	local best, bestDistance = nil, math.huge
+	for _, p in playerPositions do
+		local d = (p - position).Magnitude
+		if d < bestDistance then
+			best, bestDistance = p, d
+		end
+	end
+	return best, bestDistance
+end
+
+-- Дикое существо реагирует на игрока (Logic/Behavior). true — прыжок сделан.
+local function reactToPlayer(creature: CreatureService.Creature, now: number): boolean
+	if creature.state ~= "Wild" or #playerPositions == 0 then
+		return false
+	end
+	local threat, distance = nearestPlayer(creature.root.Position)
+	if threat == nil then
+		return false
+	end
+	local reaction, speed = Behavior.react(creature.species, creature.variant, distance)
+	if reaction == "flee" then
+		if isGrounded(creature, now) and now >= creature.lastHopAt + 0.5 then
+			hop(creature, Behavior.fleeDirection(creature.root.Position, threat, random:NextNumber(-0.6, 0.6)), speed, now)
+			creature.nextHopAt = now + creature.species.hop.interval * 0.4
+		end
+		return true
+	elseif reaction == "approach" and now >= creature.nextHopAt and isGrounded(creature, now) then
+		hop(creature, threat - creature.root.Position, speed, now)
+		return true
+	end
+	return false
 end
 
 local function updateCreature(creature: CreatureService.Creature, dt: number, now: number)
@@ -149,6 +188,9 @@ local function updateCreature(creature: CreatureService.Creature, dt: number, no
 		return
 	end
 
+	if reactToPlayer(creature, now) then
+		return
+	end
 	if now >= creature.nextHopAt and isGrounded(creature, now) then
 		local direction = Hop.wanderDirection(creature.root.Position, creature.home, creature.wanderRadius, random)
 		hop(creature, direction, 1, now)
@@ -157,6 +199,14 @@ end
 
 local function tick(dt: number)
 	local started = os.clock()
+	table.clear(playerPositions)
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root then
+			table.insert(playerPositions, root.Position)
+		end
+	end
 	for _, creature in CreatureService:All() do
 		updateCreature(creature, dt, started)
 	end

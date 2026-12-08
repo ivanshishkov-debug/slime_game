@@ -9,7 +9,7 @@ local Types = require(script.Parent.Parent.Types)
 
 type Slot = Types.BubbleSlot
 
-export type Taken = { kind: "creature", speciesId: string, hunger: number } | { kind: "item", itemId: string }
+export type Taken = { kind: "creature", speciesId: string, hunger: number, variant: string? } | { kind: "item", itemId: string }
 
 local Bubbles = {}
 
@@ -38,7 +38,7 @@ function Bubbles.withInserted(bubbles: { Slot }, capacity: number, entry: Taken,
 		if bubbles[index].kind == "empty" then
 			local result = copy(bubbles)
 			if entry.kind == "creature" then
-				result[index] = { kind = "creature", speciesId = entry.speciesId, hunger = entry.hunger }
+				result[index] = { kind = "creature", speciesId = entry.speciesId, hunger = entry.hunger, variant = entry.variant }
 			else
 				result[index] = { kind = "item", itemId = entry.itemId, count = 1 }
 			end
@@ -57,7 +57,7 @@ function Bubbles.withTaken(bubbles: { Slot }, slotIndex: number): ({ Slot }?, Ta
 	local result = copy(bubbles)
 	if slot.kind == "creature" then
 		result[slotIndex] = { kind = "empty" }
-		return result, { kind = "creature", speciesId = slot.speciesId, hunger = slot.hunger }
+		return result, { kind = "creature", speciesId = slot.speciesId, hunger = slot.hunger, variant = slot.variant }
 	end
 	if slot.count <= 1 then
 		result[slotIndex] = { kind = "empty" }
@@ -73,7 +73,7 @@ function Bubbles.encode(bubbles: { Slot }): string
 	for index, slot in bubbles do
 		local s = slot :: any
 		if s.kind == "creature" then
-			parts[index] = `c:{s.speciesId}`
+			parts[index] = if s.variant then `c:{s.speciesId}:{s.variant}` else `c:{s.speciesId}`
 		elseif s.kind == "item" then
 			parts[index] = `i:{s.itemId}:{s.count}`
 		else
@@ -86,9 +86,10 @@ end
 function Bubbles.decode(text: string): { Slot }
 	local result: { Slot } = {}
 	for _, part in string.split(text, ";") do
+		local creatureId, variant = string.match(part, "^c:([%w_]+):?(%a*)$")
 		local kind, id, count = string.match(part, "^(%a):([%w_]+):?(%d*)$")
-		if kind == "c" and id then
-			table.insert(result, { kind = "creature", speciesId = id, hunger = 0 })
+		if creatureId then
+			table.insert(result, { kind = "creature", speciesId = creatureId, hunger = 0, variant = if variant ~= "" then variant else nil })
 		elseif kind == "i" and id then
 			table.insert(result, { kind = "item", itemId = id, count = tonumber(count) or 1 })
 		else

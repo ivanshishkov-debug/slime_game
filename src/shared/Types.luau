@@ -21,6 +21,7 @@ export type SpeciesDef = {
 	jumpsWallsWhenGrumpy: boolean,
 	hungerPerSecond: number,
 	hop: { height: number, interval: number, speed: number },
+	wild: { flee: number?, fleeSpeed: number?, curious: number? }?, -- поведение в дикой природе (Logic/Behavior)
 	color: Color3,
 }
 
@@ -65,7 +66,7 @@ export type ChordDef = {
 
 -- ===== Данные игрока (схема v1) =====
 
-export type BubbleSlot = { kind: "empty" } | { kind: "creature", speciesId: string, hunger: number } | {
+export type BubbleSlot = { kind: "empty" } | { kind: "creature", speciesId: string, hunger: number, variant: string? } | {
 	kind: "item",
 	itemId: string,
 	count: number,
@@ -90,7 +91,7 @@ export type PlayerData = {
 	upgrades: { [string]: number },
 	unlockedZones: { [string]: boolean },
 	ranch: { corrals: { CorralData } },
-	mellowdex: { [string]: { seen: boolean, caught: boolean } },
+	mellowdex: { [string]: { seen: boolean, caught: boolean, shimmer: boolean? } },
 	lanterns: { [string]: boolean },
 	guideStep: number,
 	stats: { caught: number, sold: number, earned: number },

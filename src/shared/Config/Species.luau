@@ -20,6 +20,7 @@ local Species: { [string]: Types.SpeciesDef } = {
 		jumpsWallsWhenGrumpy = false,
 		hungerPerSecond = BASE_HUNGER_PER_SECOND,
 		hop = { height = 3, interval = 2.5, speed = 6 },
+		wild = { curious = 20 }, -- любопытный: сам подходит к игроку
 		color = Color3.fromHex("8BD17C"),
 	},
 	fizzpip = {
@@ -36,6 +37,7 @@ local Species: { [string]: Types.SpeciesDef } = {
 		jumpsWallsWhenGrumpy = false,
 		hungerPerSecond = BASE_HUNGER_PER_SECOND * 1.15,
 		hop = { height = 6, interval = 1.4, speed = 10 },
+		wild = { flee = 16, fleeSpeed = 1.5 }, -- пугливый: удирает, приманивается Sunberry
 		color = Color3.fromHex("FF8A3D"),
 	},
 	puddlepuff = {
@@ -52,6 +54,7 @@ local Species: { [string]: Types.SpeciesDef } = {
 		jumpsWallsWhenGrumpy = false,
 		hungerPerSecond = BASE_HUNGER_PER_SECOND,
 		hop = { height = 2, interval = 3, speed = 5 },
+		wild = { flee = 9, fleeSpeed = 1.1 }, -- стеснительный: медленно отходит
 		color = Color3.fromHex("7FD3FF"),
 	},
 	thornback = {
@@ -68,6 +71,7 @@ local Species: { [string]: Types.SpeciesDef } = {
 		jumpsWallsWhenGrumpy = true,
 		hungerPerSecond = BASE_HUNGER_PER_SECOND * 0.9,
 		hop = { height = 8, interval = 3.5, speed = 7 },
+		wild = { curious = 14 }, -- ворчун: подходит «разобраться»
 		color = Color3.fromHex("3E57B8"),
 	},
 }

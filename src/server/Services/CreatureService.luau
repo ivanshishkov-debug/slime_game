@@ -7,7 +7,7 @@
 		CreatureService:Spawn(speciesId, cframe, options?) -> Creature?   -- options.zoneId, hunger, state, ownerUserId
 		CreatureService:Despawn(id)
 		CreatureService:Get(id) / :All() / :Count() / :CountWild(zoneId)
-		CreatureService:Serialize(id) -> { speciesId, hunger }?
+		CreatureService:Serialize(id) -> { speciesId, hunger, variant? }?
 		CreatureService:SetHunger(creature, value)
 		CreatureService.Spawned / .Despawned: Signal<Creature>
 ]]
@@ -41,6 +41,7 @@ export type Creature = {
 	wanderRadius: number,
 	hunger: number,
 	escapeAt: number?, -- Escaped: время, когда существо исчезнет
+	variant: string?, -- редкий вариант ("shimmer") или nil
 	-- поля AI
 	nextHopAt: number,
 	lastHopAt: number,
@@ -56,6 +57,7 @@ export type SpawnOptions = {
 	state: CreatureState?,
 	ownerUserId: number?,
 	wanderRadius: number?,
+	variant: string?,
 }
 
 local CreatureService = {
@@ -98,6 +100,10 @@ function CreatureService.Spawn(_self, speciesId: string, cframe: CFrame, options
 	model:SetAttribute("SpeciesId", speciesId)
 	model:SetAttribute("Hunger", math.floor(hunger))
 	model:SetAttribute("State", state)
+	if opts.variant then
+		CreatureModels.applyVariant(model, opts.variant)
+		model:SetAttribute("Variant", opts.variant)
+	end
 	CollectionService:AddTag(model, Tags.CREATURE)
 	CollectionService:AddTag(model, Tags.WAND_TARGET)
 	model.Parent = folder
@@ -117,6 +123,7 @@ function CreatureService.Spawn(_self, speciesId: string, cframe: CFrame, options
 		home = cframe.Position,
 		wanderRadius = opts.wanderRadius or Gameplay.Creature.WANDER_RADIUS,
 		escapeAt = nil,
+		variant = opts.variant,
 		hunger = hunger,
 		nextHopAt = now + math.random() * species.hop.interval,
 		lastHopAt = now,
@@ -164,12 +171,12 @@ function CreatureService.CountWild(_self, zoneId: string): number
 	return n
 end
 
-function CreatureService.Serialize(_self, id: string): { speciesId: string, hunger: number }?
+function CreatureService.Serialize(_self, id: string): { speciesId: string, hunger: number, variant: string? }?
 	local creature = creatures[id]
 	if creature == nil then
 		return nil
 	end
-	return { speciesId = creature.speciesId, hunger = math.floor(creature.hunger) }
+	return { speciesId = creature.speciesId, hunger = math.floor(creature.hunger), variant = creature.variant }
 end
 
 -- Обновляет голод и атрибут модели (атрибут — только при изменении целой части, чтобы не спамить репликацию).
