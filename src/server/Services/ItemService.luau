@@ -30,9 +30,11 @@ export type WorldItem = {
 	part: Part,
 	zoneId: string?,
 	spawnedAt: number,
+	protectedUserId: number?, -- только этот игрок может поймать предмет до protectedUntil
+	protectedUntil: number,
 }
 
-export type SpawnOptions = { zoneId: string?, velocity: Vector3? }
+export type SpawnOptions = { zoneId: string?, velocity: Vector3?, protectFor: number?, protectSeconds: number? }
 
 local CLEANUP_INTERVAL = 15
 
@@ -96,6 +98,8 @@ function ItemService.Spawn(_self, itemId: string, cframe: CFrame, options: Spawn
 		part = part,
 		zoneId = options and options.zoneId,
 		spawnedAt = os.clock(),
+		protectedUserId = options and options.protectFor,
+		protectedUntil = os.clock() + (options and options.protectSeconds or 0),
 	}
 	items[uid] = item
 	count += 1

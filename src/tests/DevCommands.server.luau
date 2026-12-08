@@ -7,6 +7,7 @@
 		workspace:SetAttribute("DevCommand", "zone mossmeadow") -- тестовая зона 140×140 вокруг игрока (спавн существ и еды)
 		workspace:SetAttribute("DevCommand", "hungry")      -- всем существам голод = 100
 		workspace:SetAttribute("DevCommand", "food sunberry 5") -- еда перед игроком
+		workspace:SetAttribute("DevCommand", "shelf mossbun") -- полки 0..8 studs с существом/предметом (цель в прицеле)
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -47,6 +48,39 @@ local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 		volume:SetAttribute("ZoneId", arg)
 		CollectionService:AddTag(volume, Tags.ZONE_VOLUME)
 		volume.Parent = workspace
+		return true
+	end,
+
+	-- Полки на высотах 0..8 studs в 14 studs перед игроком, на каждой — предмет или существо (id из Items/Species).
+	-- Нужны, чтобы цель гарантированно попала в центр прицела без вращения камеры.
+	shelf = function(player, arg)
+		local root = rootOf(player)
+		if root == nil or arg == nil or arg == "" then
+			return false
+		end
+		local old = workspace:FindFirstChild("DevShelves")
+		if old then
+			old:Destroy()
+		end
+		local folder = Instance.new("Folder")
+		folder.Name = "DevShelves"
+		folder.Parent = workspace
+		local flatLook = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z).Unit
+		for index, height in { 0, 2, 4, 6, 8 } do
+			local base = root.Position + flatLook * 14 + root.CFrame.RightVector * (index - 3) * 0.6 + Vector3.new(0, height, 0)
+			local shelf = Instance.new("Part")
+			shelf.Anchored = true
+			shelf.Size = Vector3.new(4, 0.4, 4)
+			shelf.CFrame = CFrame.new(base)
+			shelf.Color = Color3.fromHex("C98B5A")
+			shelf.Parent = folder
+			local spot = CFrame.new(base + Vector3.new(0, 1, 0)) -- ниже следующей полки (шаг 2 studs), иначе физика выталкивает предмет
+			local isSpecies = require(ReplicatedStorage.Shared.Config.Species)[arg] ~= nil
+			local ok = if isSpecies then CreatureService:Spawn(arg, spot) ~= nil else ItemService:Spawn(arg, spot) ~= nil
+			if not ok then
+				return false
+			end
+		end
 		return true
 	end,
 

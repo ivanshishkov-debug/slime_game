@@ -1,20 +1,21 @@
 # CURRENT STATE
 
 **Дата:** 2026-12-08
-**Фаза:** 4 Creature System — ✅ завершена. **Следующая:** Phase 5 Capture System (T5.1–T5.5 в [[TASKS]]).
+**Фаза:** 5 Capture System — ✅ завершена. **Следующая:** Phase 6 Farming (T6.1–T6.6 в [[TASKS]]).
 
 ## Что есть
 - Vault `SlimeWorld/`: GDD, архитектура, ADR 001–009.
 - Код (`src/`, Rojo): загрузчик модулей, `Net` (Remotes + валидация + rate-limit), `Signal`/`Guard`/`RateLimiter`/`PathUtil`, `Types`, `Config/*`, `DataService` (ProfileStore) + `DataController`.
 - Игрок: ввод (ПК/геймпад/тач), бег с выносливостью, камера через плечо + прицел, подсветка цели, палочка в руке, серверная проверка скорости.
 - Существа и предметы: модели из примитивов, реестры, AI-цикл (прыжки, голод, еда, производство ресурса), спавн по зонам `ZoneVolume`, клиентская squash-анимация.
-- Тесты: `ServerScriptService.Tests` — 102/102 в Studio; `selene src` — чисто. Раннер ждёт атрибут `Server.ServicesReady`.
+- Захват: палочка ловит существ/предметы в пузыри (стеки, сохранение), выпуск броском; пузыри у плеча; временный HUD (Sparks, слоты, тосты).
+- Тесты: `ServerScriptService.Tests` — 116/116 в Studio; `selene src` — чисто. Раннер ждёт атрибут `Server.ServicesReady`.
 - Проверено в Studio: загрузка профиля, дельта sparks сервер → клиент, сохранение между сессиями.
 
 ## Окружение
 | Инструмент | Состояние |
 |---|---|
-| Git | ✅ ветка `phase-2-core` (фазы 1–4), `main` — исходный |
+| Git | ✅ ветка `phase-2-core` (фазы 1–5), `main` — исходный |
 | Roblox Studio | ✅; тестовое место «SlimeWorld Test», **Place ID 106098551313782**, личный аккаунт, Team Create вкл., API-доступ вкл. |
 | Rokit 1.2.0 · Rojo 7.7.1 · Wally 0.3.2 · Selene 0.33.0 | ✅ (`~/.rokit/bin`); плагин Rojo в Studio |
 | StyLua 2.6.0 | ⚠️ блокируется Windows Smart App Control — не используется |
@@ -39,4 +40,8 @@
 - Способ закрытия врат зоны — Ф11.
 
 ## Следующий шаг
-T5.1 `CaptureService` → T5.3 `WandController` → T5.2 выпуск → T5.4 пузыри → T5.5 HUD слотов.
+T6.1 `RanchService` → T6.2 загон → T6.4 Harmony → T6.3 кормушка → T6.5 Chord Gems → T6.6 побег.
+
+## Не проверено
+- Удержание захвата с реальным прицеливанием мышью (серверный путь проверен через FireServer), тач/геймпад на устройстве.
+- Глиф «✦» не отображается шрифтом FredokaOne (косметика, Ф10).

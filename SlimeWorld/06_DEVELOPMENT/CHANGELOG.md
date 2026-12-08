@@ -24,3 +24,9 @@
 - CreatureVisualController: squash & stretch через локальный SpecialMesh.
 - Тест-раннер ждёт `ServicesReady`; новые спецификации Diet/Hop/реестров (102 проверки).
 - Замер: 30 существ — тик AI 0.18 мс в среднем.
+
+## 2026-12-08 — Phase 5 Capture System
+- CaptureService: `WandCapture`/`WandRelease` с серверными проверками (дальность +4, кулдаун 0.2 с, загон, защита предмета 1 с), стеки предметов, mellowdex/stats.
+- Клиент: WandController (удержание 0.4 с, слоты 1–4/колесо), BubbleVisualController (пузыри у левого плеча, атрибут `Bubbles` для чужих), временный HudController.
+- `Logic/Bubbles` + спецификация (116 проверок). `WandSelect` убран — активный слот на клиенте.
+- Исправлено: dev-полка спавнила предметы внутрь соседних; пузыри закрывали голову; панель Sparks пряталась под списком игроков.

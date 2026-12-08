@@ -11,7 +11,6 @@ local Remotes: { [string]: RemoteKind } = table.freeze({
 	-- C → S
 	WandCapture = "Event",
 	WandRelease = "Event",
-	WandSelect = "Event",
 	ShopPurchase = "Function",
 	-- S → C
 	DataInit = "Event",

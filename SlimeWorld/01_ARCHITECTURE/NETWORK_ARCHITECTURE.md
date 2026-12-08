@@ -11,9 +11,8 @@
 ## Каталог Remotes (MVP)
 | Имя | Тип | Направление | Аргументы | Лимит | Серверные проверки |
 |---|---|---|---|---|---|
-| `WandCapture` | RemoteEvent | C→S | `targetId: string` | 8/с | цель существует, свободный слот, дистанция ≤ `WAND_RANGE`+2, цель не в чужом загоне |
-| `WandRelease` | RemoteEvent | C→S | `slot: number, aimDir: Vector3` | 8/с | слот занят, aimDir нормализуется, точка выпуска от сервера |
-| `WandSelect` | RemoteEvent | C→S | `slot: number` | 10/с | 1..capacity |
+| `WandCapture` | RemoteEvent | C→S | `targetId: string` (`^[ci]%d+$`) | 8/с | цель существует, свободный/стековый слот, дистанция ≤ дальность палочки + 4, кулдаун 0.2 с, цель не в чужом загоне, предмет не защищён |
+| `WandRelease` | RemoteEvent | C→S | `slot: number, aimDir: Vector3` (‖aimDir‖ ≤ 2) | 8/с | слот 1..8 занят, aimDir нормализуется, точка выпуска от сервера |
 | `ShopPurchase` | RemoteFunction | C→S | `itemId: string` | 2/с | существует, условия, баланс → `{ok, reason}` |
 | `DataInit` | RemoteEvent | S→C | полный снимок данных игрока | — | только владельцу |
 | `DataDelta` | RemoteEvent | S→C | `path: {string}, value: any` | — | только владельцу |

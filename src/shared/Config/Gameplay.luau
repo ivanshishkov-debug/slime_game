@@ -21,16 +21,22 @@ return table.freeze({
 	Wand = table.freeze({
 		BASE_CAPACITY = 4,
 		RANGE = 28,
-		RANGE_TOLERANCE = 2,
+		RANGE_TOLERANCE = 4, -- запас на сетевую задержку при серверной проверке дальности
 		RANGE_UPGRADE_MULTIPLIER = 1.25,
 		STACK_MAX = 20,
-		CAPTURE_COOLDOWN = 0.25,
+		CAPTURE_COOLDOWN = 0.2, -- меньше CAPTURE_HOLD, чтобы сетевой разброс не отклонял честные захваты
 		RELEASE_SPAWN_DISTANCE = 3,
 		RELEASE_PROTECTION = 1, -- сек, пока выпущенный предмет нельзя перехватить
 		AIM_CONE_DEGREES = table.freeze({ Mouse = 6, Gamepad = 12, Touch = 25 }),
 		AIM_UPDATE_HZ = 20,
 		AIM_MAX_LOS_CHECKS = 5,
 		SHOULDER_OFFSET = Vector3.new(1.75, 0.5, 0),
+		CAPTURE_HOLD = 0.4, -- сек удержания на цели до захвата
+		THROW_SPEED = 45,
+		THROW_UP = 12,
+		BUBBLE_SIZE = 1.6,
+		BUBBLE_SPACING = 2.2,
+		BUBBLE_OTHERS_RADIUS = 120, -- пузыри других игроков рисуются ближе этого
 	}),
 
 	Creature = table.freeze({
