@@ -12,6 +12,7 @@ local Remotes: { [string]: RemoteKind } = table.freeze({
 	WandCapture = "Event",
 	WandRelease = "Event",
 	ShopPurchase = "Function",
+	RequestDeliver = "Function", -- (index 1..3) -> { ok, reason? }: сдать заказ рынка
 	DevCommand = "Event", -- только Studio: клиент шлёт dev-команду (сервер в опубликованной игре её игнорирует)
 	-- S → C
 	DataInit = "Event",

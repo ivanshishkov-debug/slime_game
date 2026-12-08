@@ -94,9 +94,10 @@ export type PlayerData = {
 	unlockedZones: { [string]: boolean },
 	ranch: { corrals: { CorralData } },
 	mellowdex: { [string]: { seen: boolean, caught: boolean, shimmer: boolean? } },
+	requests: { { itemId: string, count: number, reward: number } },
 	lanterns: { [string]: boolean },
 	guideStep: number,
-	stats: { caught: number, sold: number, earned: number },
+	stats: { caught: number, sold: number, earned: number, requests: number },
 	settings: { music: number, sfx: number },
 }
 

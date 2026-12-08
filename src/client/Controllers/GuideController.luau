@@ -158,7 +158,8 @@ local function goal(data: any, origin: Vector3): Goal?
 	end
 	-- Путь к Ember Reach: после Gloomwood — купить врата → войти, пока не пойман Emberkin.
 	if data.unlockedZones.gloomwood and not data.unlockedZones.ember then
-		if (Shop.check(data, "gate_ember", 0)) then
+		local canBuy = Shop.check(data, "gate_ember", 0)
+		if canBuy then
 			local target = marketPosition()
 			return if target then { position = target, text = "Buy the Ember Reach Gate" } else nil
 		end

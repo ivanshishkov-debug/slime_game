@@ -118,9 +118,11 @@ end
 
 local function billboard(parent: BasePart, height: number, size: Vector2): TextLabel
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromOffset(size.X, size.Y)
+	-- Размер в studs (Scale): вдали подписи уменьшаются вместе с миром и не наслаиваются друг на друга.
+	gui.Size = UDim2.fromScale(size.X / 26, size.Y / 26)
 	gui.StudsOffset = Vector3.new(0, height, 0)
-	gui.MaxDistance = 120
+	gui.MaxDistance = 140
+	gui.LightInfluence = 0
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1

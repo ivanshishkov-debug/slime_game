@@ -16,6 +16,7 @@ local Config = Shared:WaitForChild("Config")
 local Upgrades = require(Config:WaitForChild("Upgrades"))
 local Items = require(Config:WaitForChild("Items"))
 local Net = require(Shared:WaitForChild("Net"))
+local Requests = require(Shared:WaitForChild("Logic"):WaitForChild("Requests"))
 local Shop = require(Shared:WaitForChild("Logic"):WaitForChild("Shop"))
 
 local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
@@ -23,12 +24,13 @@ local DataController = require(script.Parent.DataController)
 local AimController = require(script.Parent.AimController)
 
 local C = Theme.COLORS
-local TABS = { "Ranch", "Wand", "Gear", "Zone", "Prices" }
+local TABS = { "Ranch", "Wand", "Gear", "Zone", "Orders", "Prices" }
 local TAB_COLORS: { [string]: Color3 } = {
 	Ranch = C.green,
 	Wand = C.blue,
 	Gear = C.pink,
 	Zone = C.purple,
+	Orders = C.pink,
 	Prices = C.yellow,
 }
 local UNLOCK_REASON = "Shop"
@@ -118,6 +120,52 @@ local function upgradeCard(def: any, data: any, order: number)
 	end
 end
 
+-- Заказ рынка: «привези N штук» → награда; кнопка активна, когда в пузырях хватает ресурса.
+local function orderCard(request: any, index: number, data: any)
+	local def = Items[request.itemId]
+	local have = Requests.countIn(data.bubbles, request.itemId)
+	local ready = have >= request.count
+	local card = Theme.panel(list, C.card, { LayoutOrder = index })
+	local icon = Theme.cube(card, def.color, 44)
+	icon.Position = UDim2.fromOffset(10, 10)
+	Theme.label(card, `Deliver {request.count} × {def.displayName}`, 17, {
+		Position = UDim2.fromOffset(64, 8),
+		Size = UDim2.new(1, -72, 0, 24),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextScaled = true,
+	})
+	Theme.label(card, `In bubbles: {have} / {request.count}`, 13, {
+		Position = UDim2.fromOffset(64, 34),
+		Size = UDim2.new(1, -72, 0, 18),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = if ready then C.green else C.muted,
+	})
+	Theme.label(card, `+{request.reward}`, 20, {
+		FontFace = Theme.FONT_HEAVY,
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 12, 1, -10),
+		Size = UDim2.fromOffset(90, 30),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = C.yellow,
+	})
+	local button = Theme.button(card, if ready then "Deliver" else "Need more", if ready then C.green else C.gray, {
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -10, 1, -10),
+		Size = UDim2.fromOffset(130, 36),
+	})
+	if ready then
+		button.Activated:Connect(function()
+			if busy then
+				return
+			end
+			busy = true
+			Net.invokeServer("RequestDeliver", index)
+			busy = false
+			render()
+		end)
+	end
+end
+
 local function priceRow(itemId: string, price: number, order: number)
 	local def = Items[itemId]
 	local row = Theme.panel(list, C.card, { LayoutOrder = order })
@@ -173,6 +221,12 @@ render = function()
 	list.Size = UDim2.new(1, 0, 1, if corralRow.Visible then -98 else -56)
 
 	clear(list)
+	if activeTab == "Orders" then
+		for index, request in data.requests or {} do
+			orderCard(request, index, data)
+		end
+		return
+	end
 	if activeTab == "Prices" then
 		local ids = {}
 		for itemId in prices do
@@ -298,7 +352,7 @@ end
 
 function ShopController.Start(_self)
 	build()
-	for _, key in { "sparks", "upgrades", "ranch", "wandCapacity", "unlockedZones", "mellowdex" } do
+	for _, key in { "sparks", "upgrades", "ranch", "wandCapacity", "unlockedZones", "mellowdex", "requests", "bubbles" } do
 		DataController:Observe(key, function()
 			render()
 		end)

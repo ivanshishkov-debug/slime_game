@@ -32,9 +32,10 @@ local template: Types.PlayerData = {
 		},
 	},
 	mellowdex = {},
+	requests = {}, -- заказы рынка (Logic/Requests), заполняет RequestService
 	lanterns = {},
 	guideStep = 1,
-	stats = { caught = 0, sold = 0, earned = 0 },
+	stats = { caught = 0, sold = 0, earned = 0, requests = 0 },
 	settings = { music = 0.5, sfx = 0.8 },
 }
 
