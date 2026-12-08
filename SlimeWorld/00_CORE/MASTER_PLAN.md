@@ -26,8 +26,8 @@
 |---|---|---|---|
 | 1 | Pre-production | GDD, архитектура, vault, задачи | ✅ done (2026-12-08) |
 | 2 | Core Architecture | Rojo-проект, загрузчик сервисов, Net, DataService | ✅ done (2026-12-08) |
-| 3 | Player | Спринт, камера/прицел, взаимодействие | ⏳ next |
-| 4 | Creatures | Сущность, AI-цикл, голод, спавн | — |
+| 3 | Player | Спринт, камера/прицел, взаимодействие | ✅ done (2026-12-08) |
+| 4 | Creatures | Сущность, AI-цикл, голод, спавн | ⏳ next |
 | 5 | Capture | Bubble Wand, пузыри, выпуск/бросок | — |
 | 6 | Farming | Corral, кормление, Drops, Harmony, Grumpy | — |
 | 7 | Economy | Sparks, рынок, Exchange Bin, магазин | — |

@@ -11,7 +11,11 @@ return table.freeze({
 		STAMINA_REGEN = 15,
 		STAMINA_REGEN_DELAY = 1,
 		GLIDE_FALL_SPEED = 6,
+		STAMINA_RESUME_FRACTION = 0.25, -- после полного истощения бег снова доступен с этой доли
 		SPEED_TOLERANCE = 1.3,
+		SPEED_CHECK_INTERVAL = 0.5,
+		SPEED_STRIKES = 3, -- подряд превышений до записи в лог
+		SPEED_LOG_INTERVAL = 10,
 	}),
 
 	Wand = table.freeze({
@@ -23,7 +27,10 @@ return table.freeze({
 		CAPTURE_COOLDOWN = 0.25,
 		RELEASE_SPAWN_DISTANCE = 3,
 		RELEASE_PROTECTION = 1, -- сек, пока выпущенный предмет нельзя перехватить
-		MOBILE_AIM_CONE_DEGREES = 25,
+		AIM_CONE_DEGREES = table.freeze({ Mouse = 6, Gamepad = 12, Touch = 25 }),
+		AIM_UPDATE_HZ = 20,
+		AIM_MAX_LOS_CHECKS = 5,
+		SHOULDER_OFFSET = Vector3.new(1.75, 0.5, 0),
 	}),
 
 	Creature = table.freeze({

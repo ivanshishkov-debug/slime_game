@@ -1,0 +1,121 @@
+--!strict
+--[[
+	InputController — переводит ввод любого устройства в игровые действия.
+
+	Действия: Capture, Release, Sprint (удержание), NextSlot, PrevSlot, SelectSlot(n), ToggleCursor (Ctrl — свободный курсор).
+	ПК: ЛКМ / ПКМ / Shift / 1–8 / колесо. Геймпад: RT / LT / L3 / RB / LB. Тач: экранные кнопки.
+
+	API:
+		InputController.ActionBegan: Signal<string, number?>  -- action, slot (только для SelectSlot)
+		InputController.ActionEnded: Signal<string>
+		InputController:IsHeld(action) -> boolean
+]]
+
+local ContextActionService = game:GetService("ContextActionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
+
+type Binding = {
+	inputs: { Enum.KeyCode | Enum.UserInputType },
+	touchTitle: string?,
+}
+
+local BINDINGS: { [string]: Binding } = {
+	Capture = { inputs = { Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2 }, touchTitle = "Bubble" },
+	Release = { inputs = { Enum.UserInputType.MouseButton2, Enum.KeyCode.ButtonL2 }, touchTitle = "Release" },
+	Sprint = { inputs = { Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3 }, touchTitle = "Sprint" },
+	NextSlot = { inputs = { Enum.KeyCode.ButtonR1 } },
+	PrevSlot = { inputs = { Enum.KeyCode.ButtonL1 } },
+	ToggleCursor = { inputs = { Enum.KeyCode.LeftControl } },
+}
+
+local SLOT_KEYS: { Enum.KeyCode } = {
+	Enum.KeyCode.One,
+	Enum.KeyCode.Two,
+	Enum.KeyCode.Three,
+	Enum.KeyCode.Four,
+	Enum.KeyCode.Five,
+	Enum.KeyCode.Six,
+	Enum.KeyCode.Seven,
+	Enum.KeyCode.Eight,
+}
+
+local ACTION_PREFIX = "SlimeWorld_"
+
+local InputController = {
+	Name = "InputController",
+	ActionBegan = Signal.new() :: Signal.Signal<string, number?>,
+	ActionEnded = Signal.new() :: Signal.Signal<string>,
+}
+
+local held: { [string]: boolean } = {}
+
+local function setHeld(action: string, state: Enum.UserInputState)
+	if state == Enum.UserInputState.Begin then
+		if not held[action] then
+			held[action] = true
+			InputController.ActionBegan:Fire(action, nil)
+		end
+	elseif state == Enum.UserInputState.End or state == Enum.UserInputState.Cancel then
+		if held[action] then
+			held[action] = false
+			InputController.ActionEnded:Fire(action)
+		end
+	end
+end
+
+function InputController.Init(_self)
+	-- Стандартный хотбар занимает клавиши 1–9; инвентарь у нас — пузыри палочки.
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+end
+
+function InputController.Start(_self)
+	for action, binding in BINDINGS do
+		local actionName = ACTION_PREFIX .. action
+		ContextActionService:BindAction(actionName, function(_, state, input)
+			-- Кнопки мыши — действия только в режиме прицела (курсор зафиксирован).
+			-- При свободном курсоре они остаются камере и UI; отпускание всё равно завершает начатое действие.
+			local isMouseButton = input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.MouseButton2
+			if isMouseButton and UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
+				if state ~= Enum.UserInputState.Begin then
+					setHeld(action, state)
+				end
+				return Enum.ContextActionResult.Pass
+			end
+			setHeld(action, state)
+			return Enum.ContextActionResult.Sink
+		end, binding.touchTitle ~= nil, table.unpack(binding.inputs))
+		if binding.touchTitle then
+			ContextActionService:SetTitle(actionName, binding.touchTitle)
+		end
+	end
+
+	ContextActionService:BindAction(ACTION_PREFIX .. "SelectSlot", function(_, state, input)
+		if state == Enum.UserInputState.Begin then
+			local slot = table.find(SLOT_KEYS, input.KeyCode)
+			if slot then
+				InputController.ActionBegan:Fire("SelectSlot", slot)
+			end
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, table.unpack(SLOT_KEYS))
+
+	ContextActionService:BindAction(ACTION_PREFIX .. "Wheel", function(_, state, input)
+		if state == Enum.UserInputState.Change and input.Position.Z ~= 0 then
+			InputController.ActionBegan:Fire(if input.Position.Z > 0 then "PrevSlot" else "NextSlot", nil)
+		end
+		-- Sink: колесо переключает слоты (зум камеры в режиме прицела не нужен).
+		return Enum.ContextActionResult.Sink
+	end, false, Enum.UserInputType.MouseWheel)
+end
+
+function InputController.IsHeld(_self, action: string): boolean
+	return held[action] == true
+end
+
+return InputController

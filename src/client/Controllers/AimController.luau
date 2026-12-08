@@ -1,0 +1,237 @@
+--!strict
+--[[
+	AimController — камера и прицел палочки.
+
+	Режимы (по последнему устройству ввода):
+	  Mouse   — камера через плечо, курсор зафиксирован в центре, прицел-точка, персонаж смотрит по камере;
+	  Gamepad — камера через плечо без фиксации курсора;
+	  Touch   — обычная камера, авто-прицел по направлению камеры в широком конусе.
+	Цель — объект с тегом WandTarget в конусе и дальности палочки, с прямой видимостью; подсвечивается Highlight.
+
+	API:
+		AimController.TargetChanged: Signal<Instance?>
+		AimController:GetTarget() -> Instance?
+		AimController:PushCursorUnlock(reason) / :PopCursorUnlock(reason)  -- для открытых окон UI
+]]
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Gameplay = require(Shared:WaitForChild("Config"):WaitForChild("Gameplay"))
+local Tags = require(Shared:WaitForChild("Tags"))
+local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
+local AimMath = require(Shared:WaitForChild("Logic"):WaitForChild("AimMath"))
+
+local DataController = require(script.Parent.DataController)
+local InputController = require(script.Parent.InputController)
+
+type AimMode = "Mouse" | "Gamepad" | "Touch"
+
+local W = Gameplay.Wand
+local RENDER_STEP_NAME = "SlimeWorld_Aim"
+local AIM_INTERVAL = 1 / W.AIM_UPDATE_HZ
+
+local AimController = {
+	Name = "AimController",
+	TargetChanged = Signal.new() :: Signal.Signal<Instance?>,
+}
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+local mode: AimMode = if UserInputService.TouchEnabled and not UserInputService.MouseEnabled then "Touch" else "Mouse"
+local unlockReasons: { [string]: boolean } = {}
+local range = W.RANGE
+local target: Instance? = nil
+local aimAccumulator = 0
+
+local highlight = Instance.new("Highlight")
+highlight.Name = "WandTargetHighlight"
+highlight.FillColor = Color3.fromHex("9FE7FF")
+highlight.FillTransparency = 0.75
+highlight.OutlineColor = Color3.new(1, 1, 1)
+highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+
+local crosshair: Frame? = nil
+
+local function modeFromInput(inputType: Enum.UserInputType): AimMode?
+	if inputType == Enum.UserInputType.Touch then
+		return "Touch"
+	elseif string.find(inputType.Name, "Gamepad") then
+		return "Gamepad"
+	elseif inputType == Enum.UserInputType.Keyboard or string.find(inputType.Name, "Mouse") then
+		return "Mouse"
+	end
+	return nil
+end
+
+local function cursorLocked(): boolean
+	return mode == "Mouse" and next(unlockReasons) == nil
+end
+
+local function buildCrosshair()
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "Crosshair"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 5
+
+	local dot = Instance.new("Frame")
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.Position = UDim2.fromScale(0.5, 0.5)
+	dot.Size = UDim2.fromOffset(6, 6)
+	dot.BackgroundColor3 = Color3.new(1, 1, 1)
+	dot.BorderSizePixel = 0
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = dot
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 1.5
+	stroke.Color = Color3.fromHex("3A2E4A")
+	stroke.Parent = dot
+	dot.Parent = gui
+
+	gui.Parent = player:WaitForChild("PlayerGui")
+	crosshair = dot
+end
+
+local function targetPosition(instance: Instance): Vector3?
+	if instance:IsA("Model") then
+		return instance:GetPivot().Position
+	elseif instance:IsA("BasePart") then
+		return instance.Position
+	end
+	return nil
+end
+
+local function hasLineOfSight(origin: Vector3, candidate: Instance, position: Vector3, character: Model): boolean
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	local result = workspace:Raycast(origin, position - origin, params)
+	return result == nil or result.Instance:IsDescendantOf(candidate) or result.Instance == candidate
+end
+
+local function setTarget(newTarget: Instance?)
+	if newTarget == target then
+		return
+	end
+	target = newTarget
+	highlight.Adornee = newTarget
+	highlight.Parent = if newTarget then camera else nil
+	AimController.TargetChanged:Fire(newTarget)
+end
+
+local function selectTarget(character: Model, root: BasePart)
+	local origin: Vector3
+	local direction: Vector3
+	if mode == "Touch" then
+		origin = camera.CFrame.Position
+		direction = camera.CFrame.LookVector
+	else
+		local viewport = camera.ViewportSize
+		local ray = camera:ViewportPointToRay(viewport.X / 2, viewport.Y / 2)
+		origin = ray.Origin
+		direction = ray.Direction
+	end
+
+	local candidates: { AimMath.Candidate } = {}
+	for _, instance in CollectionService:GetTagged(Tags.WAND_TARGET) do
+		if instance:IsDescendantOf(workspace) then
+			local position = targetPosition(instance)
+			if position then
+				table.insert(candidates, { position = position, ref = instance })
+			end
+		end
+	end
+
+	local ranked = AimMath.rank(origin, direction, root.Position, candidates, W.AIM_CONE_DEGREES[mode], range)
+	for index = 1, math.min(#ranked, W.AIM_MAX_LOS_CHECKS) do
+		local candidate = ranked[index]
+		if hasLineOfSight(origin, candidate.ref, candidate.position, character) then
+			setTarget(candidate.ref)
+			return
+		end
+	end
+	setTarget(nil)
+end
+
+local function update(dt: number)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if character == nil or humanoid == nil or root == nil or humanoid.Health <= 0 then
+		setTarget(nil)
+		return
+	end
+
+	local shoulder = mode ~= "Touch" and next(unlockReasons) == nil
+	humanoid.CameraOffset = if shoulder then W.SHOULDER_OFFSET else Vector3.zero
+	humanoid.AutoRotate = not shoulder or humanoid.Sit
+	local locked = cursorLocked()
+	UserInputService.MouseBehavior = if locked then Enum.MouseBehavior.LockCenter else Enum.MouseBehavior.Default
+	UserInputService.MouseIconEnabled = not locked
+	if crosshair then
+		crosshair.Visible = shoulder
+	end
+
+	if shoulder and not humanoid.Sit then
+		local look = camera.CFrame.LookVector
+		local flat = Vector3.new(look.X, 0, look.Z)
+		if flat.Magnitude > 1e-3 then
+			root.CFrame = CFrame.lookAt(root.Position, root.Position + flat)
+		end
+	end
+
+	aimAccumulator += dt
+	if aimAccumulator >= AIM_INTERVAL then
+		aimAccumulator = 0
+		selectTarget(character, root)
+	end
+end
+
+function AimController.Start(_self)
+	buildCrosshair()
+
+	-- Ctrl: свободный курсор (выход из режима прицела) и обратно.
+	InputController.ActionBegan:Connect(function(action)
+		if action == "ToggleCursor" then
+			if unlockReasons.ToggleCursor then
+				unlockReasons.ToggleCursor = nil
+			else
+				unlockReasons.ToggleCursor = true
+			end
+		end
+	end)
+
+	UserInputService.LastInputTypeChanged:Connect(function(inputType)
+		local newMode = modeFromInput(inputType)
+		if newMode then
+			mode = newMode
+		end
+	end)
+
+	DataController:Observe("upgrades", function(upgrades)
+		local upgraded = type(upgrades) == "table" and (upgrades :: any).wand_range ~= nil
+		range = if upgraded then W.RANGE * W.RANGE_UPGRADE_MULTIPLIER else W.RANGE
+	end)
+
+	RunService:BindToRenderStep(RENDER_STEP_NAME, Enum.RenderPriority.Camera.Value + 1, update)
+end
+
+function AimController.GetTarget(_self): Instance?
+	return target
+end
+
+function AimController.PushCursorUnlock(_self, reason: string)
+	unlockReasons[reason] = true
+end
+
+function AimController.PopCursorUnlock(_self, reason: string)
+	unlockReasons[reason] = nil
+end
+
+return AimController
