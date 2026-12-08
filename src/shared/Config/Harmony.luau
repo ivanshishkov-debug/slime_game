@@ -6,6 +6,7 @@ local Types = require(script.Parent.Parent.Types)
 local chords: { Types.ChordDef } = {
 	{ speciesA = "mossbun", speciesB = "fizzpip", resourceId = "sprout_spark_chord" },
 	{ speciesA = "mossbun", speciesB = "puddlepuff", resourceId = "dewdrop_chord" },
+	{ speciesA = "emberkin", speciesB = "boulderbub", resourceId = "hearthstone_chord" },
 }
 
 return table.freeze({

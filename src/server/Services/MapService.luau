@@ -46,6 +46,9 @@ local GLOOM_MIN = Vector3.new(-160, 0, -720) -- Gloomwood: x ∈ [-160, 160], z 
 local GLOOM_MAX = Vector3.new(160, 0, -400)
 local GATE_HALF = 14
 local GATE_Z = -400
+local EMBER_MIN = Vector3.new(432, 0, -160) -- Ember Reach: x ∈ [432, 752], z ∈ [-160, 160]
+local EMBER_MAX = Vector3.new(752, 0, 160)
+local EMBER_GATE_X = 416
 local POND_CENTER = Vector3.new(-280, 0, 264)
 local POND_RADII = Vector2.new(44, 34)
 local FALL_HEIGHT = -100
@@ -54,7 +57,7 @@ local FALL_HEIGHT = -100
 local VOXEL = 4
 local CHUNK = 64 -- studs на чанк WriteVoxels
 local REGION_MIN = Vector3.new(-480, -16, -864)
-local REGION_MAX = Vector3.new(480, 176, 480)
+local REGION_MAX = Vector3.new(864, 176, 480)
 local MAX_HEIGHT = 168
 -- Поверхность Terrain встаёт на ~2 studs выше записанной высоты (замер лучом) — пишем ниже.
 local TERRAIN_LIFT = 2
@@ -64,6 +67,8 @@ local PLAYABLE = {
 	{ -WORLD_HALF, WORLD_HALF, -384, WORLD_HALF }, -- minX, maxX, minZ, maxZ
 	{ GLOOM_MIN.X, GLOOM_MAX.X, GLOOM_MIN.Z, -416 },
 	{ -GATE_HALF, GATE_HALF, -420, -380 }, -- ущелье с вратами
+	{ EMBER_MIN.X, EMBER_MAX.X, EMBER_MIN.Z, EMBER_MAX.Z },
+	{ 380, 444, -GATE_HALF, GATE_HALF }, -- восточное ущелье к Ember Reach
 }
 
 local M = Enum.Material
@@ -79,11 +84,16 @@ local TERRAIN_COLORS: { [Enum.Material]: Color3 } = {
 	[M.Mud] = Color3.fromHex("6D4BA6"),
 	[M.Salt] = Color3.fromHex("8A6CC0"),
 	[M.Basalt] = Color3.fromHex("4B3B6E"),
+	[M.Slate] = Color3.fromHex("4E413D"),
+	[M.CrackedLava] = Color3.fromHex("FF6A2B"),
+	[M.Sandstone] = Color3.fromHex("6A3A2C"),
+	[M.Asphalt] = Color3.fromHex("2F2828"),
 }
 
 local PALETTE = {
 	leaves = { Color3.fromHex("4FAE3A"), Color3.fromHex("5DBB43"), Color3.fromHex("6CC64C"), Color3.fromHex("479F34") },
 	autumn = { Color3.fromHex("E8A33A"), Color3.fromHex("F0C04A"), Color3.fromHex("D9822F") },
+	ashLeaves = { Color3.fromHex("7A3B22"), Color3.fromHex("A24A22"), Color3.fromHex("5A3A30") },
 	gloomLeaves = { Color3.fromHex("8E3FC0"), Color3.fromHex("7433A8"), Color3.fromHex("A851D4") },
 	trunk = { Color3.fromHex("7A5236"), Color3.fromHex("6B4630") },
 	flowers = { Color3.fromHex("FF6B8E"), Color3.fromHex("FFD54A"), Color3.fromHex("FFFFFF"), Color3.fromHex("B08CFF"), Color3.fromHex("FF9248") },
@@ -201,6 +211,8 @@ local function computeLayout()
 	end
 	table.insert(paths, { Vector3.zero, Vector3.new(0, 0, GATE_Z - 20) }) -- к вратам Gloomwood
 	table.insert(paths, { Vector3.new(0, 0, GATE_Z), Vector3.new(0, 0, -640) }) -- тропа через долину
+	table.insert(paths, { Vector3.new(PLOT_RADIUS + PLOT_HALF, 0, 0), Vector3.new(EMBER_GATE_X + 20, 0, 0) }) -- к вратам Ember Reach
+	table.insert(paths, { Vector3.new(EMBER_GATE_X, 0, 0), Vector3.new(700, 0, 0) })
 end
 
 local function pathDistance(point: Vector3): number
@@ -251,6 +263,7 @@ end
 local function surface(x: number, z: number): (number, Enum.Material, boolean)
 	local point = Vector3.new(x, 0, z)
 	local gloom = z < -400
+	local ember = x > 404 and math.abs(z) < 300
 	local inside = playableDistance(x, z)
 	local path = pathDistance(point)
 	local pathFade = smooth((path - 5) / 18)
@@ -258,11 +271,17 @@ local function surface(x: number, z: number): (number, Enum.Material, boolean)
 
 	if inside >= 0 then
 		local radius = math.sqrt(x * x + z * z)
-		local wild = if gloom then 1 else smooth((radius - FLAT_RADIUS) / 70)
+		local wild = if gloom or ember then 1 else smooth((radius - FLAT_RADIUS) / 70)
 		local rolling = math.clamp(noise(x, z, 150, 1.7) + 0.45, 0, 1) ^ 1.5 * 18 + noise(x, z, 45, 3.1) * 2.5
 		height = math.max(rolling, 0) * wild * pathFade
 		-- Предгорья у краёв (кроме троп).
 		height += smooth(1 - inside / 45) ^ 2 * 16 * pathFade
+		if ember then
+			-- Террасы: ровные ступени с короткими склонами.
+			local step = 5
+			local t = height / step
+			height = (math.floor(t) + smooth((t - math.floor(t) - 0.7) / 0.3)) * step
+		end
 	else
 		local out = -inside
 		height = 18 + 100 * (1 - math.exp(-out / 45)) + noise(x, z, 60, 5.3) * 26 + noise(x, z, 22, 7.9) * 7
@@ -275,7 +294,7 @@ local function surface(x: number, z: number): (number, Enum.Material, boolean)
 	height = math.min(height, MAX_HEIGHT)
 
 	-- Материал.
-	if not gloom then
+	if not gloom and not ember then
 		local pond = pondShape(x, z)
 		if pond < 1.35 then
 			if pond < 1 then
@@ -284,8 +303,11 @@ local function surface(x: number, z: number): (number, Enum.Material, boolean)
 			return 0, M.Sand, false
 		end
 	end
-	local rocky = inside < 0 or height > 22
+	local rocky = inside < 0 or height > (if ember then 30 else 22)
 	if rocky then
+		if ember then
+			return height, M.Sandstone, false
+		end
 		if gloom or (z < -390 and math.abs(x) <= GLOOM_MAX.X + 40) then
 			return height, if height > 95 then M.Snow else M.Basalt, false
 		end
@@ -293,6 +315,13 @@ local function surface(x: number, z: number): (number, Enum.Material, boolean)
 	end
 	if gloom then
 		return height, if path < 6 then M.Salt else M.Mud, false
+	end
+	if ember then
+		if path < 6 then
+			return height, M.Asphalt, false
+		end
+		-- Остывающая лава — пятна по шуму (не на тропе).
+		return height, if noise(x, z, 38, 9.4) > 0.28 then M.CrackedLava else M.Slate, false
 	end
 	if math.sqrt(x * x + z * z) < HUB_RADIUS then
 		return height, M.Cobblestone, false
@@ -611,8 +640,11 @@ local function buildMeadow()
 	local span = WORLD_HALF * 2
 	wall(Vector3.new(0, 100, WORLD_HALF + 1), Vector3.new(span, 200, 2))
 	wall(Vector3.new(-WORLD_HALF - 1, 100, 0), Vector3.new(2, 200, span))
-	wall(Vector3.new(WORLD_HALF + 1, 100, 0), Vector3.new(2, 200, span))
 	local side = (WORLD_HALF - GATE_HALF) / 2
+	-- Восточная стена — с проходом к ущелью Ember Reach.
+	for _, sign_ in { -1, 1 } do
+		wall(Vector3.new(WORLD_HALF + 1, 100, sign_ * (GATE_HALF + side)), Vector3.new(2, 200, WORLD_HALF - GATE_HALF))
+	end
 	for _, sign_ in { -1, 1 } do
 		wall(Vector3.new(sign_ * (GATE_HALF + side), 100, -385), Vector3.new(WORLD_HALF - GATE_HALF, 200, 2))
 	end
@@ -708,6 +740,101 @@ local function buildGloomwood()
 	end, busy)
 end
 
+-- ===== Ember Reach =====
+
+-- Обугленное дерево: тёмный ствол, редкая пепельно-рыжая крона.
+local function ashTree(position: Vector3, scale: number)
+	local base = onGround(position)
+	local trunkHeight = 8 * scale
+	cylinder("Trunk", base - Vector3.new(0, 0.5, 0), trunkHeight + 0.5, 1.3 * scale, Color3.fromHex("2B2220"), M.Wood).CanCollide = true
+	local crown = base + Vector3.new(0, trunkHeight + 1.5 * scale, 0)
+	for _ = 1, random:NextInteger(2, 3) do
+		local offset = Vector3.new(random:NextNumber(-2.5, 2.5), random:NextNumber(-1, 2), random:NextNumber(-2.5, 2.5)) * scale
+		local size = random:NextNumber(4, 6) * scale
+		blob("Leaves", crown + offset, Vector3.new(size, size * 0.7, size), pick(PALETTE.ashLeaves), M.LeafyGrass)
+	end
+end
+
+-- Тлеющий выход жара: светящаяся «капля» в каменном кольце, тёплый свет.
+local function emberVent(position: Vector3)
+	local base = onGround(position)
+	for i = 1, 5 do
+		local angle = i / 5 * math.pi * 2
+		blob("VentStone", base + Vector3.new(math.cos(angle) * 1.6, 0.3, math.sin(angle) * 1.6), Vector3.new(1.4, 0.9, 1.2), Color3.fromHex("3A2F2C"), M.Slate)
+	end
+	local glow = blob("VentGlow", base + Vector3.new(0, 0.2, 0), Vector3.new(2.4, 0.8, 2.4), Color3.fromHex("FF7A2E"), M.Neon)
+	glow.CastShadow = false
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromHex("FF8A3D")
+	light.Range = 14
+	light.Brightness = 1.4
+	light.Parent = glow
+end
+
+local function buildEmber()
+	local center = (EMBER_MIN + EMBER_MAX) / 2
+	local width = EMBER_MAX.X - EMBER_MIN.X
+	local depth = EMBER_MAX.Z - EMBER_MIN.Z
+	wall(Vector3.new(center.X, 100, EMBER_MIN.Z - 1), Vector3.new(width, 200, 2))
+	wall(Vector3.new(center.X, 100, EMBER_MAX.Z + 1), Vector3.new(width, 200, 2))
+	wall(Vector3.new(EMBER_MAX.X + 1, 100, 0), Vector3.new(2, 200, depth))
+	for _, z in { -GATE_HALF - 1, GATE_HALF + 1 } do
+		wall(Vector3.new(EMBER_GATE_X, 100, z), Vector3.new(40, 200, 2)) -- стенки ущелья
+	end
+	-- Стенка долины слева от ущелья (между хребтом и долиной), кроме прохода.
+	local sideLength = (depth / 2) - GATE_HALF
+	for _, sign_ in { -1, 1 } do
+		wall(Vector3.new(EMBER_MIN.X - 1, 100, sign_ * (GATE_HALF + sideLength / 2)), Vector3.new(2, 200, sideLength))
+	end
+	zoneVolume("ember", center, width - 20, depth - 20)
+
+	local gate = part({
+		Name = "EmberGate",
+		Size = Vector3.new(2, 20, GATE_HALF * 2),
+		Position = Vector3.new(EMBER_GATE_X, 10, 0),
+		Color = Color3.fromHex("FF8A3D"),
+		Material = M.ForceField,
+		Transparency = 0.2,
+	}, world)
+	gate:SetAttribute("RequiresUpgrade", "gate_ember")
+	CollectionService:AddTag(gate, Tags.GATE)
+	for _, z in { -GATE_HALF - 1.5, GATE_HALF + 1.5 } do
+		cylinder("GatePillar", Vector3.new(EMBER_GATE_X, -1, z), 24, 3, Color3.fromHex("5A4A44"), M.Slate, world)
+		blob("GateOrb", Vector3.new(EMBER_GATE_X, 24.5, z), Vector3.one * 3, Color3.fromHex("FF8A3D"), M.Neon)
+	end
+	sign("Ember Reach Gate — buy in Shop", Vector3.new(EMBER_GATE_X - 30, 0, GATE_HALF + 10), world)
+	sign("Ember Reach →", Vector3.new(PLOT_RADIUS + PLOT_HALF + 20, 0, 10), world)
+
+	-- Ориентир: спящий вулкан у дальнего края — конус из цилиндров Terrain, светящийся кратер.
+	local volcano = Vector3.new(EMBER_MAX.X - 70, 0, -95)
+	for layer = 0, 9 do
+		local radius = 52 - layer * 4.8
+		local y = layer * 8
+		workspace.Terrain:FillCylinder(CFrame.new(volcano + Vector3.new(0, y + 4, 0)), 8, radius, M.Sandstone)
+	end
+	workspace.Terrain:FillCylinder(CFrame.new(volcano + Vector3.new(0, 80, 0)), 6, 9, M.CrackedLava)
+	local crater = blob("CraterGlow", volcano + Vector3.new(0, 84, 0), Vector3.new(16, 3, 16), Color3.fromHex("FF7A2E"), M.Neon)
+	crater.CastShadow = false
+	local smoke = Instance.new("Smoke")
+	smoke.Color = Color3.fromHex("6B5F5A")
+	smoke.Opacity = 0.35
+	smoke.RiseVelocity = 6
+	smoke.Size = 12
+	smoke.Parent = crater
+
+	local function busy(point: Vector3): boolean
+		return math.abs(point.Z) < 10 or playableDistance(point.X, point.Z) < 10
+	end
+	local margin = 10
+	scatter(EMBER_MIN.X + margin, EMBER_MAX.X - margin, EMBER_MIN.Z + margin, EMBER_MAX.Z - margin, 30, function(position)
+		ashTree(position, random:NextNumber(0.9, 1.4))
+	end, busy)
+	scatter(EMBER_MIN.X + margin, EMBER_MAX.X - margin, EMBER_MIN.Z + margin, EMBER_MAX.Z - margin, 22, emberVent, busy)
+	scatter(EMBER_MIN.X + margin, EMBER_MAX.X - margin, EMBER_MIN.Z + margin, EMBER_MAX.Z - margin, 26, function(position)
+		boulder(position, M.Sandstone)
+	end, busy)
+end
+
 local function buildSky()
 	-- Море до горизонта: мир — остров.
 	part({ Name = "Ocean", Size = Vector3.new(6000, 1, 6000), Position = Vector3.new(0, -10, -160), Color = Color3.fromHex("2E8FD6"), Material = M.Glass, Transparency = 0.15, CanQuery = false, CastShadow = false }, world)
@@ -788,6 +915,7 @@ function MapService.Init(_self)
 	buildHub()
 	buildPlots()
 	buildGloomwood()
+	buildEmber()
 	buildSky()
 	world.Parent = workspace
 	pcall(function()

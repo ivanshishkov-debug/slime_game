@@ -64,9 +64,9 @@ local function marketPosition(): Vector3?
 	return counter and counter.Position
 end
 
-local function gatePosition(): Vector3?
+local function gatePosition(name: string?): Vector3?
 	local world = workspace:FindFirstChild("World")
-	local gate = world and world:FindFirstChild("GloomwoodGate") :: BasePart?
+	local gate = world and world:FindFirstChild(name or "GloomwoodGate") :: BasePart?
 	return gate and gate.Position
 end
 
@@ -155,6 +155,16 @@ local function goal(data: any, origin: Vector3): Goal?
 	elseif not (data.mellowdex.thornback and data.mellowdex.thornback.caught) then
 		local target = gatePosition()
 		return if target then { position = target, text = "Gloomwood" } else nil
+	end
+	-- Путь к Ember Reach: после Gloomwood — купить врата → войти, пока не пойман Emberkin.
+	if data.unlockedZones.gloomwood and not data.unlockedZones.ember then
+		if (Shop.check(data, "gate_ember", 0)) then
+			local target = marketPosition()
+			return if target then { position = target, text = "Buy the Ember Reach Gate" } else nil
+		end
+	elseif data.unlockedZones.ember and not (data.mellowdex.emberkin and data.mellowdex.emberkin.caught) then
+		local target = gatePosition("EmberGate")
+		return if target then { position = target, text = "Ember Reach" } else nil
 	end
 	if canBuySomething(data) then
 		local target = marketPosition()

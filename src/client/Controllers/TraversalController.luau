@@ -15,6 +15,7 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Tags = require(Shared:WaitForChild("Tags"))
 local Gameplay = require(Shared:WaitForChild("Config"):WaitForChild("Gameplay"))
+local Upgrades = require(Shared:WaitForChild("Config"):WaitForChild("Upgrades"))
 
 local DataController = require(script.Parent.DataController)
 
@@ -32,7 +33,8 @@ local function ownsGate(gate: Instance): boolean
 		return false
 	end
 	local data = DataController:Get()
-	if required == "gate_gloomwood" and data and data.unlockedZones.gloomwood then
+	local def = Upgrades[required]
+	if def and def.unlocksZone and data and data.unlockedZones[def.unlocksZone] then
 		return true
 	end
 	return owned[required] == true

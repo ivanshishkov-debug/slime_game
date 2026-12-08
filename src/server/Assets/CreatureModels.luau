@@ -25,6 +25,8 @@ local SIZES: { [string]: number } = {
 	fizzpip = 2.5,
 	puddlepuff = 2.8,
 	thornback = 3.6,
+	emberkin = 2.6,
+	boulderbub = 4.2,
 }
 
 local function piece(model: Model, body: BasePart, name: string, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material?, transparency: number?): Part
@@ -160,6 +162,35 @@ local function build(speciesId: string): Model
 		for _, side in { -1, 1 } do
 			local x, y = side * 0.19, 0.22
 			piece(model, body, "Brow", Vector3.new(0.18, 0.04, 0.05) * size, CFrame.new(x * size, y * size, surfaceZ(size, x, y) + 0.02 * size) * CFrame.Angles(0, 0, math.rad(side * 20)), INK)
+		end
+	elseif speciesId == "emberkin" then
+		-- Уголёк: тёмно-красное глянцевое тело, светящиеся «трещинки», огонёк-хохолок.
+		shell.Reflectance = 0.15
+		for index, offset in { Vector3.new(0.3, -0.05, -0.2), Vector3.new(-0.32, 0.02, -0.12), Vector3.new(0.15, -0.22, 0.3), Vector3.new(-0.2, 0.15, 0.3) } do
+			local dir = offset.Unit
+			local spot = CFrame.lookAt(Vector3.zero, dir) -- плашка «прилегает» к поверхности
+			orb(model, body, `Glow{index}`, Vector3.new(0.14, 0.12, 0.05) * size, CFrame.new(dir.X * 0.48 * size, (dir.Y * SHELL_HEIGHT / 2 - SHELL_DROP) * size, dir.Z * 0.48 * size) * spot.Rotation, Color3.fromHex("FFB347"), Enum.Material.Neon)
+		end
+		orb(model, body, "Flame", Vector3.new(0.22, 0.38, 0.22) * size, CFrame.new(0, top + 0.12 * size, 0.06 * size), Color3.fromHex("FFC24A"), Enum.Material.Neon)
+		orb(model, body, "FlameCore", Vector3.new(0.12, 0.2, 0.12) * size, CFrame.new(0, top + 0.06 * size, 0.02 * size), Color3.fromHex("FFF1C2"), Enum.Material.Neon)
+		local warmth = Instance.new("PointLight")
+		warmth.Color = Color3.fromHex("FF8A3D")
+		warmth.Range = 8
+		warmth.Brightness = 0.8
+		warmth.Parent = shell
+		face(model, body, size)
+	elseif speciesId == "boulderbub" then
+		-- Валунчик: каменная шкурка, камешки на спине, сонные глаза.
+		shell.Material = Enum.Material.Slate
+		shell.Reflectance = 0
+		for index, offset in { Vector3.new(-0.18, 0, 0.12), Vector3.new(0.2, -0.03, 0.18), Vector3.new(0.02, 0.04, 0.32), Vector3.new(-0.3, -0.1, 0.32) } do
+			orb(model, body, `Pebble{index}`, Vector3.new(0.2, 0.12, 0.18) * size, CFrame.new(offset.X * size, top + offset.Y * size - 0.04 * size, offset.Z * size), Color3.fromHex("5E4E44"), Enum.Material.Slate)
+		end
+		orb(model, body, "Moss", Vector3.new(0.3, 0.07, 0.26) * size, CFrame.new(0.05 * size, top - 0.01 * size, -0.05 * size), Color3.fromHex("6E8F4A"), Enum.Material.LeafyGrass)
+		face(model, body, size, 0.02)
+		for _, side in { -1, 1 } do
+			local x, y = side * 0.19, 0.08
+			orb(model, body, "Lid", Vector3.new(0.17, 0.09, 0.08) * size, CFrame.new(x * size, y * size, surfaceZ(size, x, y) + 0.015 * size), def.color:Lerp(Color3.new(0, 0, 0), 0.25))
 		end
 	end
 

@@ -17,7 +17,8 @@ local Upgrades: { [string]: Types.UpgradeDef } = {
 	stamina_plus = { id = "stamina_plus", displayName = "Stamina+", category = "Gear", cost = 300, perCorral = false, description = "Sprint 50% longer" },
 	puffer_pack = { id = "puffer_pack", displayName = "Puffer Pack", category = "Gear", cost = 800, perCorral = false, description = "Hold jump in the air to glide" },
 
-	gate_gloomwood = { id = "gate_gloomwood", displayName = "Gloomwood Gate", category = "Zone", cost = 1500, perCorral = false, description = "Open the gate to the purple Gloomwood valley", requires = { caughtSpecies = 3 } },
+	gate_gloomwood = { id = "gate_gloomwood", displayName = "Gloomwood Gate", category = "Zone", cost = 1500, perCorral = false, description = "Open the gate to the purple Gloomwood valley", requires = { caughtSpecies = 3 }, unlocksZone = "gloomwood" },
+	gate_ember = { id = "gate_ember", displayName = "Ember Reach Gate", category = "Zone", cost = 4000, perCorral = false, description = "Open the eastern pass to the volcanic Ember Reach", requires = { caughtSpecies = 4, upgrades = { "gate_gloomwood" } }, unlocksZone = "ember" },
 }
 
 return table.freeze(Upgrades)

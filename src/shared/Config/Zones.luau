@@ -21,6 +21,14 @@ local Zones: { [string]: Types.ZoneDef } = {
 		foodBudget = 20,
 		foods = { "crunchcap", "glowmite" },
 	},
+	ember = {
+		id = "ember",
+		displayName = "Ember Reach",
+		gateUpgrade = "gate_ember",
+		creatureBudget = 14,
+		foodBudget = 22,
+		foods = { "cinder_plum", "ashmoth" },
+	},
 }
 
 return table.freeze(Zones)

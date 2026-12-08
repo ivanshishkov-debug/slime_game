@@ -46,6 +46,7 @@ export type UpgradeDef = {
 	cost: number,
 	perCorral: boolean, -- покупается отдельно для каждого загона
 	description: string?, -- одна строка для карточки магазина
+	unlocksZone: string?, -- покупка открывает зону (data.unlockedZones[zone] = true)
 	requires: UpgradeRequirement?,
 }
 

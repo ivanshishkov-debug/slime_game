@@ -42,8 +42,8 @@ local function applyEffect(player: Player, def: any, corralIndex: number)
 		DataService:Update(player, { "wandCapacity" }, function()
 			return capacity
 		end)
-	elseif id == "gate_gloomwood" then
-		DataService:Update(player, { "unlockedZones", "gloomwood" }, function()
+	elseif def.unlocksZone then
+		DataService:Update(player, { "unlockedZones", def.unlocksZone }, function()
 			return true
 		end)
 	elseif def.perCorral then

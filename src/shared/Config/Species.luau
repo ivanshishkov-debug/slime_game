@@ -74,6 +74,39 @@ local Species: { [string]: Types.SpeciesDef } = {
 		wild = { curious = 14 }, -- ворчун: подходит «разобраться»
 		color = Color3.fromHex("3E57B8"),
 	},
+	emberkin = {
+		id = "emberkin",
+		displayName = "Emberkin",
+		zoneId = "ember",
+		diet = "Critter",
+		favoriteFood = "ashmoth",
+		resourceId = "ember_opal",
+		temperament = "Energetic",
+		likes = { "boulderbub", "mossbun" },
+		dislikes = { "puddlepuff" },
+		loner = false,
+		jumpsWallsWhenGrumpy = false,
+		hungerPerSecond = BASE_HUNGER_PER_SECOND * 1.2,
+		hop = { height = 7, interval = 1.8, speed = 9 },
+		wild = { flee = 13, fleeSpeed = 1.4 }, -- юркий уголёк: держит дистанцию
+		color = Color3.fromHex("E8542C"),
+	},
+	boulderbub = {
+		id = "boulderbub",
+		displayName = "Boulderbub",
+		zoneId = "ember",
+		diet = "Fruit",
+		favoriteFood = "cinder_plum",
+		resourceId = "magma_pebble",
+		temperament = "Calm",
+		likes = { "emberkin", "boulderbub" },
+		dislikes = { "fizzpip" },
+		loner = false,
+		jumpsWallsWhenGrumpy = true, -- тяжёлый: в Grumpy перелезает обычный забор
+		hungerPerSecond = BASE_HUNGER_PER_SECOND * 0.8,
+		hop = { height = 2.5, interval = 4, speed = 4 },
+		color = Color3.fromHex("7E6A5C"),
+	},
 }
 
 return table.freeze(Species)

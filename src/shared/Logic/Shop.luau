@@ -32,8 +32,8 @@ function Shop.isOwned(data: any, def: any, corralIndex: number): boolean
 	if CAPACITY_FOR[id] then
 		return data.wandCapacity >= CAPACITY_FOR[id]
 	end
-	if id == "gate_gloomwood" then
-		return data.unlockedZones.gloomwood == true
+	if def.unlocksZone then
+		return data.unlockedZones[def.unlocksZone] == true
 	end
 	if def.perCorral then
 		local corral = data.ranch.corrals[corralIndex]

@@ -76,6 +76,19 @@ local function food(root: Part, itemId: string, size: number)
 		for index, offset in { Vector3.new(0.22, 0.42, 0.1), Vector3.new(-0.18, 0.4, -0.15), Vector3.new(0.02, 0.48, -0.22) } do
 			orb(root, `Spot{index}`, Vector3.new(0.16, 0.06, 0.16) * size, CFrame.new(offset * size), Color3.new(1, 1, 1))
 		end
+	elseif itemId == "cinder_plum" then
+		-- Тёмная слива с тлеющим бликом и черенком.
+		root.Reflectance = 0.15
+		orb(root, "Shine", Vector3.new(0.2, 0.14, 0.1) * size, CFrame.new(-size * 0.18, size * 0.18, -size * 0.36), Color3.fromHex("FF9A5C"), Enum.Material.Neon)
+		detail(root, "Stalk", Vector3.new(0.08, 0.3, 0.08) * size, CFrame.new(0, half + 0.1 * size, 0) * CFrame.Angles(0, 0, math.rad(12)), Color3.fromHex("3A2A22"))
+		orb(root, "Leaf", Vector3.new(0.35, 0.08, 0.2) * size, CFrame.new(0.14 * size, half + 0.08 * size, 0) * CFrame.Angles(0, math.rad(20), math.rad(-20)), Color3.fromHex("6E7A3A"))
+	elseif itemId == "ashmoth" then
+		-- Мотылёк: тёмное тельце, светящиеся оранжевые крылья.
+		root.Size = Vector3.one * size * 0.55
+		root.Color = Color3.fromHex("2E2624")
+		for _, side in { -1, 1 } do
+			orb(root, "Wing", Vector3.new(0.65, 0.06, 0.5) * size, CFrame.new(side * size * 0.38, size * 0.12, 0) * CFrame.Angles(0, math.rad(side * 15), math.rad(side * 25)), Color3.fromHex("FF9A3C"), Enum.Material.Neon, 0.15)
+		end
 	elseif itemId == "glowmite" then
 		root.Size = Vector3.one * size * 0.7
 		root.Material = Enum.Material.Neon

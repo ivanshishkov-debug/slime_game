@@ -58,8 +58,8 @@ local COLORS = {
 	highFence = Color3.fromHex("B87A45"),
 	floor = Color3.fromHex("C9A36B"),
 	feeder = Color3.fromHex("F2B94B"),
-	bin = Color3.fromHex("5E86E6"),
-	binDark = Color3.fromHex("3E5FB0"),
+	bin = Color3.fromHex("4A7DB8"),
+	binDark = Color3.fromHex("34598A"),
 	post = Color3.fromHex("A8693A"),
 }
 local MOOD_COLORS = {
@@ -349,6 +349,13 @@ local function buildPlotStructures(player: Player, ranch: Ranch)
 
 	local bin = part({ Name = "ExchangeBin", Size = Vector3.new(8, 4, 8), Position = plot.binPosition + Vector3.new(0, 2, 0), Color = COLORS.bin, Material = Enum.Material.Metal }, folder)
 	part({ Name = "BinRim", Size = Vector3.new(8.8, 0.8, 8.8), Position = plot.binPosition + Vector3.new(0, 4.2, 0), Color = COLORS.binDark, Material = Enum.Material.Metal, CanCollide = false, CanQuery = false }, folder)
+	-- Деревянная обвязка по углам, тёмный «зев» сверху и светящаяся табличка-монетка.
+	for _, corner in { Vector3.new(-1, 0, -1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1) } do
+		part({ Name = "BinPost", Size = Vector3.new(0.8, 4.6, 0.8), Position = plot.binPosition + corner * 4.1 + Vector3.new(0, 2.3, 0), Color = COLORS.post, Material = Enum.Material.Wood, CanCollide = false, CanQuery = false }, folder)
+	end
+	part({ Name = "BinMouth", Size = Vector3.new(7, 0.1, 7), Position = plot.binPosition + Vector3.new(0, 4.62, 0), Color = Color3.fromHex("1B2433"), Material = Enum.Material.SmoothPlastic, CanCollide = false, CanQuery = false }, folder)
+	local badge = part({ Name = "BinBadge", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 2.4, 2.4), CFrame = CFrame.new(plot.binPosition + Vector3.new(0, 2.2, -4.1)) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromHex("FFC94A"), Material = Enum.Material.Neon, CanCollide = false, CanQuery = false }, folder)
+	badge.CastShadow = false
 	billboard(bin, 4, Vector2.new(200, 40)).Text = "Exchange Bin"
 	prompt(bin, "Sell resources", "Exchange Bin", function(who)
 		MarketService:SellBubbles(who)
