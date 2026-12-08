@@ -35,6 +35,13 @@ local CreatureAI = require(script.Parent.CreatureAI)
 local ItemService = require(script.Parent.ItemService)
 local MapService = require(script.Parent.MapService)
 local MarketService = require(script.Parent.MarketService)
+local CaptureService = require(script.Parent.CaptureService)
+local PhysicsService = game:GetService("PhysicsService")
+
+local FENCE_GROUP = "CorralFence"
+local PLAYER_GROUP = "Players"
+local LOB_RANGE = 45 -- studs: бросок существа в свой загон с такого расстояния идёт по дуге
+local LOB_ANGLE = math.rad(35)
 
 local C = Gameplay.Corral
 local CORRAL_INNER = 24 -- внутренний размер загона (studs)
@@ -259,7 +266,7 @@ local function buildCorral(player: Player, index: number, existing: CorralRuntim
 		{ Vector3.new(-HALF - 0.5, 0, 0), Vector3.new(1, height, span), Vector3.zAxis },
 	} do
 		local base = center + wall[1]
-		part({ Name = "FenceCollider", Size = wall[2], Position = base + Vector3.new(0, height / 2, 0), Transparency = 1, CanQuery = false }, folder)
+		part({ Name = "FenceCollider", Size = wall[2], Position = base + Vector3.new(0, height / 2, 0), Transparency = 1, CanQuery = false, CollisionGroup = FENCE_GROUP }, folder)
 		local along: Vector3 = wall[3]
 		for _, fraction in rails do
 			part({
@@ -650,8 +657,68 @@ function RanchService.FillFeeder(_self, who: Player, owner: Player, index: numbe
 	notify(owner, "info", `Feeder: +{moved} {Items[itemId :: string].displayName}`)
 end
 
+-- Игроки проходят сквозь забор загона, существа — нет.
+local function setupCollisionGroups()
+	PhysicsService:RegisterCollisionGroup(FENCE_GROUP)
+	PhysicsService:RegisterCollisionGroup(PLAYER_GROUP)
+	PhysicsService:CollisionGroupSetCollidable(FENCE_GROUP, PLAYER_GROUP, false)
+end
+
+local function tagCharacter(character: Model)
+	local function apply(instance: Instance)
+		if instance:IsA("BasePart") then
+			instance.CollisionGroup = PLAYER_GROUP
+		end
+	end
+	for _, descendant in character:GetDescendants() do
+		apply(descendant)
+	end
+	character.DescendantAdded:Connect(apply)
+end
+
+-- Бросок существа в сторону своего загона — по дуге в центр загона.
+local function lobTarget(player: Player, origin: Vector3, direction: Vector3): CaptureService.LobTarget?
+	local ranch = ranches[player]
+	if ranch == nil then
+		return nil
+	end
+	local flatDir = Vector3.new(direction.X, 0, direction.Z)
+	if flatDir.Magnitude < 1e-3 then
+		return nil
+	end
+	flatDir = flatDir.Unit
+	local best: CaptureService.LobTarget? = nil
+	local bestDistance = math.huge
+	for _, corral in ranch.corrals do
+		local offset = Vector3.new(corral.center.X - origin.X, 0, corral.center.Z - origin.Z)
+		local distance = offset.Magnitude
+		if inside(corral, origin, 0) then
+			continue -- стоишь внутри — обычный бросок
+		end
+		if distance <= LOB_RANGE and distance < bestDistance and math.acos(math.clamp(flatDir:Dot(offset.Unit), -1, 1)) <= LOB_ANGLE then
+			local data = corralData(player, corral.index)
+			local height = if data and data.highWalls then HIGH_WALL_HEIGHT else WALL_HEIGHT
+			bestDistance = distance
+			best = { position = corral.center + Vector3.new(0, 1.5, 0), clearHeight = height + 4 }
+		end
+	end
+	return best
+end
+
 function RanchService.Start(_self)
 	CreatureAI:SetProduceHook(produceHook)
+	setupCollisionGroups()
+	CaptureService:SetLobResolver(lobTarget)
+	local function watchBody(player: Player)
+		if player.Character then
+			tagCharacter(player.Character)
+		end
+		player.CharacterAdded:Connect(tagCharacter)
+	end
+	Players.PlayerAdded:Connect(watchBody)
+	for _, player in Players:GetPlayers() do
+		watchBody(player)
+	end
 
 	DataService.PlayerLoaded:Connect(onLoaded)
 	Players.PlayerRemoving:Connect(onRemoving)

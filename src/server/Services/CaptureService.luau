@@ -36,6 +36,25 @@ local CaptureService = {
 	CreatureCaptured = Signal.new() :: Signal.Signal<Player, string>,
 }
 
+-- Ферма может вернуть точку загона, куда бросок «перекидывает» существо по дуге через забор.
+export type LobTarget = { position: Vector3, clearHeight: number }
+local lobResolver: ((player: Player, origin: Vector3, direction: Vector3) -> LobTarget?)? = nil
+
+function CaptureService.SetLobResolver(_self, resolver: (player: Player, origin: Vector3, direction: Vector3) -> LobTarget?)
+	lobResolver = resolver
+end
+
+-- Баллистика: вершина на clearHeight над точкой старта, приземление в target.
+local function lobVelocity(from: Vector3, target: Vector3, clearHeight: number): Vector3
+	local g = workspace.Gravity
+	local apex = math.max(clearHeight, target.Y - from.Y + 2, 2)
+	local vy = math.sqrt(2 * g * apex)
+	local drop = from.Y - target.Y
+	local t = (vy + math.sqrt(math.max(vy * vy + 2 * g * drop, 0))) / g
+	local flat = Vector3.new(target.X - from.X, 0, target.Z - from.Z)
+	return flat / t + Vector3.new(0, vy, 0)
+end
+
 local lastCapture: { [Player]: number } = {}
 
 local function notify(player: Player, kind: string, text: string)
@@ -166,6 +185,10 @@ local function onRelease(player: Player, slot: number, aimDirection: Vector3)
 	local facing = if flat.Magnitude > 1e-3 then CFrame.lookAt(position, position + flat) else CFrame.new(position)
 
 	if taken.kind == "creature" then
+		local lob = if lobResolver then lobResolver(player, root.Position, direction) else nil
+		if lob then
+			velocity = lobVelocity(position, lob.position, lob.clearHeight - (position.Y - lob.position.Y))
+		end
 		local creature = CreatureService:Spawn(taken.speciesId, facing, { hunger = taken.hunger, state = "Wild" })
 		if creature == nil then
 			notify(player, "warning", "Too many Mellows here")

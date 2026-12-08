@@ -5,7 +5,8 @@
 	  1. ничего не поймано      → ближайший дикий Меллоу;
 	  2. загон пуст             → свой загон 1;
 	  3. ничего не продано      → свой Exchange Bin, если в пузырях есть ресурс, иначе свой загон (покормить);
-	  4. дальше                 → рынок в хабе, если хватает Sparks на какое-нибудь улучшение; иначе метки нет.
+	  4. путь в Gloomwood       → новый вид (N/3) → «Buy the Gloomwood Gate» → врата, пока не пойман Thornback;
+	  5. дальше                 → рынок в хабе, если хватает Sparks на какое-нибудь улучшение; иначе метки нет.
 	Метка прячется, когда игрок ближе HIDE_DISTANCE.
 ]]
 
@@ -63,7 +64,14 @@ local function marketPosition(): Vector3?
 	return counter and counter.Position
 end
 
-local function nearestWild(origin: Vector3): Vector3?
+local function gatePosition(): Vector3?
+	local world = workspace:FindFirstChild("World")
+	local gate = world and world:FindFirstChild("GloomwoodGate") :: BasePart?
+	return gate and gate.Position
+end
+
+-- skip: виды, которых искать не нужно (уже пойманы).
+local function nearestWild(origin: Vector3, skip: { [string]: any }?): Vector3?
 	local runtime = workspace:FindFirstChild("Runtime")
 	local creatures = runtime and runtime:FindFirstChild("Creatures")
 	if creatures == nil then
@@ -71,7 +79,7 @@ local function nearestWild(origin: Vector3): Vector3?
 	end
 	local best, bestDistance = nil, MAX_CREATURE_SEARCH
 	for _, model in creatures:GetChildren() do
-		if model:IsA("Model") and model:GetAttribute("State") == "Wild" then
+		if model:IsA("Model") and model:GetAttribute("State") == "Wild" and not (skip and skip[model:GetAttribute("SpeciesId") :: any]) then
 			local position = model:GetPivot().Position
 			local distance = (position - origin).Magnitude
 			if distance < bestDistance then
@@ -123,6 +131,30 @@ local function goal(data: any, origin: Vector3): Goal?
 		end
 		local target = corralPosition()
 		return if target then { position = target, text = "Feed & collect drops" } else nil
+	end
+	-- Путь к Gloomwood: 3 вида → купить врата → войти.
+	if not data.unlockedZones.gloomwood then
+		local ok = Shop.check(data, "gate_gloomwood", 0)
+		if ok then
+			local target = marketPosition()
+			return if target then { position = target, text = "Buy the Gloomwood Gate" } else nil
+		end
+		local kinds = Shop.caughtSpecies(data)
+		if kinds < 3 then
+			local caught = {}
+			for id, entry in data.mellowdex do
+				if entry.caught then
+					caught[id] = true
+				end
+			end
+			local target = nearestWild(origin, caught)
+			if target then
+				return { position = target, text = `New kind of Mellow ({kinds}/3)` }
+			end
+		end
+	elseif not (data.mellowdex.thornback and data.mellowdex.thornback.caught) then
+		local target = gatePosition()
+		return if target then { position = target, text = "Gloomwood" } else nil
 	end
 	if canBuySomething(data) then
 		local target = marketPosition()
