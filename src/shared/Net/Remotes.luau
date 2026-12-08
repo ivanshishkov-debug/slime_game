@@ -1,0 +1,24 @@
+--!strict
+--[[
+	Единый каталог Remotes. Добавлять Remote можно только здесь.
+	kind: "Event" (RemoteEvent) | "Function" (RemoteFunction, только C→S) | "Unreliable" (UnreliableRemoteEvent)
+	Описание аргументов и проверок — в SlimeWorld/01_ARCHITECTURE/NETWORK_ARCHITECTURE.md.
+]]
+
+export type RemoteKind = "Event" | "Function" | "Unreliable"
+
+local Remotes: { [string]: RemoteKind } = table.freeze({
+	-- C → S
+	WandCapture = "Event",
+	WandRelease = "Event",
+	WandSelect = "Event",
+	ShopPurchase = "Function",
+	-- S → C
+	DataInit = "Event",
+	DataDelta = "Event",
+	MarketPrices = "Event",
+	Notify = "Event",
+	FxEvent = "Unreliable",
+})
+
+return Remotes

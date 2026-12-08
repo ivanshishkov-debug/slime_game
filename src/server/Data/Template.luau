@@ -1,0 +1,41 @@
+--!strict
+-- Шаблон данных нового игрока (схема v1). ProfileStore:Reconcile() дополняет старые профили недостающими полями.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Types = require(ReplicatedStorage.Shared.Types)
+local Gameplay = require(ReplicatedStorage.Shared.Config.Gameplay)
+local Migrations = require(script.Parent.Migrations)
+
+local bubbles: { Types.BubbleSlot } = {}
+for _ = 1, Gameplay.Wand.BASE_CAPACITY do
+	table.insert(bubbles, { kind = "empty" })
+end
+
+local template: Types.PlayerData = {
+	schemaVersion = Migrations.CURRENT_VERSION,
+	sparks = Gameplay.Economy.STARTING_SPARKS,
+	bubbles = bubbles,
+	wandCapacity = Gameplay.Wand.BASE_CAPACITY,
+	upgrades = {},
+	unlockedZones = { hub = true, plots = true, mossmeadow = true },
+	ranch = {
+		corrals = {
+			{
+				level = 1,
+				feeder = false,
+				highWalls = false,
+				feederStock = { count = 0 },
+				creatures = {},
+				drops = {},
+			},
+		},
+	},
+	mellowdex = {},
+	lanterns = {},
+	guideStep = 1,
+	stats = { caught = 0, sold = 0, earned = 0 },
+	settings = { music = 0.5, sfx = 0.8 },
+}
+
+return template

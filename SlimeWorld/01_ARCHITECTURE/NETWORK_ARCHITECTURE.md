@@ -1,0 +1,29 @@
+# NETWORK ARCHITECTURE
+
+## Правила
+- Все Remotes объявлены в одном месте: `Shared/Net/Remotes.luau`; сервер создаёт **все** при первом require `Net` (папка публикуется заполненной), клиент ждёт `ReplicatedStorage.Remotes` (таймаут 30 с). API — `Shared/Net` (`onServerEvent`, `onServerInvoke`, `fireClient`, `fireServer`, …).
+- Каждый входящий запрос: `Guard` (типы/диапазоны, NaN/inf) → `RateLimiter` (на игрока, на remote) → проверка состояния (дистанция по серверной позиции персонажа, владение, кулдаун) → действие.
+- Неверный запрос молча отклоняется + счётчик подозрительности (лог, без кика в MVP).
+- `RemoteFunction` с сервера к клиенту **не используем** (риск зависания). Клиент→сервер `RemoteFunction` — только для запросов с ответом (покупка).
+- Чисто косметика (эффекты) — `UnreliableRemoteEvent`.
+- Взаимодействия с объектами мира — по возможности через `ProximityPrompt.Triggered` на сервере (без своих Remotes).
+
+## Каталог Remotes (MVP)
+| Имя | Тип | Направление | Аргументы | Лимит | Серверные проверки |
+|---|---|---|---|---|---|
+| `WandCapture` | RemoteEvent | C→S | `targetId: string` | 8/с | цель существует, свободный слот, дистанция ≤ `WAND_RANGE`+2, цель не в чужом загоне |
+| `WandRelease` | RemoteEvent | C→S | `slot: number, aimDir: Vector3` | 8/с | слот занят, aimDir нормализуется, точка выпуска от сервера |
+| `WandSelect` | RemoteEvent | C→S | `slot: number` | 10/с | 1..capacity |
+| `ShopPurchase` | RemoteFunction | C→S | `itemId: string` | 2/с | существует, условия, баланс → `{ok, reason}` |
+| `DataInit` | RemoteEvent | S→C | полный снимок данных игрока | — | только владельцу |
+| `DataDelta` | RemoteEvent | S→C | `path: {string}, value: any` | — | только владельцу |
+| `MarketPrices` | RemoteEvent | S→All | `{[resId]: price}` | каждые 10 с | — |
+| `Notify` | RemoteEvent | S→C | `kind, text, data?` | — | — |
+| `FxEvent` | UnreliableRemoteEvent | S→All | `kind, position` | — | — |
+
+Продажа — не Remote: игрок выпускает пузырь с ресурсом в `ExchangeBin` (физическое попадание детектирует сервер). Врата/фонари — `ProximityPrompt`.
+
+## Репликация мира
+- Модели существ/предметов создаются сервером в `Workspace.Runtime`, network owner — сервер (`SetNetworkOwner(nil)`).
+- `StreamingEnabled = true`, `StreamingTargetRadius` ~ 512, участки ранчо — `ModelStreamingMode.Atomic`. Клиентский код обязан переживать отсутствие инстансов (стриминг).
+- Состояние существа для UI (голод, настроение) — атрибуты модели (`Hunger`, `Mood`, `SpeciesId`, `OwnerUserId`).

@@ -1,0 +1,7 @@
+SlimeWorld/.obsidian/workspace*.json
+SlimeWorld/.trash/
+Packages/
+ServerPackages/
+sourcemap.json
+*.rbxl.lock
+*.rbxlx.lock

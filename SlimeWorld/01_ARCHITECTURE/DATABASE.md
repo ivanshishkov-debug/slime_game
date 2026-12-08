@@ -1,0 +1,45 @@
+# DATABASE (DataStore)
+
+## Технология
+**ProfileStore 1.0.3** (`lm-loleris/profilestore`, server-realm) через Wally → `ServerScriptService.ServerPackages`. Сессионная блокировка, авто-сохранение (300 с), BindToClose и mock без API — внутри ProfileStore. См. [[ADR-003-profilestore]].
+
+- Store: `PlayerData_v1` (суффикс меняется только при несовместимом сбросе — не планируется).
+- Ключ: `Player_<UserId>`.
+- В Studio без API-доступа — mock-store (ProfileStore поддерживает) — и предупреждение в Output.
+
+## Схема v1
+```luau
+export type PlayerData = {
+	schemaVersion: number,          -- 1
+	sparks: number,                 -- мягкая валюта, ≥ 0, целое
+	bubbles: { BubbleSlot },        -- длина = wandCapacity
+	wandCapacity: number,           -- 4 → 6 → 8
+	upgrades: { [string]: number }, -- upgradeId → уровень
+	unlockedZones: { [string]: boolean },
+	ranch: {
+		corrals: { CorralData },    -- индекс = якорь на участке
+	},
+	mellowdex: { [string]: { seen: boolean, caught: boolean } },
+	lanterns: { [string]: boolean },
+	guideStep: number,
+	stats: { caught: number, sold: number, earned: number },
+	settings: { music: number, sfx: number },
+}
+export type BubbleSlot = { kind: "empty" } | { kind: "creature", speciesId: string, hunger: number }
+	| { kind: "item", itemId: string, count: number }
+export type CorralData = {
+	level: number, feeder: number, highWalls: boolean,
+	feederStock: { itemId: string?, count: number },
+	creatures: { { speciesId: string, hunger: number } },
+	drops: { [string]: number },    -- несобранные ресурсы (лимит)
+}
+```
+
+## Миграции
+`DataService` содержит таблицу `MIGRATIONS[n] = function(data) ... end`; при загрузке последовательно применяются до текущей `schemaVersion`. ProfileStore `Reconcile()` добавляет недостающие поля из шаблона.
+
+## Правила
+- Изменения данных — только через `DataService:Update(player, path, fn)` → автоматически шлёт `DataDelta` владельцу.
+- Существа на ранчо хранятся как данные; модели пересоздаются при входе.
+- Лимиты против раздувания: ≤ 3 загона × ≤ 12 существ, drops ≤ 50 на загон.
+- При выходе игрока: модели участка удаляются, профиль завершается (`EndSession`). `BindToClose` — ожидание сохранения всех профилей.

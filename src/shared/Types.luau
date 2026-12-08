@@ -1,0 +1,98 @@
+--!strict
+-- Общие типы контента и данных игрока. Схема данных описана в SlimeWorld/01_ARCHITECTURE/DATABASE.md.
+
+export type FoodCategory = "Veggie" | "Fruit" | "Critter"
+export type Diet = FoodCategory | "Omnivore"
+export type Temperament = "Calm" | "Energetic" | "Shy" | "Grumpy"
+export type ItemKind = "Food" | "Resource" | "ChordGem"
+export type UpgradeCategory = "Wand" | "Ranch" | "Gear" | "Zone"
+
+export type SpeciesDef = {
+	id: string,
+	displayName: string,
+	zoneId: string,
+	diet: Diet,
+	favoriteFood: string,
+	resourceId: string,
+	temperament: Temperament,
+	likes: { string }, -- id видов; свой id = «социальный» вид
+	dislikes: { string },
+	loner: boolean, -- бонус, если в загоне только этот вид (≤ лимита)
+	jumpsWallsWhenGrumpy: boolean,
+	hungerPerSecond: number,
+	hop: { height: number, interval: number, speed: number },
+	color: Color3,
+}
+
+export type ItemDef = {
+	id: string,
+	displayName: string,
+	kind: ItemKind,
+	foodCategory: FoodCategory?, -- только для Food
+	basePrice: number?, -- только для Resource/ChordGem
+	color: Color3,
+}
+
+export type UpgradeRequirement = {
+	upgrades: { string }?, -- нужны купленные улучшения
+	caughtSpecies: number?, -- минимум пойманных видов в Mellowdex
+}
+
+export type UpgradeDef = {
+	id: string,
+	displayName: string,
+	category: UpgradeCategory,
+	cost: number,
+	perCorral: boolean, -- покупается отдельно для каждого загона
+	requires: UpgradeRequirement?,
+}
+
+export type ZoneDef = {
+	id: string,
+	displayName: string,
+	gateUpgrade: string?, -- id улучшения, открывающего зону
+	creatureBudget: number,
+	foodBudget: number,
+}
+
+export type ChordDef = {
+	speciesA: string,
+	speciesB: string,
+	resourceId: string,
+}
+
+-- ===== Данные игрока (схема v1) =====
+
+export type BubbleSlot = { kind: "empty" } | { kind: "creature", speciesId: string, hunger: number } | {
+	kind: "item",
+	itemId: string,
+	count: number,
+}
+
+export type PennedCreature = { speciesId: string, hunger: number }
+
+export type CorralData = {
+	level: number,
+	feeder: boolean,
+	highWalls: boolean,
+	feederStock: { itemId: string?, count: number },
+	creatures: { PennedCreature },
+	drops: { [string]: number },
+}
+
+export type PlayerData = {
+	schemaVersion: number,
+	sparks: number,
+	bubbles: { BubbleSlot },
+	wandCapacity: number,
+	upgrades: { [string]: number },
+	unlockedZones: { [string]: boolean },
+	ranch: { corrals: { CorralData } },
+	mellowdex: { [string]: { seen: boolean, caught: boolean } },
+	lanterns: { [string]: boolean },
+	guideStep: number,
+	stats: { caught: number, sold: number, earned: number },
+	settings: { music: number, sfx: number },
+}
+
+return {}

@@ -1,0 +1,18 @@
+# TESTING
+
+## Уровни
+1. **Логика** — чистые модули тестируются раннером `ServerScriptService.Tests.RunTests` (только в Studio). Новый набор = ModuleScript `Tests/Specs/<Name>.spec.luau`, возвращающий `function(t)` с `t.check(name, condition, details?)`.
+2. **Studio Play Solo** — сценарии фичи.
+3. **Studio Local Server, 2–4 клиента** — сеть, владение, гонки.
+4. **Опубликованное тестовое место** — DataStore, реальные устройства (телефон).
+
+## Обязательные сценарии перед закрытием фазы
+- Повторный вход: данные совпадают. Выход во время покупки: нет дюпа/потерь.
+- Подделанные аргументы Remote (неверные типы, NaN, чужие id) — отклонены.
+- 6 игроков × полные загоны — сервер держит ≥ 55 FPS (heartbeat).
+
+Результаты — в [[CURRENT_STATE]] со статусом проверки.
+
+## Dev-команды (только Studio)
+Command Bar требует модули в отдельном кэше, поэтому команды идут через атрибут (переключиться на вкладку **Server** в Play):
+`workspace:SetAttribute("DevCommand", "sparks 25")` — +25 Sparks первому игроку. Новые команды — в `src/tests/DevCommands.server.luau`.
