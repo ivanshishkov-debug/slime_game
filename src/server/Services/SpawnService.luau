@@ -15,6 +15,7 @@ local Zones = require(Shared.Config.Zones)
 local Species = require(Shared.Config.Species)
 local Gameplay = require(Shared.Config.Gameplay)
 local Tags = require(Shared.Tags)
+local Net = require(Shared.Net)
 
 local CreatureService = require(script.Parent.CreatureService)
 local ItemService = require(script.Parent.ItemService)
@@ -91,7 +92,18 @@ local function spawnCreature(zone: ZoneRuntime): boolean
 	if point == nil then
 		return false
 	end
-	local speciesId = zone.species[random:NextInteger(1, #zone.species)]
+	-- Ночные виды (nightOnly) появляются только ночью (атрибут workspace.IsNight от DayNightService).
+	local night = workspace:GetAttribute("IsNight") == true
+	local eligible = {}
+	for _, id in zone.species do
+		if night or not Species[id].nightOnly then
+			table.insert(eligible, id)
+		end
+	end
+	if #eligible == 0 then
+		return false
+	end
+	local speciesId = eligible[random:NextInteger(1, #eligible)]
 	local yaw = CFrame.Angles(0, random:NextNumber(0, math.pi * 2), 0)
 	local hunger = random:NextNumber(0, 50)
 	return CreatureService:Spawn(speciesId, CFrame.new(point + Vector3.new(0, 2.5, 0)) * yaw, {
@@ -118,6 +130,15 @@ local function updateZone(zone: ZoneRuntime, now: number)
 	local def = Zones[zone.id]
 	if def == nil then
 		return
+	end
+	-- Рассвет: дикие ночные существа тают (пойманные и в загонах остаются).
+	if workspace:GetAttribute("IsNight") ~= true then
+		for id, creature in CreatureService:All() do
+			if creature.state == "Wild" and creature.zoneId == zone.id and creature.species.nightOnly then
+				Net.fireAllClients("FxEvent", "release", creature.root.Position, creature.species.color)
+				CreatureService:Despawn(id)
+			end
+		end
 	end
 
 	local creatures = CreatureService:CountWild(zone.id)

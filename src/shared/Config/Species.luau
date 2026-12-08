@@ -74,6 +74,24 @@ local Species: { [string]: Types.SpeciesDef } = {
 		wild = { curious = 14 }, -- ворчун: подходит «разобраться»
 		color = Color3.fromHex("3E57B8"),
 	},
+	glimmerwisp = {
+		id = "glimmerwisp",
+		displayName = "Glimmerwisp",
+		zoneId = "mossmeadow",
+		diet = "Critter",
+		favoriteFood = "glowmite",
+		resourceId = "lumen_drop",
+		temperament = "Shy",
+		likes = { "puddlepuff", "mossbun" },
+		dislikes = { "thornback" },
+		loner = false,
+		jumpsWallsWhenGrumpy = false,
+		hungerPerSecond = BASE_HUNGER_PER_SECOND,
+		hop = { height = 5, interval = 2.2, speed = 6 },
+		wild = { flee = 18, fleeSpeed = 1.3 }, -- пугливый: ловить у фонарей с приманкой
+		nightOnly = true,
+		color = Color3.fromHex("D9CCFF"),
+	},
 	emberkin = {
 		id = "emberkin",
 		displayName = "Emberkin",

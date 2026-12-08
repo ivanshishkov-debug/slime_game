@@ -17,6 +17,7 @@ local Items: { [string]: Types.ItemDef } = {
 	fizz_crystal = { id = "fizz_crystal", displayName = "Fizz Crystal", kind = "Resource", basePrice = 12, color = Color3.fromHex("FF8A3D") },
 	tide_pearl = { id = "tide_pearl", displayName = "Tide Pearl", kind = "Resource", basePrice = 18, color = Color3.fromHex("7FD3FF") },
 	thorn_shard = { id = "thorn_shard", displayName = "Thorn Shard", kind = "Resource", basePrice = 28, color = Color3.fromHex("9B5DE5") },
+	lumen_drop = { id = "lumen_drop", displayName = "Lumen Drop", kind = "Resource", basePrice = 30, color = Color3.fromHex("CFF6FF") },
 	ember_opal = { id = "ember_opal", displayName = "Ember Opal", kind = "Resource", basePrice = 40, color = Color3.fromHex("FF6A2B") },
 	magma_pebble = { id = "magma_pebble", displayName = "Magma Pebble", kind = "Resource", basePrice = 34, color = Color3.fromHex("8C5A44") },
 

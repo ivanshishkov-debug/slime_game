@@ -26,6 +26,7 @@ local SIZES: { [string]: number } = {
 	puddlepuff = 2.8,
 	thornback = 3.6,
 	emberkin = 2.6,
+	glimmerwisp = 2.4,
 	boulderbub = 4.2,
 }
 
@@ -163,6 +164,20 @@ local function build(speciesId: string): Model
 			local x, y = side * 0.19, 0.22
 			piece(model, body, "Brow", Vector3.new(0.18, 0.04, 0.05) * size, CFrame.new(x * size, y * size, surfaceZ(size, x, y) + 0.02 * size) * CFrame.Angles(0, 0, math.rad(side * 20)), INK)
 		end
+	elseif speciesId == "glimmerwisp" then
+		-- Ночной огонёк: прозрачное тело с ледяным ядром, кристаллики-«ушки», холодное свечение.
+		shell.Material = Enum.Material.Glass
+		shell.Transparency = 0.45
+		orb(model, body, "Core", Vector3.one * 0.46 * size, CFrame.new(0, -0.04 * size, 0.04 * size), Color3.fromHex("8FF3FF"), Enum.Material.Neon, 0)
+		for _, side in { -1, 1 } do
+			piece(model, body, "Crystal", Vector3.new(0.12, 0.34, 0.12) * size, CFrame.new(side * 0.2 * size, top + 0.1 * size, 0.05 * size) * CFrame.Angles(0, math.rad(45), math.rad(-side * 20)), Color3.fromHex("C9B8FF"), Enum.Material.Neon, 0)
+		end
+		local glow = Instance.new("PointLight")
+		glow.Color = Color3.fromHex("9FE3FF")
+		glow.Range = 12
+		glow.Brightness = 1.3
+		glow.Parent = shell
+		face(model, body, size)
 	elseif speciesId == "emberkin" then
 		-- Уголёк: тёмно-красное глянцевое тело, светящиеся «трещинки», огонёк-хохолок.
 		shell.Reflectance = 0.15

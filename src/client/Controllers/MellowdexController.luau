@@ -91,14 +91,14 @@ local function card(def: any, caught: boolean, order: number, shimmer: boolean)
 		local food = Items[def.favoriteFood]
 		local resource = Items[def.resourceId]
 		lines = {
-			`{def.temperament} · {wildHabit(def)} · {if zone then zone.displayName else def.zoneId}`,
+			`{def.temperament} · {wildHabit(def)} · {if zone then zone.displayName else def.zoneId}{if def.nightOnly then " (night)" else ""}`,
 			`Eats: {def.diet} · loves {if food then food.displayName else def.favoriteFood}`,
 			`Drops: {if resource then resource.displayName else def.resourceId}`,
 			`Friends: {names(def.likes)}`,
 			`Dislikes: {names(def.dislikes)}{if def.loner then " · prefers own kind" else ""}`,
 		}
 	else
-		lines = { `Not caught yet`, `Found in: {if zone then zone.displayName else def.zoneId}` }
+		lines = { `Not caught yet`, `Found in: {if zone then zone.displayName else def.zoneId}{if def.nightOnly then " · only at night" else ""}` }
 	end
 	Theme.label(panel, table.concat(lines, "\n"), 15, {
 		Position = UDim2.fromOffset(84, 36),

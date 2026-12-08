@@ -22,6 +22,7 @@ export type SpeciesDef = {
 	hungerPerSecond: number,
 	hop: { height: number, interval: number, speed: number },
 	wild: { flee: number?, fleeSpeed: number?, curious: number? }?, -- поведение в дикой природе (Logic/Behavior)
+	nightOnly: boolean?, -- дикие появляются только ночью и тают на рассвете
 	color: Color3,
 }
 
