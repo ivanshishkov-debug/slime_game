@@ -53,7 +53,7 @@ local PALETTE = {
 	grass = { Color3.fromHex("5FCB3B"), Color3.fromHex("6CD444"), Color3.fromHex("58BF36"), Color3.fromHex("74DA4C") },
 	plot = { Color3.fromHex("8BE05A"), Color3.fromHex("96E864"), Color3.fromHex("82D853") },
 	dirt = { Color3.fromHex("C48A4E"), Color3.fromHex("B97F45"), Color3.fromHex("CF9657") },
-	stone = { Color3.fromHex("E6DFD0"), Color3.fromHex("DAD2C2"), Color3.fromHex("EFE9DC"), Color3.fromHex("D2CAB8") },
+	stone = { Color3.fromHex("D9B98A"), Color3.fromHex("CFAE7E"), Color3.fromHex("E2C497"), Color3.fromHex("C7A473") },
 	sand = { Color3.fromHex("F7E39A"), Color3.fromHex("F0D98A") },
 	water = { Color3.fromHex("3FB0FF"), Color3.fromHex("4ABBFF") },
 	gloom = { Color3.fromHex("9061DB"), Color3.fromHex("8152CC"), Color3.fromHex("9C6EE6"), Color3.fromHex("7849C0") },
@@ -62,7 +62,7 @@ local PALETTE = {
 	gloomLeaves = { Color3.fromHex("C44FE0"), Color3.fromHex("A23FD1"), Color3.fromHex("E06BF0") },
 	trunk = { Color3.fromHex("8A5A33"), Color3.fromHex("7A4E2B") },
 	rock = { Color3.fromHex("A9B4C2"), Color3.fromHex("97A3B3"), Color3.fromHex("B8C2CE") },
-	mountain = { Color3.fromHex("8C98A8"), Color3.fromHex("7F8B9C"), Color3.fromHex("9AA5B4") },
+	mountain = { Color3.fromHex("9FB0C4"), Color3.fromHex("93A5BB"), Color3.fromHex("ABBACC"), Color3.fromHex("8FA2B8") },
 	flowers = { Color3.fromHex("FF5C8A"), Color3.fromHex("FFD23F"), Color3.fromHex("FFFFFF"), Color3.fromHex("A77BFF"), Color3.fromHex("FF8A3D") },
 	glow = { Color3.fromHex("7DF9FF"), Color3.fromHex("FF7DE9"), Color3.fromHex("B8FF7D") },
 }
@@ -222,7 +222,7 @@ end
 local function mountainColumn(x: number, z: number, minHeight: number, maxHeight: number, capColor: Color3?)
 	local height = random:NextInteger(minHeight, maxHeight) * 4
 	block(Vector3.new(x, height / 2 - 4, z), Vector3.new(TILE, height + 8, TILE), pick(PALETTE.mountain), ground)
-	local cap = capColor or (if height >= 40 then COLORS.snow else pick(PALETTE.grass))
+	local cap = capColor or (if height >= 48 then COLORS.snow else pick(PALETTE.grass))
 	block(Vector3.new(x, height + 1, z), Vector3.new(TILE + 0.2, 2, TILE + 0.2), cap, ground)
 end
 
@@ -559,13 +559,16 @@ local function buildGloomwood()
 end
 
 local function buildSky()
+	-- Океан до горизонта: мир — остров.
+	part({ Name = "Ocean", Size = Vector3.new(6000, 1, 6000), Position = Vector3.new(0, -14, -160), Color = Color3.fromHex("2F9BEA"), CanQuery = false, CastShadow = false }, world)
+	part({ Name = "Seabed", Size = Vector3.new(6000, 1, 6000), Position = Vector3.new(0, -30, -160), Color = Color3.fromHex("1C6FB8"), CanCollide = false, CanQuery = false, CastShadow = false }, world)
 	for _ = 1, 30 do
 		cloud(Vector3.new(random:NextInteger(-150, 150) * 4, random:NextInteger(35, 45) * 4, random:NextInteger(-190, 110) * 4))
 	end
 
 	Lighting.ClockTime = 13
-	Lighting.Brightness = 3
-	Lighting.ExposureCompensation = 0.2
+	Lighting.Brightness = 2.6
+	Lighting.ExposureCompensation = -0.1
 	Lighting.Ambient = Color3.fromHex("8C8C8C")
 	Lighting.OutdoorAmbient = Color3.fromHex("C8C8C8")
 	Lighting.EnvironmentDiffuseScale = 1
@@ -592,9 +595,9 @@ local function buildSky()
 	atmosphere.Glare = 0
 	atmosphere.Haze = 0.3
 	local grading = effect("ColorCorrectionEffect")
-	grading.Saturation = 0.25
-	grading.Contrast = 0.08
-	grading.Brightness = 0.03
+	grading.Saturation = 0.2
+	grading.Contrast = 0.12
+	grading.Brightness = 0
 	grading.TintColor = Color3.new(1, 1, 1)
 	local bloom = effect("BloomEffect")
 	bloom.Intensity = 0.35

@@ -1,11 +1,17 @@
 --!strict
 --[[
-	HudController — ВРЕМЕННЫЙ минимальный HUD (до Ф10): Sparks, слоты пузырей, тосты уведомлений.
+	HudController — основной HUD (яркий блочный стиль, UI/Theme):
+	  • сверху: Sparks с монеткой, кнопки Shop и Mellowdex, строка цели;
+	  • снизу: слоты пузырей — иконки-кубики (у существ глазки), счётчик стака, активный слот приподнят;
+	  • тосты: стопка до 3 сверху, цвет по типу (discovery/sale/purchase/warning/info);
+	  • ПК: подсказка управления слева внизу.
 	Слоты кликабельны (тач/мышь при свободном курсоре) — выбирают активный слот.
 ]]
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
@@ -13,18 +19,24 @@ local Species = require(Config:WaitForChild("Species"))
 local Items = require(Config:WaitForChild("Items"))
 local Net = require(Shared:WaitForChild("Net"))
 
-local UserInputService = game:GetService("UserInputService")
-
+local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
 local DataController = require(script.Parent.DataController)
 local WandController = require(script.Parent.WandController)
 local ShopController = require(script.Parent.ShopController)
+local MellowdexController = require(script.Parent.MellowdexController)
 
-local SLOT_SIZE = 64
+local C = Theme.COLORS
+local SLOT_SIZE = 66
 local SLOT_GAP = 8
-local PANEL_COLOR = Color3.fromHex("FFF8EC")
-local TEXT_COLOR = Color3.fromHex("3A2E4A")
-local ACCENT = Color3.fromHex("FFC857")
-local TOAST_SECONDS = 3
+local MAX_TOASTS = 3
+local TOAST_SECONDS = 3.5
+local TOAST_COLORS: { [string]: Color3 } = {
+	discovery = C.purple,
+	sale = C.green,
+	purchase = C.yellow,
+	warning = C.red,
+	info = C.blue,
+}
 
 local HudController = {
 	Name = "HudController",
@@ -34,38 +46,68 @@ local player = Players.LocalPlayer
 local gui: ScreenGui
 local slotRow: Frame
 local sparksLabel: TextLabel
-local toastLabel: TextLabel
 local objectiveLabel: TextLabel
-local slotFrames: { TextButton } = {}
-local toastToken = 0
+local toastStack: Frame
+local slotButtons: { TextButton } = {}
+local lastSlotKey: { [number]: string } = {}
+local lastSparks: number? = nil
+local toastCounter = 0
 
-local function corner(parent: Instance, radius: number)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius)
-	c.Parent = parent
+-- ===== Слоты =====
+
+local function slotKey(slot: any): string
+	if slot.kind == "creature" then
+		return `c:{slot.speciesId}`
+	elseif slot.kind == "item" then
+		return `i:{slot.itemId}:{slot.count}`
+	end
+	return ""
 end
 
-local function label(parent: Instance, text: string, size: number): TextLabel
-	local l = Instance.new("TextLabel")
-	l.BackgroundTransparency = 1
-	l.Font = Enum.Font.FredokaOne
-	l.TextColor3 = TEXT_COLOR
-	l.TextSize = size
-	l.Text = text
-	l.Size = UDim2.fromScale(1, 1)
-	l.Parent = parent
-	return l
-end
-
-local function describe(slot: any): (string, Color3?)
+local function fillSlot(button: TextButton, slot: any)
+	local content = button:FindFirstChild("Content") :: Frame
+	content:ClearAllChildren()
+	if slot.kind == "empty" then
+		return
+	end
+	local color: Color3, name: string
 	if slot.kind == "creature" then
 		local def = Species[slot.speciesId]
-		return if def then def.displayName else "?", def and def.color
-	elseif slot.kind == "item" then
+		color, name = if def then def.color else C.gray, if def then def.displayName else "?"
+	else
 		local def = Items[slot.itemId]
-		return `{if def then def.displayName else "?"}\n×{slot.count}`, def and def.color
+		color, name = if def then def.color else C.gray, if def then def.displayName else "?"
 	end
-	return "", nil
+	local cube = Theme.cube(content, color, 34)
+	cube.AnchorPoint = Vector2.new(0.5, 0)
+	cube.Position = UDim2.new(0.5, 0, 0, 4)
+	if slot.kind == "creature" then
+		for _, x in { 0.32, 0.6 } do
+			local eye = Instance.new("Frame")
+			eye.BorderSizePixel = 0
+			eye.BackgroundColor3 = C.ink
+			eye.Position = UDim2.fromScale(x, 0.46)
+			eye.Size = UDim2.fromScale(0.1, 0.16)
+			eye.ZIndex = 3
+			eye.Parent = cube
+		end
+	else
+		Theme.outlinedLabel(content, `×{slot.count}`, 15, {
+			Name = "Count",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -3, 0, 1),
+			Size = UDim2.fromOffset(34, 18),
+			TextXAlignment = Enum.TextXAlignment.Right,
+			ZIndex = 4,
+		})
+	end
+	Theme.label(content, name, 11, {
+		Name = "Name",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -2),
+		Size = UDim2.new(1, -4, 0, 14),
+		TextScaled = true,
+	})
 end
 
 local function renderSlots()
@@ -73,72 +115,110 @@ local function renderSlots()
 	if data == nil then
 		return
 	end
-	local capacity = data.wandCapacity
-	for index = #slotFrames + 1, capacity do
+	for index = #slotButtons + 1, data.wandCapacity do
 		local button = Instance.new("TextButton")
 		button.Text = ""
 		button.AutoButtonColor = false
+		button.BackgroundColor3 = C.slot
 		button.Size = UDim2.fromOffset(SLOT_SIZE, SLOT_SIZE)
-		button.BackgroundColor3 = PANEL_COLOR
-		button.BackgroundTransparency = 0.1
 		button.LayoutOrder = index
-		corner(button, 16)
-		local stroke = Instance.new("UIStroke")
-		stroke.Name = "Stroke"
-		stroke.Thickness = 2
-		stroke.Parent = button
-		local dot = Instance.new("Frame")
-		dot.Name = "Dot"
-		dot.AnchorPoint = Vector2.new(0.5, 0)
-		dot.Position = UDim2.new(0.5, 0, 0, 6)
-		dot.Size = UDim2.fromOffset(22, 22)
-		corner(dot, 11)
-		dot.Parent = button
-		local text = label(button, "", 11)
-		text.Name = "Caption"
-		text.Position = UDim2.fromOffset(0, 16)
-		text.Size = UDim2.new(1, 0, 1, -16)
-		text.TextWrapped = true
-		local number = label(button, tostring(index), 10)
-		number.Size = UDim2.fromOffset(14, 14)
-		number.Position = UDim2.fromOffset(4, 2)
+		Theme.corner(button, 12)
+		Theme.stroke(button).Name = "Stroke"
+		local content = Instance.new("Frame")
+		content.Name = "Content"
+		content.BackgroundTransparency = 1
+		content.Size = UDim2.fromScale(1, 1)
+		content.Parent = button
+		Theme.outlinedLabel(button, tostring(index), 13, {
+			Name = "Number",
+			Position = UDim2.fromOffset(4, 2),
+			Size = UDim2.fromOffset(14, 14),
+			ZIndex = 5,
+		})
 		button.Activated:Connect(function()
 			WandController:SetActiveSlot(index)
 		end)
 		button.Parent = slotRow
-		slotFrames[index] = button
+		slotButtons[index] = button
 	end
 
 	local active = WandController:GetActiveSlot()
-	for index, button in slotFrames do
+	for index, button in slotButtons do
 		local slot = data.bubbles[index] or { kind = "empty" }
-		local caption, color = describe(slot)
-		local dot = button:FindFirstChild("Dot") :: Frame
-		dot.Visible = color ~= nil
-		dot.BackgroundColor3 = color or PANEL_COLOR;
-		(button:FindFirstChild("Caption") :: TextLabel).Text = caption
+		local key = slotKey(slot)
+		if lastSlotKey[index] ~= key then
+			lastSlotKey[index] = key
+			fillSlot(button, slot)
+			if key ~= "" then
+				Theme.pop(button, 1.15)
+			end
+		end
+		local isActive = index == active
 		local stroke = button:FindFirstChild("Stroke") :: UIStroke
-		stroke.Color = if index == active then ACCENT else Color3.fromHex("D9CBB5")
-		stroke.Thickness = if index == active then 4 else 2
+		stroke.Color = if isActive then C.yellow else C.ink
+		stroke.Thickness = if isActive then 4 else 3
+		button.BackgroundColor3 = if isActive then Color3.fromHex("FFF1B8") else C.slot
+		button.Size = if isActive then UDim2.fromOffset(SLOT_SIZE + 6, SLOT_SIZE + 6) else UDim2.fromOffset(SLOT_SIZE, SLOT_SIZE)
 		button.Visible = index <= data.wandCapacity
 	end
 end
 
+-- ===== Тосты =====
+
+local function showToast(kind: string, text: string)
+	toastCounter += 1
+	local toast = Theme.panel(toastStack, TOAST_COLORS[kind] or C.blue, {
+		Size = UDim2.fromOffset(0, 38),
+		AutomaticSize = Enum.AutomaticSize.X,
+		LayoutOrder = -toastCounter, -- новые сверху
+	})
+	local padding = Instance.new("UIPadding")
+	padding.PaddingLeft = UDim.new(0, 14)
+	padding.PaddingRight = UDim.new(0, 14)
+	padding.Parent = toast
+	Theme.outlinedLabel(toast, text, 18, { Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X })
+	Theme.pop(toast, 1.2)
+
+	local toasts = {}
+	for _, child in toastStack:GetChildren() do
+		if child:IsA("Frame") then
+			table.insert(toasts, child)
+		end
+	end
+	table.sort(toasts, function(a, b)
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	for i = MAX_TOASTS + 1, #toasts do
+		toasts[i]:Destroy()
+	end
+
+	task.delay(TOAST_SECONDS, function()
+		if toast.Parent then
+			local tween = TweenService:Create(toast, TweenInfo.new(0.25), { BackgroundTransparency = 1 })
+			tween:Play()
+			tween.Completed:Wait()
+			toast:Destroy()
+		end
+	end)
+end
+
+-- ===== Цель =====
+
 local function objective(data: any): string
 	if data.stats.caught == 0 then
-		return "Goal: go east to Mossmeadow and catch a Mellow (aim + hold Bubble)"
+		return "Catch your first Mellow in the forest — aim and hold Bubble"
 	end
 	local penned = 0
 	for _, corral in data.ranch.corrals do
 		penned += #corral.creatures
 	end
 	if penned == 0 then
-		return "Goal: bring it home and release it into your corral (Release)"
+		return "Bring it home and release it into your corral"
 	end
 	if data.stats.sold == 0 then
-		return "Goal: throw food into the corral, catch the drops, sell them at the Exchange Bin"
+		return "Feed your Mellows, catch the drops, sell them at an Exchange Bin"
 	end
-	return "Goal: earn Sparks and buy upgrades in the Shop"
+	return "Earn Sparks, buy upgrades, fill your Mellowdex"
 end
 
 local function renderObjective()
@@ -148,89 +228,102 @@ local function renderObjective()
 	end
 end
 
-local function showToast(text: string)
-	toastToken += 1
-	local token = toastToken
-	toastLabel.Text = text
-	toastLabel.Visible = true
-	task.delay(TOAST_SECONDS, function()
-		if toastToken == token then
-			toastLabel.Visible = false
-		end
-	end)
-end
+-- ===== Построение =====
 
 local function build()
 	gui = Instance.new("ScreenGui")
-	gui.Name = "HudTemp"
+	gui.Name = "Hud"
 	gui.ResetOnSpawn = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	Theme.autoScale(gui)
+
+	local top = Instance.new("Frame")
+	top.BackgroundTransparency = 1
+	top.AnchorPoint = Vector2.new(0.5, 0)
+	top.Position = UDim2.new(0.5, 0, 0, 6)
+	top.Size = UDim2.fromOffset(440, 50)
+	top.Parent = gui
+	local topLayout = Instance.new("UIListLayout")
+	topLayout.FillDirection = Enum.FillDirection.Horizontal
+	topLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	topLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	topLayout.Padding = UDim.new(0, 8)
+	topLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	topLayout.Parent = top
+
+	local sparks = Theme.panel(top, C.panel, { Size = UDim2.fromOffset(160, 44), LayoutOrder = 1 })
+	local coin = Instance.new("Frame")
+	coin.BackgroundColor3 = C.yellow
+	coin.BorderSizePixel = 0
+	coin.AnchorPoint = Vector2.new(0.5, 0.5)
+	coin.Position = UDim2.new(0, 24, 0.5, 0)
+	coin.Size = UDim2.fromOffset(20, 20)
+	coin.Rotation = 45
+	Theme.corner(coin, 4)
+	Theme.stroke(coin, 2)
+	coin.Parent = sparks
+	sparksLabel = Theme.label(sparks, "0", 24, {
+		Position = UDim2.fromOffset(42, 0),
+		Size = UDim2.new(1, -50, 1, 0),
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+
+	local shopButton = Theme.button(top, "Shop", C.green, { Size = UDim2.fromOffset(100, 46), LayoutOrder = 2 })
+	shopButton.Activated:Connect(function()
+		ShopController:Toggle()
+	end)
+	local dexButton = Theme.button(top, "Mellowdex", C.purple, { Size = UDim2.fromOffset(130, 46), LayoutOrder = 3 })
+	dexButton.Activated:Connect(function()
+		MellowdexController:Toggle()
+	end)
+
+	objectiveLabel = Theme.outlinedLabel(gui, "", 17, {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 62),
+		Size = UDim2.new(0.9, 0, 0, 22),
+		TextWrapped = true,
+	})
+
+	toastStack = Instance.new("Frame")
+	toastStack.BackgroundTransparency = 1
+	toastStack.AnchorPoint = Vector2.new(0.5, 0)
+	toastStack.Position = UDim2.new(0.5, 0, 0, 92)
+	toastStack.Size = UDim2.fromOffset(600, 140)
+	local toastLayout = Instance.new("UIListLayout")
+	toastLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	toastLayout.Padding = UDim.new(0, 6)
+	toastLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	toastLayout.Parent = toastStack
+	toastStack.Parent = gui
 
 	slotRow = Instance.new("Frame")
 	slotRow.Name = "Slots"
 	slotRow.AnchorPoint = Vector2.new(0.5, 1)
-	slotRow.Position = UDim2.new(0.5, 0, 1, -16)
-	slotRow.Size = UDim2.fromOffset((SLOT_SIZE + SLOT_GAP) * 8, SLOT_SIZE)
+	slotRow.Position = UDim2.new(0.5, 0, 1, -12)
+	slotRow.Size = UDim2.fromOffset((SLOT_SIZE + SLOT_GAP) * 8, SLOT_SIZE + 6)
 	slotRow.BackgroundTransparency = 1
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.VerticalAlignment = Enum.VerticalAlignment.Bottom
 	layout.Padding = UDim.new(0, SLOT_GAP)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = slotRow
 	slotRow.Parent = gui
 
-	local sparksPanel = Instance.new("Frame")
-	sparksPanel.AnchorPoint = Vector2.new(0.5, 0)
-	sparksPanel.Position = UDim2.new(0.5, 0, 0, 12) -- сверху по центру: справа список игроков Roblox
-	sparksPanel.Size = UDim2.fromOffset(150, 44)
-	sparksPanel.BackgroundColor3 = PANEL_COLOR
-	corner(sparksPanel, 22)
-	sparksPanel.Parent = gui
-	sparksLabel = label(sparksPanel, "0 Sparks", 22)
-
-	local shopButton = Instance.new("TextButton")
-	shopButton.AnchorPoint = Vector2.new(0, 0)
-	shopButton.Position = UDim2.new(0.5, 84, 0, 12)
-	shopButton.Size = UDim2.fromOffset(84, 44)
-	shopButton.BackgroundColor3 = ACCENT
-	shopButton.Font = Enum.Font.FredokaOne
-	shopButton.TextSize = 20
-	shopButton.TextColor3 = TEXT_COLOR
-	shopButton.Text = "Shop"
-	corner(shopButton, 22)
-	shopButton.Activated:Connect(function()
-		ShopController:Toggle()
-	end)
-	shopButton.Parent = gui
-
-	objectiveLabel = label(gui, "", 16)
-	objectiveLabel.AnchorPoint = Vector2.new(0.5, 0)
-	objectiveLabel.Position = UDim2.new(0.5, 0, 0, 62)
-	objectiveLabel.Size = UDim2.new(0.9, 0, 0, 28)
-	objectiveLabel.TextWrapped = true
-	objectiveLabel.TextColor3 = Color3.new(1, 1, 1)
-	objectiveLabel.TextStrokeTransparency = 0.3
-
-	if not UserInputService.TouchEnabled or UserInputService.KeyboardEnabled then
-		local help = label(gui, "Hold LMB: catch · RMB: release · 1-4 / wheel: slot · Shift: sprint · E: use · Ctrl: free cursor · Space in air: glide (Puffer Pack)", 13)
-		help.AnchorPoint = Vector2.new(0, 1)
-		help.Position = UDim2.new(0, 10, 1, -(SLOT_SIZE + 24))
-		help.Size = UDim2.fromOffset(300, 60)
-		help.TextWrapped = true
-		help.TextXAlignment = Enum.TextXAlignment.Left
-		help.TextColor3 = Color3.new(1, 1, 1)
-		help.TextStrokeTransparency = 0.4
+	if UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled then
+		local help = Theme.panel(gui, C.panel, {
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, 10, 1, -10),
+			Size = UDim2.fromOffset(200, 128),
+			BackgroundTransparency = 0.1,
+		})
+		Theme.padding(help, 8)
+		Theme.label(help, "Hold LMB — catch\nRMB — release / throw\n1–8, wheel — slot\nShift — sprint · E — use\nCtrl — free cursor\nSpace in air — glide", 13, {
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+		})
 	end
-
-	toastLabel = label(gui, "", 22)
-	toastLabel.AnchorPoint = Vector2.new(0.5, 1)
-	toastLabel.Position = UDim2.new(0.5, 0, 1, -(SLOT_SIZE + 32))
-	toastLabel.Size = UDim2.fromOffset(520, 40)
-	toastLabel.BackgroundTransparency = 0.1
-	toastLabel.BackgroundColor3 = PANEL_COLOR
-	toastLabel.Visible = false
-	corner(toastLabel, 20)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 end
@@ -238,22 +331,21 @@ end
 function HudController.Start(_self)
 	build()
 	DataController:Observe("sparks", function(value)
-		sparksLabel.Text = `{value or 0} Sparks`
+		local amount = value or 0
+		sparksLabel.Text = tostring(amount)
+		if lastSparks and amount ~= lastSparks then
+			Theme.pop(sparksLabel.Parent :: GuiObject, if amount > lastSparks then 1.15 else 0.92)
+		end
+		lastSparks = amount
 	end)
+	DataController:Observe("bubbles", renderSlots)
+	DataController:Observe("wandCapacity", renderSlots)
 	for _, key in { "stats", "ranch" } do
 		DataController:Observe(key, renderObjective)
 	end
-	DataController:Observe("bubbles", function()
-		renderSlots()
-	end)
-	DataController:Observe("wandCapacity", function()
-		renderSlots()
-	end)
-	WandController.ActiveSlotChanged:Connect(function()
-		renderSlots()
-	end)
-	Net.onClientEvent("Notify", function(_kind: string, text: string)
-		showToast(text)
+	WandController.ActiveSlotChanged:Connect(renderSlots)
+	Net.onClientEvent("Notify", function(kind: string, text: string)
+		showToast(kind, text)
 	end)
 end
 

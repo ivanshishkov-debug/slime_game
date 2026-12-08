@@ -405,6 +405,7 @@ local function onLoaded(player: Player, data: any)
 			end
 		end
 	end
+	print(`[SlimeWorld][RanchService] plot {plotIndex} → {player.Name}, corrals {#ranch.corrals}`)
 	teleportHome(player)
 end
 

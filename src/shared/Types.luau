@@ -44,6 +44,7 @@ export type UpgradeDef = {
 	category: UpgradeCategory,
 	cost: number,
 	perCorral: boolean, -- покупается отдельно для каждого загона
+	description: string?, -- одна строка для карточки магазина
 	requires: UpgradeRequirement?,
 }
 
