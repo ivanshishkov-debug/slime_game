@@ -18,6 +18,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
+local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
 
 type Binding = {
 	inputs: { Enum.KeyCode | Enum.UserInputType },
@@ -68,6 +69,31 @@ local function setHeld(action: string, state: Enum.UserInputState)
 	end
 end
 
+-- Тач-кнопки ContextActionService в стиле UI v2: тёмный круг, цветная рамка, Nunito.
+local TOUCH_ACCENTS = { Bubble = Theme.COLORS.green, Release = Theme.COLORS.purple, Sprint = Theme.COLORS.yellow }
+local function styleTouchButton(actionName: string, title: string)
+	local button = ContextActionService:GetButton(actionName)
+	if button == nil then
+		return
+	end
+	button.Image = ""
+	button.PressedImage = ""
+	button.BackgroundTransparency = 0.2
+	button.BackgroundColor3 = Theme.COLORS.panel
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.5, 0)
+	round.Parent = button
+	local ring = Instance.new("UIStroke")
+	ring.Thickness = 2
+	ring.Color = TOUCH_ACCENTS[title] or Theme.COLORS.white
+	ring.Parent = button
+	local caption = button:FindFirstChild("ActionTitle")
+	if caption and caption:IsA("TextLabel") then
+		caption.FontFace = Theme.FONT_HEAVY
+		caption.TextColor3 = Theme.COLORS.white
+	end
+end
+
 function InputController.Init(_self)
 	-- Стандартный хотбар занимает клавиши 1–9; инвентарь у нас — пузыри палочки.
 	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
@@ -92,6 +118,7 @@ function InputController.Start(_self)
 		end, binding.touchTitle ~= nil, table.unpack(binding.inputs))
 		if binding.touchTitle then
 			ContextActionService:SetTitle(actionName, binding.touchTitle)
+			styleTouchButton(actionName, binding.touchTitle)
 		end
 	end
 

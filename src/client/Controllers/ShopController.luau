@@ -105,7 +105,7 @@ local function upgradeCard(def: any, data: any, order: number)
 	coin.Parent = card
 
 	local caption = if ok then "Buy" elseif owned then "Owned" else (reason or "—")
-	local color = if ok then C.green elseif owned then C.blue else C.gray
+	local color = if ok then C.green elseif owned then C.panelDark else C.gray
 	local button = Theme.button(card, caption, color, {
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, -8, 1, -8),

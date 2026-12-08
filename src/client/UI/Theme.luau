@@ -262,7 +262,7 @@ function Theme.window(parent: Instance, title: string, accent: Color3, onClose: 
 	Theme.corner(bar, 2)
 	bar.Parent = header
 
-	local close = Theme.button(header, "✕", Theme.COLORS.panelDark, {
+	local close = Theme.button(header, "X", Theme.COLORS.panelDark, {
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -14, 0.5, 2),
 		Size = UDim2.fromOffset(36, 36),

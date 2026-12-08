@@ -59,7 +59,7 @@ end
 local function wildHabit(def: any): string
 	local wild = def.wild
 	if wild and wild.flee then
-		return if wild.flee >= 14 then "runs away" else "shy"
+		return if wild.flee >= 14 then "runs away" else "keeps away"
 	elseif wild and wild.curious then
 		return "curious"
 	end
@@ -81,7 +81,7 @@ local function card(def: any, caught: boolean, order: number, shimmer: boolean)
 	end
 
 	local zone = Zones[def.zoneId]
-	Theme.label(panel, if caught then def.displayName .. (if shimmer then " ✦" else "") else "???", 22, {
+	Theme.label(panel, if caught then def.displayName .. (if shimmer then " · Shimmer!" else "") else "???", 22, {
 		Position = UDim2.fromOffset(84, 8),
 		Size = UDim2.new(1, -92, 0, 26),
 		TextXAlignment = Enum.TextXAlignment.Left,

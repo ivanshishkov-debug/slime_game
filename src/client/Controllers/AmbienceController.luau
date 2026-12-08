@@ -1,0 +1,95 @@
+--!strict
+--[[
+	AmbienceController — локальная атмосфера зоны: цвет дымки (Atmosphere) и оттенок (ColorCorrection)
+	плавно меняются, когда игрок входит в Gloomwood (сиреневый туман) или Ember Reach (тёплое марево).
+	Границы зон повторяют раскладку MapService (MAP_DESIGN.md): Gloomwood — z < −400, Ember Reach — x > 404, |z| < 300.
+	Меняются только свойства эффектов, созданных сервером (MapService.buildSky), и только у этого клиента.
+]]
+
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+
+local CHECK_INTERVAL = 0.5
+local BLEND = TweenInfo.new(2.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+
+type Profile = { color: Color3, decay: Color3, density: number, haze: number, tint: Color3, saturation: number }
+
+local PROFILES: { [string]: Profile } = {
+	meadow = {
+		color = Color3.fromHex("C9E6FF"),
+		decay = Color3.fromHex("8CC4F0"),
+		density = 0.3,
+		haze = 1.2,
+		tint = Color3.fromHex("FFFBF2"),
+		saturation = 0.12,
+	},
+	gloomwood = {
+		color = Color3.fromHex("BBA4E8"),
+		decay = Color3.fromHex("5B3C8F"),
+		density = 0.42,
+		haze = 2,
+		tint = Color3.fromHex("F1E8FF"),
+		saturation = 0.18,
+	},
+	ember = {
+		color = Color3.fromHex("FFCBA4"),
+		decay = Color3.fromHex("B8563A"),
+		density = 0.38,
+		haze = 1.8,
+		tint = Color3.fromHex("FFEBD8"),
+		saturation = 0.1,
+	},
+}
+
+local AmbienceController = {
+	Name = "AmbienceController",
+}
+
+local current = ""
+
+local function zoneAt(position: Vector3): string
+	if position.Z < -400 then
+		return "gloomwood"
+	elseif position.X > 404 and math.abs(position.Z) < 300 then
+		return "ember"
+	end
+	return "meadow"
+end
+
+local function apply(zone: string)
+	local profile = PROFILES[zone]
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+	local grading = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
+	if atmosphere then
+		TweenService:Create(atmosphere, BLEND, {
+			Color = profile.color,
+			Decay = profile.decay,
+			Density = profile.density,
+			Haze = profile.haze,
+		}):Play()
+	end
+	if grading then
+		TweenService:Create(grading, BLEND, { TintColor = profile.tint, Saturation = profile.saturation }):Play()
+	end
+end
+
+function AmbienceController.Start(_self)
+	local player = Players.LocalPlayer
+	task.spawn(function()
+		while true do
+			task.wait(CHECK_INTERVAL)
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root then
+				local zone = zoneAt(root.Position)
+				if zone ~= current then
+					current = zone
+					apply(zone)
+				end
+			end
+		end
+	end)
+end
+
+return AmbienceController

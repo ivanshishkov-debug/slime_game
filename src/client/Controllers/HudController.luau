@@ -92,14 +92,18 @@ local function fillSlot(button: TextButton, slot: any)
 			eye.Parent = cube
 		end
 		if slot.variant == "shimmer" then
-			local star = Theme.outlinedLabel(content, "✦", 16, {
-				Name = "Shimmer",
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.new(1, -2, 0, 0),
-				Size = UDim2.fromOffset(18, 18),
-				ZIndex = 4,
-			})
-			star.TextColor3 = Color3.fromHex("FFE27A")
+			-- Золотой ромбик-отметка (символ ✦ отсутствует в шрифте).
+			local gem = Instance.new("Frame")
+			gem.Name = "Shimmer"
+			gem.BorderSizePixel = 0
+			gem.BackgroundColor3 = Color3.fromHex("FFE27A")
+			gem.AnchorPoint = Vector2.new(0.5, 0.5)
+			gem.Position = UDim2.new(1, -9, 0, 9)
+			gem.Size = UDim2.fromOffset(9, 9)
+			gem.Rotation = 45
+			gem.ZIndex = 4
+			Theme.stroke(gem, 1, C.ink)
+			gem.Parent = content
 		end
 	else
 		Theme.outlinedLabel(content, `×{slot.count}`, 15, {
@@ -297,10 +301,12 @@ local function build()
 
 	local shopButton = Theme.button(top, "Market", C.green, { Size = UDim2.fromOffset(100, 46), LayoutOrder = 2 })
 	shopButton.Activated:Connect(function()
+		MellowdexController:Close()
 		ShopController:Toggle()
 	end)
 	local dexButton = Theme.button(top, "Mellowdex", C.purple, { Size = UDim2.fromOffset(130, 46), LayoutOrder = 3 })
 	dexButton.Activated:Connect(function()
+		ShopController:Close()
 		MellowdexController:Toggle()
 	end)
 

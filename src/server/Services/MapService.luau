@@ -581,7 +581,7 @@ local function buildHub()
 	for _, corner in { Vector3.new(-50, 0, -50), Vector3.new(50, 0, -50), Vector3.new(-50, 0, 50), Vector3.new(50, 0, 50) } do
 		tree(corner, PALETTE.leaves, 1.1)
 	end
-	sign("Gloomwood ↑", Vector3.new(-8, 0, -70), world)
+	sign("To Gloomwood", Vector3.new(-8, 0, -70), world)
 end
 
 local function buildPlots()
@@ -803,7 +803,7 @@ local function buildEmber()
 		blob("GateOrb", Vector3.new(EMBER_GATE_X, 24.5, z), Vector3.one * 3, Color3.fromHex("FF8A3D"), M.Neon)
 	end
 	sign("Ember Reach Gate — buy in Shop", Vector3.new(EMBER_GATE_X - 30, 0, GATE_HALF + 10), world)
-	sign("Ember Reach →", Vector3.new(PLOT_RADIUS + PLOT_HALF + 20, 0, 10), world)
+	sign("To Ember Reach", Vector3.new(PLOT_RADIUS + PLOT_HALF + 20, 0, 10), world)
 
 	-- Ориентир: спящий вулкан у дальнего края — конус из цилиндров Terrain, светящийся кратер.
 	local volcano = Vector3.new(EMBER_MAX.X - 70, 0, -95)
