@@ -49,9 +49,11 @@ local FULL_NOTIFY_INTERVAL = 10
 local COLORS = {
 	fence = Color3.fromHex("C89F6E"),
 	highFence = Color3.fromHex("8F6A45"),
-	floor = Color3.fromHex("D9C08F"),
+	floor = Color3.fromHex("D8BF8A"),
 	feeder = Color3.fromHex("F2B94B"),
-	bin = Color3.fromHex("6B8CF2"),
+	bin = Color3.fromHex("5E86E6"),
+	binDark = Color3.fromHex("3E5FB0"),
+	post = Color3.fromHex("8A5E3C"),
 }
 local MOOD_COLORS = {
 	Grumpy = Color3.fromHex("FF6B6B"),
@@ -246,15 +248,34 @@ local function buildCorral(player: Player, index: number, existing: CorralRuntim
 
 	local height = if data.highWalls then HIGH_WALL_HEIGHT else WALL_HEIGHT
 	local color = if data.highWalls then COLORS.highFence else COLORS.fence
-	part({ Name = "Floor", Size = Vector3.new(CORRAL_INNER, 0.2, CORRAL_INNER), Position = center + Vector3.new(0, 0.1, 0), Color = COLORS.floor, Material = Enum.Material.Sand, CanCollide = false, CanQuery = false }, folder)
+	part({ Name = "Floor", Size = Vector3.new(CORRAL_INNER, 0.2, CORRAL_INNER), Position = center + Vector3.new(0, 0.1, 0), Color = COLORS.floor, Material = Enum.Material.Ground, CanCollide = false, CanQuery = false }, folder)
 	local span = CORRAL_INNER + 1
+	-- Коллизия — невидимые стены; видимая часть — столбики и перекладины (без коллизии и лучей).
+	local rails = if data.highWalls then { 0.3, 0.6, 0.92 } else { 0.35, 0.85 }
 	for _, wall in {
-		{ Vector3.new(0, 0, HALF + 0.5), Vector3.new(span, height, 1) },
-		{ Vector3.new(0, 0, -HALF - 0.5), Vector3.new(span, height, 1) },
-		{ Vector3.new(HALF + 0.5, 0, 0), Vector3.new(1, height, span) },
-		{ Vector3.new(-HALF - 0.5, 0, 0), Vector3.new(1, height, span) },
+		{ Vector3.new(0, 0, HALF + 0.5), Vector3.new(span, height, 1), Vector3.xAxis },
+		{ Vector3.new(0, 0, -HALF - 0.5), Vector3.new(span, height, 1), Vector3.xAxis },
+		{ Vector3.new(HALF + 0.5, 0, 0), Vector3.new(1, height, span), Vector3.zAxis },
+		{ Vector3.new(-HALF - 0.5, 0, 0), Vector3.new(1, height, span), Vector3.zAxis },
 	} do
-		part({ Name = "Fence", Size = wall[2], Position = center + wall[1] + Vector3.new(0, height / 2, 0), Color = color, Material = Enum.Material.WoodPlanks, Transparency = 0.35 }, folder)
+		local base = center + wall[1]
+		part({ Name = "FenceCollider", Size = wall[2], Position = base + Vector3.new(0, height / 2, 0), Transparency = 1, CanQuery = false }, folder)
+		local along: Vector3 = wall[3]
+		for _, fraction in rails do
+			part({
+				Name = "Rail",
+				Size = if along == Vector3.xAxis then Vector3.new(span, 0.5, 0.4) else Vector3.new(0.4, 0.5, span),
+				Position = base + Vector3.new(0, height * fraction, 0),
+				Color = color,
+				Material = Enum.Material.Wood,
+				CanCollide = false,
+				CanQuery = false,
+			}, folder)
+		end
+		for i = 0, 6 do
+			local offset = along * (-span / 2 + span * i / 6)
+			part({ Name = "FencePost", Size = Vector3.new(0.8, height + 0.4, 0.8), Position = base + offset + Vector3.new(0, (height + 0.4) / 2, 0), Color = COLORS.post, Material = Enum.Material.Wood, CanCollide = false, CanQuery = false }, folder)
+		end
 	end
 	local post = part({ Name = "Post", Size = Vector3.new(1, 1, 1), Position = center + Vector3.new(0, height + 1, -HALF - 0.5), Transparency = 1, CanCollide = false, CanQuery = false }, folder)
 	local label = billboard(post, 2, Vector2.new(220, 56))
@@ -262,6 +283,10 @@ local function buildCorral(player: Player, index: number, existing: CorralRuntim
 	local feederPart: BasePart? = nil
 	if data.feeder then
 		feederPart = part({ Name = "AutoFeeder", Size = Vector3.new(4, 3, 4), Position = center + Vector3.new(HALF + 3, 1.5, 0), Color = COLORS.feeder, Material = Enum.Material.Metal }, folder)
+		part({ Name = "FeederRoof", Size = Vector3.new(5, 0.4, 5), Position = center + Vector3.new(HALF + 3, 4.6, 0), Color = COLORS.post, Material = Enum.Material.WoodPlanks, CanCollide = false, CanQuery = false }, folder)
+		for _, dz in { -2.2, 2.2 } do
+			part({ Name = "FeederPost", Size = Vector3.new(0.4, 1.6, 0.4), Position = center + Vector3.new(HALF + 3, 3.8, dz), Color = COLORS.post, Material = Enum.Material.Wood, CanCollide = false, CanQuery = false }, folder)
+		end
 		prompt(feederPart :: BasePart, "Fill Feeder", `Corral {index}`, function(who)
 			RanchService:FillFeeder(who, player, index)
 		end)
@@ -311,6 +336,7 @@ local function buildPlotStructures(player: Player, ranch: Ranch)
 	ranch.sign.Text = `{player.DisplayName}'s Ranch`
 
 	local bin = part({ Name = "ExchangeBin", Size = Vector3.new(8, 4, 8), Position = plot.binPosition + Vector3.new(0, 2, 0), Color = COLORS.bin, Material = Enum.Material.Metal }, folder)
+	part({ Name = "BinRim", Size = Vector3.new(8.8, 0.8, 8.8), Position = plot.binPosition + Vector3.new(0, 4.2, 0), Color = COLORS.binDark, Material = Enum.Material.Metal, CanCollide = false, CanQuery = false }, folder)
 	billboard(bin, 4, Vector2.new(200, 40)).Text = "Exchange Bin"
 	prompt(bin, "Sell resources", "Exchange Bin", function(who)
 		MarketService:SellBubbles(who)
