@@ -12,7 +12,7 @@
 ## Окружение
 | Инструмент | Состояние |
 |---|---|
-| Git | ✅ `main` + ветка `phase-2-core` |
+| Git | ✅ ветка `phase-2-core` (коммит фаз 1–2), `main` — исходный |
 | Roblox Studio | ✅; тестовое место «SlimeWorld Test», **Place ID 106098551313782**, личный аккаунт, Team Create вкл., API-доступ вкл. |
 | Rokit 1.2.0 · Rojo 7.7.1 · Wally 0.3.2 · Selene 0.33.0 | ✅ (`~/.rokit/bin`); плагин Rojo в Studio |
 | StyLua 2.6.0 | ⚠️ блокируется Windows Smart App Control — не используется |
