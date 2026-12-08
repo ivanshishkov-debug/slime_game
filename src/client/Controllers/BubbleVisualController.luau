@@ -78,7 +78,7 @@ local function rebuild(train: Train, encoded: string, origin: Vector3)
 		if color then
 			local shell = makePart(Enum.PartType.Ball, W.BUBBLE_SIZE, BUBBLE_COLOR, Enum.Material.Glass, 0.65)
 			local coreSize = if (slot :: any).kind == "creature" then W.BUBBLE_SIZE * 0.6 else W.BUBBLE_SIZE * 0.4
-			local core = makePart(Enum.PartType.Ball, coreSize, color :: Color3, Enum.Material.SmoothPlastic, 0)
+			local core = makePart(Enum.PartType.Block, coreSize, color :: Color3, Enum.Material.SmoothPlastic, 0)
 			shell.Position = origin
 			core.Position = origin
 			shell.Parent = folder

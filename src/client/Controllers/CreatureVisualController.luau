@@ -2,7 +2,7 @@
 --[[
 	CreatureVisualController — процедурная анимация существ на клиенте (ADR-004):
 	squash & stretch по вертикальной скорости + «дыхание» в покое. Только для существ ближе VISUAL_RADIUS.
-	Шар физики не меняется: клиент локально добавляет SpecialMesh (Sphere) и масштабирует его неравномерно.
+	Физика (шар Body) не меняется: клиент локально добавляет SpecialMesh (Brick) видимому кубу Shell и масштабирует его.
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -34,13 +34,13 @@ local function track(instance: Instance)
 	if not instance:IsA("Model") or tracked[instance] then
 		return
 	end
-	local body = instance:FindFirstChild("Body")
+	local body = instance:FindFirstChild("Shell") or instance:FindFirstChild("Body")
 	if body == nil or not body:IsA("BasePart") then
 		return
 	end
 	local mesh = Instance.new("SpecialMesh")
 	mesh.Name = "SquashMesh"
-	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.MeshType = if body.Name == "Shell" then Enum.MeshType.Brick else Enum.MeshType.Sphere
 	mesh.Parent = body
 	tracked[instance] = { body = body, mesh = mesh, stretch = 0, phase = math.random() * math.pi * 2 }
 end

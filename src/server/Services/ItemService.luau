@@ -79,7 +79,7 @@ function ItemService.Spawn(_self, itemId: string, cframe: CFrame, options: Spawn
 	nextId += 1
 	local uid = `i{nextId}`
 	local part = ItemModels.create(itemId)
-	part.CFrame = cframe * part.CFrame.Rotation
+	part:PivotTo(cframe * part.CFrame.Rotation) -- PivotTo двигает и приваренные детали модели
 	part:SetAttribute("ItemUid", uid)
 	part:SetAttribute("ItemId", itemId)
 	part:SetAttribute("Kind", def.kind)

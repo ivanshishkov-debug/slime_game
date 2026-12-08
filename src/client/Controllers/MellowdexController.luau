@@ -90,7 +90,7 @@ local function card(def: any, caught: boolean, order: number)
 	else
 		lines = { `Not caught yet`, `Found in: {if zone then zone.displayName else def.zoneId}` }
 	end
-	Theme.label(panel, table.concat(lines, "\n"), 13, {
+	Theme.label(panel, table.concat(lines, "\n"), 15, {
 		Position = UDim2.fromOffset(84, 36),
 		Size = UDim2.new(1, -92, 1, -42),
 		TextXAlignment = Enum.TextXAlignment.Left,
