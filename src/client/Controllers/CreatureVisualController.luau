@@ -2,7 +2,7 @@
 --[[
 	CreatureVisualController — процедурная анимация существ на клиенте (ADR-004):
 	squash & stretch по вертикальной скорости + «дыхание» в покое. Только для существ ближе VISUAL_RADIUS.
-	Физика (шар Body) не меняется: клиент локально добавляет SpecialMesh (Brick) видимому кубу Shell и масштабирует его.
+	Физика (шар Body) не меняется: клиент масштабирует SpecialMesh видимого эллипсоида Shell (или свою, если её нет).
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -21,7 +21,7 @@ local BREATH_AMPLITUDE = 0.04
 local BREATH_SPEED = 2.2
 local SMOOTHING = 12
 
-type Tracked = { body: BasePart, mesh: SpecialMesh, stretch: number, phase: number }
+type Tracked = { body: BasePart, mesh: SpecialMesh, base: Vector3, owned: boolean, stretch: number, phase: number }
 
 local CreatureVisualController = {
 	Name = "CreatureVisualController",
@@ -38,16 +38,20 @@ local function track(instance: Instance)
 	if body == nil or not body:IsA("BasePart") then
 		return
 	end
-	local mesh = Instance.new("SpecialMesh")
-	mesh.Name = "SquashMesh"
-	mesh.MeshType = if body.Name == "Shell" then Enum.MeshType.Brick else Enum.MeshType.Sphere
-	mesh.Parent = body
-	tracked[instance] = { body = body, mesh = mesh, stretch = 0, phase = math.random() * math.pi * 2 }
+	-- Shell приходит с сервера со своей SpecialMesh (эллипсоид) — сжимаем её; иначе создаём свою.
+	local existing = body:FindFirstChildOfClass("SpecialMesh")
+	local mesh = existing or Instance.new("SpecialMesh")
+	if existing == nil then
+		mesh.Name = "SquashMesh"
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = body
+	end
+	tracked[instance] = { body = body, mesh = mesh, base = mesh.Scale, owned = existing == nil, stretch = 0, phase = math.random() * math.pi * 2 }
 end
 
 local function untrack(instance: Instance)
 	local entry = tracked[instance :: Model]
-	if entry then
+	if entry and entry.owned then
 		entry.mesh:Destroy()
 	end
 	tracked[instance :: Model] = nil
@@ -75,7 +79,7 @@ local function update(dt: number)
 		local targetStretch = math.clamp(body.AssemblyLinearVelocity.Y * STRETCH_SCALE, -MAX_STRETCH, MAX_STRETCH)
 		entry.stretch += (targetStretch - entry.stretch) * alpha
 		local s = entry.stretch + math.sin(now * BREATH_SPEED + entry.phase) * BREATH_AMPLITUDE
-		entry.mesh.Scale = Vector3.new(1 - s * 0.5, 1 + s, 1 - s * 0.5)
+		entry.mesh.Scale = entry.base * Vector3.new(1 - s * 0.5, 1 + s, 1 - s * 0.5)
 	end
 end
 

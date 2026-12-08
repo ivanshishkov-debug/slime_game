@@ -1,13 +1,15 @@
 --!strict
 --[[
-	MapService — процедурная карта MVP (MAP_DESIGN.md), строится в Init, чтобы зоны были готовы к Start других сервисов.
+	MapService — процедурная карта (MAP_DESIGN.md v3), строится в Init, чтобы зоны были готовы к Start других сервисов.
 
-	Яркий блочный стиль: земля — плитки TILE×TILE с разбросом оттенка («пиксельная» текстура), деревья, холмы-ступеньки,
-	горы и облака — из кубов. Материк, края закрыты горами (+ невидимые стены).
-	  • Mossmeadow — большой лес-луг WORLD_HALF×2; в центре хаб (рынок: магазин + продажа), вокруг 6 участков ранчо,
-	    дальше — дикая зона (ZoneVolume с ExcludeRadius: дикие не появляются у ранчо).
-	  • Gloomwood — фиолетовая долина за северным хребтом, проход через врата (тег Gate, RequiresUpgrade = gate_gloomwood).
-	Поверхность земли — Y = 0. Декор (кроны, цветы, облака) — в World.Decor: без коллизий и лучей.
+	Стиль v3 — «яркий стилизованный реализм»: земля — Terrain (WriteVoxels, плавная карта высот на шуме),
+	текстуры материалов с яркими MaterialColors; деревья, кусты, облака — скругленные формы (шары и эллипсоиды
+	с текстурой листвы), камни — шары Terrain. Материк-остров: края закрыты горами (+ невидимые стены), за ними — море.
+	  • Mossmeadow — большой лес-луг WORLD_HALF×2; в центре ровный круг: хаб (рынок: магазин + продажа), вокруг 6 участков,
+	    дальше — холмистая дикая зона (ZoneVolume с ExcludeRadius: дикие не появляются у ранчо).
+	  • Gloomwood — фиолетовая долина за северным хребтом, проход через ущелье с вратами (тег Gate, RequiresUpgrade).
+	Хаб, участки и тропы — ровно на Y = 0. Высоту земли в точке даёт groundHeight(x, z).
+	Декор (кроны, цветы, облака) — в World.Decor: без коллизий и лучей.
 
 	API:
 		MapService:GetPlot(index) -> PlotLayout     -- index 1..PLOT_COUNT
@@ -32,9 +34,9 @@ export type PlotLayout = {
 	folder: Folder, -- сюда RanchService строит загоны
 }
 
-local TILE = 16
 local WORLD_HALF = 400 -- Mossmeadow: x, z ∈ [-400, 400]
-local HUB_HALF = 64
+local HUB_RADIUS = 60
+local FLAT_RADIUS = 215 -- ровный круг с хабом и участками
 local PLOT_COUNT = 6
 local PLOT_RADIUS = 152
 local PLOT_HALF = 40
@@ -42,42 +44,64 @@ local CORRAL_OFFSETS = { Vector3.new(-20, 0, -20), Vector3.new(12, 0, -20), Vect
 local WILD_EXCLUDE_RADIUS = 240
 local GLOOM_MIN = Vector3.new(-160, 0, -720) -- Gloomwood: x ∈ [-160, 160], z ∈ [-720, -400]
 local GLOOM_MAX = Vector3.new(160, 0, -400)
-local GATE_HALF = 16
+local GATE_HALF = 14
+local GATE_Z = -400
 local POND_CENTER = Vector3.new(-280, 0, 264)
-local POND_HALF = Vector3.new(40, 0, 32)
+local POND_RADII = Vector2.new(44, 34)
 local FALL_HEIGHT = -100
+
+-- Terrain
+local VOXEL = 4
+local CHUNK = 64 -- studs на чанк WriteVoxels
+local REGION_MIN = Vector3.new(-480, -16, -864)
+local REGION_MAX = Vector3.new(480, 176, 480)
+local MAX_HEIGHT = 168
+-- Поверхность Terrain встаёт на ~2 studs выше записанной высоты (замер лучом) — пишем ниже.
+local TERRAIN_LIFT = 2
+
+-- Игровые прямоугольники (внутри — равнина/холмы, снаружи — горы). Между лугом и долиной — хребет с ущельем.
+local PLAYABLE = {
+	{ -WORLD_HALF, WORLD_HALF, -384, WORLD_HALF }, -- minX, maxX, minZ, maxZ
+	{ GLOOM_MIN.X, GLOOM_MAX.X, GLOOM_MIN.Z, -416 },
+	{ -GATE_HALF, GATE_HALF, -420, -380 }, -- ущелье с вратами
+}
 
 local M = Enum.Material
 
+local TERRAIN_COLORS: { [Enum.Material]: Color3 } = {
+	[M.LeafyGrass] = Color3.fromHex("7CC544"),
+	[M.Grass] = Color3.fromHex("86CC4A"),
+	[M.Ground] = Color3.fromHex("B58A55"),
+	[M.Cobblestone] = Color3.fromHex("C7B08E"),
+	[M.Sand] = Color3.fromHex("EBD59C"),
+	[M.Rock] = Color3.fromHex("8C97A6"),
+	[M.Snow] = Color3.fromHex("F2F6FC"),
+	[M.Mud] = Color3.fromHex("6D4BA6"),
+	[M.Salt] = Color3.fromHex("8A6CC0"),
+	[M.Basalt] = Color3.fromHex("4B3B6E"),
+}
+
 local PALETTE = {
-	grass = { Color3.fromHex("5FCB3B"), Color3.fromHex("6CD444"), Color3.fromHex("58BF36"), Color3.fromHex("74DA4C") },
-	plot = { Color3.fromHex("8BE05A"), Color3.fromHex("96E864"), Color3.fromHex("82D853") },
-	dirt = { Color3.fromHex("C48A4E"), Color3.fromHex("B97F45"), Color3.fromHex("CF9657") },
-	stone = { Color3.fromHex("D9B98A"), Color3.fromHex("CFAE7E"), Color3.fromHex("E2C497"), Color3.fromHex("C7A473") },
-	sand = { Color3.fromHex("F7E39A"), Color3.fromHex("F0D98A") },
-	water = { Color3.fromHex("3FB0FF"), Color3.fromHex("4ABBFF") },
-	gloom = { Color3.fromHex("9061DB"), Color3.fromHex("8152CC"), Color3.fromHex("9C6EE6"), Color3.fromHex("7849C0") },
-	gloomPath = { Color3.fromHex("5E3E94"), Color3.fromHex("664599") },
-	leaves = { Color3.fromHex("3FB83A"), Color3.fromHex("4FC944"), Color3.fromHex("37A833"), Color3.fromHex("66D452") },
-	gloomLeaves = { Color3.fromHex("C44FE0"), Color3.fromHex("A23FD1"), Color3.fromHex("E06BF0") },
-	trunk = { Color3.fromHex("8A5A33"), Color3.fromHex("7A4E2B") },
-	rock = { Color3.fromHex("A9B4C2"), Color3.fromHex("97A3B3"), Color3.fromHex("B8C2CE") },
-	mountain = { Color3.fromHex("9FB0C4"), Color3.fromHex("93A5BB"), Color3.fromHex("ABBACC"), Color3.fromHex("8FA2B8") },
-	flowers = { Color3.fromHex("FF5C8A"), Color3.fromHex("FFD23F"), Color3.fromHex("FFFFFF"), Color3.fromHex("A77BFF"), Color3.fromHex("FF8A3D") },
+	leaves = { Color3.fromHex("4FAE3A"), Color3.fromHex("5DBB43"), Color3.fromHex("6CC64C"), Color3.fromHex("479F34") },
+	autumn = { Color3.fromHex("E8A33A"), Color3.fromHex("F0C04A"), Color3.fromHex("D9822F") },
+	gloomLeaves = { Color3.fromHex("8E3FC0"), Color3.fromHex("7433A8"), Color3.fromHex("A851D4") },
+	trunk = { Color3.fromHex("7A5236"), Color3.fromHex("6B4630") },
+	flowers = { Color3.fromHex("FF6B8E"), Color3.fromHex("FFD54A"), Color3.fromHex("FFFFFF"), Color3.fromHex("B08CFF"), Color3.fromHex("FF9248") },
 	glow = { Color3.fromHex("7DF9FF"), Color3.fromHex("FF7DE9"), Color3.fromHex("B8FF7D") },
 }
 
 local COLORS = {
-	wood = Color3.fromHex("C98E55"),
-	woodDark = Color3.fromHex("8A5A33"),
+	wood = Color3.fromHex("B8834F"),
+	woodDark = Color3.fromHex("7A5236"),
+	stone = Color3.fromHex("BFB3A0"),
 	lantern = Color3.fromHex("FFD95A"),
-	red = Color3.fromHex("FF5A4E"),
-	cream = Color3.fromHex("FFF6E5"),
+	red = Color3.fromHex("E8584A"),
+	cream = Color3.fromHex("FFF4DE"),
 	bin = Color3.fromHex("3E8BFF"),
 	binDark = Color3.fromHex("2B63C4"),
-	snow = Color3.fromHex("F4FAFF"),
 	cloud = Color3.fromHex("FFFFFF"),
 	gate = Color3.fromHex("B36BFF"),
+	gloomCap = Color3.fromHex("C23BD6"),
 }
 
 local MapService = {
@@ -86,7 +110,6 @@ local MapService = {
 }
 
 local world: Folder
-local ground: Folder
 local decor: Folder
 local plots: { PlotLayout } = {}
 local plotCenters: { Vector3 } = {}
@@ -117,12 +140,33 @@ local function deco(props: { [string]: any }): Part
 	return p
 end
 
-local function pick<T>(list: { T }): T
-	return list[random:NextInteger(1, #list)]
+-- Эллипсоид: шар-деталь со SpecialMesh Sphere, масштаб = размер детали.
+local function blob(name: string, center: Vector3, size: Vector3, color: Color3, material: Enum.Material?): Part
+	local p = deco({ Name = name, Size = size, Position = center, Color = color, Material = material or M.SmoothPlastic })
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = p
+	return p
 end
 
-local function block(position: Vector3, size: Vector3, color: Color3, parent: Instance?): Part
-	return part({ Name = "Block", Size = size, Position = position, Color = color }, parent or world)
+-- Вертикальный цилиндр.
+local function cylinder(name: string, base: Vector3, height: number, diameter: number, color: Color3, material: Enum.Material, parent: Instance?): Part
+	local p = part({
+		Name = name,
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(height, diameter, diameter),
+		CFrame = CFrame.new(base + Vector3.new(0, height / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = color,
+		Material = material,
+	}, parent or decor)
+	if parent == nil then
+		p.CanQuery = false
+	end
+	return p
+end
+
+local function pick<T>(list: { T }): T
+	return list[random:NextInteger(1, #list)]
 end
 
 local function inRect(point: Vector3, center: Vector3, halfX: number, halfZ: number): boolean
@@ -136,6 +180,11 @@ local function distanceToSegment(point: Vector3, a: Vector3, b: Vector3): number
 	return Vector3.new(point.X - closest.X, 0, point.Z - closest.Z).Magnitude
 end
 
+local function smooth(t: number): number
+	t = math.clamp(t, 0, 1)
+	return t * t * (3 - 2 * t)
+end
+
 -- ===== Раскладка =====
 
 local paths: { { Vector3 } } = {}
@@ -144,26 +193,22 @@ local function computeLayout()
 	for index = 1, PLOT_COUNT do
 		local angle = math.rad((index - 1) * 60)
 		local raw = Vector3.new(math.cos(angle), 0, math.sin(angle)) * PLOT_RADIUS
-		-- Центр на сетке 16k + 8: края участка совпадают с краями плиток.
-		local function snap(v: number): number
-			return math.floor((v - 8) / TILE + 0.5) * TILE + 8
-		end
-		plotCenters[index] = Vector3.new(snap(raw.X), 0, snap(raw.Z))
+		plotCenters[index] = Vector3.new(math.floor(raw.X / 4 + 0.5) * 4, 0, math.floor(raw.Z / 4 + 0.5) * 4)
 		table.insert(paths, { Vector3.zero, plotCenters[index] })
 		-- Тропы в дикую зону — между участками.
 		local between = math.rad((index - 1) * 60 + 30)
-		table.insert(paths, { Vector3.zero, Vector3.new(math.cos(between), 0, math.sin(between)) * 300 })
+		table.insert(paths, { Vector3.zero, Vector3.new(math.cos(between), 0, math.sin(between)) * 320 })
 	end
-	table.insert(paths, { Vector3.zero, Vector3.new(0, 0, -WORLD_HALF) }) -- к вратам Gloomwood
+	table.insert(paths, { Vector3.zero, Vector3.new(0, 0, GATE_Z - 20) }) -- к вратам Gloomwood
+	table.insert(paths, { Vector3.new(0, 0, GATE_Z), Vector3.new(0, 0, -640) }) -- тропа через долину
 end
 
-local function onPath(point: Vector3): boolean
+local function pathDistance(point: Vector3): number
+	local best = math.huge
 	for _, segment in paths do
-		if distanceToSegment(point, segment[1], segment[2]) < 7 then
-			return true
-		end
+		best = math.min(best, distanceToSegment(point, segment[1], segment[2]))
 	end
-	return false
+	return best
 end
 
 local function plotAt(point: Vector3): number?
@@ -175,141 +220,236 @@ local function plotAt(point: Vector3): number?
 	return nil
 end
 
--- Что на плитке Mossmeadow: палитра и смещение по высоте (вода ниже).
-local function meadowTile(point: Vector3): ({ Color3 }, number)
-	if inRect(point, Vector3.zero, HUB_HALF, HUB_HALF) then
-		return PALETTE.stone, 0
+-- Расстояние «внутрь» объединения игровых прямоугольников (>0 внутри, <0 снаружи).
+local function playableDistance(x: number, z: number): number
+	local best = -math.huge
+	for _, rect in PLAYABLE do
+		local dx = math.max(rect[1] - x, x - rect[2])
+		local dz = math.max(rect[3] - z, z - rect[4])
+		local d
+		if dx <= 0 and dz <= 0 then
+			d = -math.max(dx, dz)
+		else
+			d = -math.sqrt(math.max(dx, 0) ^ 2 + math.max(dz, 0) ^ 2)
+		end
+		best = math.max(best, d)
 	end
-	if inRect(point, POND_CENTER, POND_HALF.X - TILE, POND_HALF.Z - TILE) then
-		return PALETTE.water, -1
-	end
-	if inRect(point, POND_CENTER, POND_HALF.X, POND_HALF.Z) then
-		return PALETTE.sand, 0
-	end
-	if plotAt(point) then
-		return PALETTE.plot, 0
-	end
-	if onPath(point) then
-		return PALETTE.dirt, 0
-	end
-	return PALETTE.grass, 0
+	return best
 end
 
--- ===== Земля =====
+local function pondShape(x: number, z: number): number
+	local dx = (x - POND_CENTER.X) / POND_RADII.X
+	local dz = (z - POND_CENTER.Z) / POND_RADII.Y
+	return math.sqrt(dx * dx + dz * dz)
+end
 
-local function tiles(minX: number, maxX: number, minZ: number, maxZ: number, classify: (Vector3) -> ({ Color3 }, number))
-	for x = minX + TILE / 2, maxX - TILE / 2, TILE do
-		for z = minZ + TILE / 2, maxZ - TILE / 2, TILE do
-			local point = Vector3.new(x, 0, z)
-			local palette, offset = classify(point)
-			local tile = part({
-				Name = "Tile",
-				Size = Vector3.new(TILE, 4, TILE),
-				Position = Vector3.new(x, -2 + offset, z),
-				Color = pick(palette),
-			}, ground)
-			if palette == PALETTE.water then
-				tile.Material = M.Glass
-				tile.Transparency = 0.15
-				-- Дно, чтобы вода не была «дырой».
-				part({ Name = "PondBed", Size = Vector3.new(TILE, 2, TILE), Position = Vector3.new(x, -5, z), Color = PALETTE.sand[1] }, ground)
+local function noise(x: number, z: number, scale: number, seed: number): number
+	return math.noise(x / scale, z / scale, seed)
+end
+
+-- Высота поверхности и материал колонки; water = true — над дном пруда стоит вода (до Y = 0).
+local function surface(x: number, z: number): (number, Enum.Material, boolean)
+	local point = Vector3.new(x, 0, z)
+	local gloom = z < -400
+	local inside = playableDistance(x, z)
+	local path = pathDistance(point)
+	local pathFade = smooth((path - 5) / 18)
+	local height: number
+
+	if inside >= 0 then
+		local radius = math.sqrt(x * x + z * z)
+		local wild = if gloom then 1 else smooth((radius - FLAT_RADIUS) / 70)
+		local rolling = math.clamp(noise(x, z, 150, 1.7) + 0.45, 0, 1) ^ 1.5 * 18 + noise(x, z, 45, 3.1) * 2.5
+		height = math.max(rolling, 0) * wild * pathFade
+		-- Предгорья у краёв (кроме троп).
+		height += smooth(1 - inside / 45) ^ 2 * 16 * pathFade
+	else
+		local out = -inside
+		height = 18 + 100 * (1 - math.exp(-out / 45)) + noise(x, z, 60, 5.3) * 26 + noise(x, z, 22, 7.9) * 7
+	end
+	-- К краю региона горы спускаются к морю.
+	local edge = math.min(x - REGION_MIN.X, REGION_MAX.X - x, z - REGION_MIN.Z, REGION_MAX.Z - z)
+	if edge < 70 then
+		height = -14 + (height + 14) * smooth(edge / 70)
+	end
+	height = math.min(height, MAX_HEIGHT)
+
+	-- Материал.
+	if not gloom then
+		local pond = pondShape(x, z)
+		if pond < 1.35 then
+			if pond < 1 then
+				return -8 * (1 - pond * pond) - 0.6, M.Sand, true
 			end
+			return 0, M.Sand, false
 		end
 	end
+	local rocky = inside < 0 or height > 22
+	if rocky then
+		if gloom or (z < -390 and math.abs(x) <= GLOOM_MAX.X + 40) then
+			return height, if height > 95 then M.Snow else M.Basalt, false
+		end
+		return height, if height > 88 then M.Snow else M.Rock, false
+	end
+	if gloom then
+		return height, if path < 6 then M.Salt else M.Mud, false
+	end
+	if math.sqrt(x * x + z * z) < HUB_RADIUS then
+		return height, M.Cobblestone, false
+	end
+	if path < 4.5 then
+		return height, M.Ground, false
+	end
+	return height, M.LeafyGrass, false
 end
 
--- Горная стена: колонны кубов случайной высоты со снежными/травяными шапками.
-local function mountainColumn(x: number, z: number, minHeight: number, maxHeight: number, capColor: Color3?)
-	local height = random:NextInteger(minHeight, maxHeight) * 4
-	block(Vector3.new(x, height / 2 - 4, z), Vector3.new(TILE, height + 8, TILE), pick(PALETTE.mountain), ground)
-	local cap = capColor or (if height >= 48 then COLORS.snow else pick(PALETTE.grass))
-	block(Vector3.new(x, height + 1, z), Vector3.new(TILE + 0.2, 2, TILE + 0.2), cap, ground)
+local function groundHeight(x: number, z: number): number
+	local height = surface(x, z)
+	return height
+end
+
+local function onGround(point: Vector3): Vector3
+	return Vector3.new(point.X, groundHeight(point.X, point.Z), point.Z)
+end
+
+-- ===== Terrain =====
+
+local function buildTerrain()
+	local terrain = workspace.Terrain
+	terrain:Clear()
+	for material, color in TERRAIN_COLORS do
+		terrain:SetMaterialColor(material, color)
+	end
+	terrain.WaterColor = Color3.fromHex("3BA6DC")
+	terrain.WaterTransparency = 0.55
+	terrain.WaterReflectance = 0.6
+	terrain.WaterWaveSize = 0.08
+	terrain.WaterWaveSpeed = 6
+
+	local cells = CHUNK / VOXEL
+	for chunkX = REGION_MIN.X, REGION_MAX.X - 1, CHUNK do
+		for chunkZ = REGION_MIN.Z, REGION_MAX.Z - 1, CHUNK do
+			-- Колонки чанка.
+			local heights, materials, waters = {}, {}, {}
+			local top = 0
+			for i = 1, cells do
+				heights[i], materials[i], waters[i] = {}, {}, {}
+				for k = 1, cells do
+					local x = chunkX + (i - 0.5) * VOXEL
+					local z = chunkZ + (k - 0.5) * VOXEL
+					local h, material, water = surface(x, z)
+					heights[i][k], materials[i][k], waters[i][k] = h, material, water
+					top = math.max(top, h)
+				end
+			end
+			local layers = math.ceil((top - REGION_MIN.Y) / VOXEL) + 1
+			local materialGrid, occupancyGrid = {}, {}
+			for i = 1, cells do
+				materialGrid[i], occupancyGrid[i] = {}, {}
+				for j = 1, layers do
+					local bottom = REGION_MIN.Y + (j - 1) * VOXEL
+					local materialRow, occupancyRow = {}, {}
+					for k = 1, cells do
+						local h = heights[i][k] - TERRAIN_LIFT
+						local fill = math.clamp((h - bottom) / VOXEL, 0, 1)
+						if fill > 0 then
+							materialRow[k] = materials[i][k]
+							occupancyRow[k] = fill
+						elseif waters[i][k] and bottom + VOXEL <= 0 then
+							materialRow[k] = M.Water
+							occupancyRow[k] = 1
+						else
+							materialRow[k] = M.Air
+							occupancyRow[k] = 0
+						end
+					end
+					materialGrid[i][j], occupancyGrid[i][j] = materialRow, occupancyRow
+				end
+			end
+			local region = Region3.new(
+				Vector3.new(chunkX, REGION_MIN.Y, chunkZ),
+				Vector3.new(chunkX + CHUNK, REGION_MIN.Y + layers * VOXEL, chunkZ + CHUNK)
+			)
+			terrain:WriteVoxels(region, VOXEL, materialGrid, occupancyGrid)
+		end
+	end
 end
 
 local function wall(position: Vector3, size: Vector3)
 	part({ Name = "BoundaryWall", Size = size, Position = position, Transparency = 1, CanQuery = false }, world)
 end
 
-local function mountainRing(minX: number, maxX: number, minZ: number, maxZ: number, skip: ((number, number) -> boolean)?)
-	for ring = 0, 1 do
-		local offset = TILE / 2 + ring * TILE
-		local low, high = 4 + ring * 4, 9 + ring * 5
-		for x = minX - TILE / 2 - ring * TILE, maxX + TILE / 2 + ring * TILE, TILE do
-			for _, z in { minZ - offset, maxZ + offset } do
-				if skip == nil or not skip(x, z) then
-					mountainColumn(x, z, low, high)
-				end
-			end
-		end
-		for z = minZ + TILE / 2, maxZ - TILE / 2, TILE do
-			for _, x in { minX - offset, maxX + offset } do
-				if skip == nil or not skip(x, z) then
-					mountainColumn(x, z, low, high)
-				end
-			end
-		end
+-- ===== Декор =====
+
+-- Лиственное дерево: ствол-цилиндр, крона из 3–5 эллипсоидов с текстурой листвы.
+local function tree(position: Vector3, palette: { Color3 }, scale: number)
+	local base = onGround(position)
+	local trunkHeight = 7 * scale
+	cylinder("Trunk", base - Vector3.new(0, 0.5, 0), trunkHeight + 0.5, 1.6 * scale, pick(PALETTE.trunk), M.Wood).CanCollide = true
+	local crown = base + Vector3.new(0, trunkHeight + 2.5 * scale, 0)
+	local color = pick(palette)
+	blob("Leaves", crown, Vector3.new(10, 8, 10) * scale, color, M.LeafyGrass)
+	for _ = 1, random:NextInteger(2, 4) do
+		local offset = Vector3.new(random:NextNumber(-3.5, 3.5), random:NextNumber(-1, 3), random:NextNumber(-3.5, 3.5)) * scale
+		local size = random:NextNumber(5, 7.5) * scale
+		blob("Leaves", crown + offset, Vector3.new(size, size * 0.85, size), pick(palette), M.LeafyGrass)
 	end
 end
 
--- ===== Декор =====
-
-local function tree(position: Vector3, palette: { Color3 }, scale: number)
-	local trunkHeight = math.floor(6 * scale + 0.5)
-	part({ Name = "Trunk", Size = Vector3.new(2, trunkHeight, 2) * Vector3.new(scale, 1, scale), Position = position + Vector3.new(0, trunkHeight / 2, 0), Color = pick(PALETTE.trunk), CanQuery = false }, decor)
-	local top = position + Vector3.new(0, trunkHeight, 0)
-	deco({ Name = "Leaves", Size = Vector3.new(8, 4, 8) * scale, Position = top + Vector3.new(0, 1.5 * scale, 0), Color = pick(palette) })
-	deco({ Name = "Leaves", Size = Vector3.new(6, 3, 6) * scale, Position = top + Vector3.new(0, 5 * scale, 0), Color = pick(palette) })
-	deco({ Name = "Leaves", Size = Vector3.new(3, 2, 3) * scale, Position = top + Vector3.new(0, 7.5 * scale, 0), Color = pick(palette) })
+-- Высокое дерево-«свеча» (тополь): узкий вытянутый эллипсоид.
+local function poplar(position: Vector3, palette: { Color3 }, scale: number)
+	local base = onGround(position)
+	cylinder("Trunk", base - Vector3.new(0, 0.5, 0), 4 * scale, 1.2 * scale, pick(PALETTE.trunk), M.Wood).CanCollide = true
+	blob("Leaves", base + Vector3.new(0, 10 * scale, 0), Vector3.new(6, 16, 6) * scale, pick(palette), M.LeafyGrass)
 end
 
 local function bush(position: Vector3, palette: { Color3 })
-	local size = random:NextNumber(2.5, 4)
-	deco({ Name = "Bush", Size = Vector3.new(size, size * 0.7, size), Position = position + Vector3.new(0, size * 0.35, 0), Color = pick(palette), CastShadow = false })
+	local base = onGround(position)
+	local size = random:NextNumber(2.6, 4.2)
+	local color = pick(palette)
+	blob("Bush", base + Vector3.new(0, size * 0.3, 0), Vector3.new(size * 1.3, size, size * 1.1), color, M.LeafyGrass).CastShadow = false
+	blob("Bush", base + Vector3.new(size * 0.5, size * 0.2, size * 0.3), Vector3.new(size, size * 0.8, size), color, M.LeafyGrass).CastShadow = false
 end
 
 local function flowers(position: Vector3)
 	local color = pick(PALETTE.flowers)
-	for _ = 1, random:NextInteger(3, 6) do
-		local offset = Vector3.new(random:NextNumber(-2.5, 2.5), 0, random:NextNumber(-2.5, 2.5))
-		deco({ Name = "Stem", Size = Vector3.new(0.2, 0.8, 0.2), Position = position + offset + Vector3.new(0, 0.4, 0), Color = PALETTE.leaves[3], CastShadow = false })
-		deco({ Name = "Flower", Size = Vector3.one * 0.7, Position = position + offset + Vector3.new(0, 1, 0), Color = color, CastShadow = false })
+	for _ = 1, random:NextInteger(4, 7) do
+		local spot = onGround(position + Vector3.new(random:NextNumber(-2.5, 2.5), 0, random:NextNumber(-2.5, 2.5)))
+		deco({ Name = "Stem", Size = Vector3.new(0.15, 0.9, 0.15), Position = spot + Vector3.new(0, 0.45, 0), Color = PALETTE.leaves[1], CastShadow = false })
+		blob("Flower", spot + Vector3.new(0, 1, 0), Vector3.new(0.7, 0.35, 0.7), color).CastShadow = false
+		blob("FlowerCore", spot + Vector3.new(0, 1.12, 0), Vector3.one * 0.25, COLORS.lantern).CastShadow = false
 	end
 end
 
-local function rock(position: Vector3)
-	local size = random:NextNumber(2, 5)
-	part({ Name = "Rock", Size = Vector3.new(size, size * 0.7, size * 0.9), Position = position + Vector3.new(0, size * 0.35, 0), Color = pick(PALETTE.rock) }, decor)
-end
-
--- Холм-ступенька: слои по 2 studs (существа запрыгивают, игрок — тем более).
-local function hill(position: Vector3, size: number, palette: { Color3 })
-	local layer = 0
-	local current = size
-	while current >= 8 do
-		block(position + Vector3.new(0, 1 + layer * 2, 0), Vector3.new(current, 2, current), pick(palette))
-		layer += 1
-		current -= random:NextInteger(2, 3) * 4
-	end
+-- Валун: шар Terrain, наполовину в земле.
+local function boulder(position: Vector3, material: Enum.Material?)
+	local base = onGround(position)
+	local radius = random:NextNumber(2.5, 6)
+	workspace.Terrain:FillBall(base + Vector3.new(0, radius * 0.25, 0), radius, material or M.Rock)
 end
 
 local function glowMushroom(position: Vector3)
-	local height = random:NextNumber(1.2, 2.6)
-	deco({ Name = "ShroomStem", Size = Vector3.new(0.6, height, 0.6), Position = position + Vector3.new(0, height / 2, 0), Color = COLORS.cream })
-	deco({ Name = "ShroomCap", Size = Vector3.new(2, 0.8, 2) * (height / 1.8), Position = position + Vector3.new(0, height, 0), Color = pick(PALETTE.glow), Material = M.Neon })
+	local base = onGround(position)
+	local height = random:NextNumber(1.2, 2.8)
+	cylinder("ShroomStem", base, height, 0.5, COLORS.cream, M.SmoothPlastic).CanCollide = false
+	local cap = blob("ShroomCap", base + Vector3.new(0, height, 0), Vector3.new(2.4, 1.1, 2.4) * (height / 1.8), pick(PALETTE.glow), M.Neon)
+	cap.CastShadow = false
 end
 
 local function cloud(position: Vector3)
-	for _ = 1, random:NextInteger(2, 4) do
-		local size = Vector3.new(random:NextInteger(4, 9) * 4, 6, random:NextInteger(3, 6) * 4)
-		local offset = Vector3.new(random:NextInteger(-3, 3) * 4, random:NextInteger(0, 1) * 2, random:NextInteger(-2, 2) * 4)
-		deco({ Name = "Cloud", Size = size, Position = position + offset, Color = COLORS.cloud, Transparency = 0.1, CastShadow = false })
+	for _ = 1, random:NextInteger(3, 6) do
+		local size = random:NextNumber(18, 36)
+		local offset = Vector3.new(random:NextNumber(-24, 24), random:NextNumber(-3, 4), random:NextNumber(-12, 12))
+		local p = blob("Cloud", position + offset, Vector3.new(size * 1.5, size * 0.6, size), COLORS.cloud)
+		p.Transparency = 0.12
+		p.CastShadow = false
 	end
 end
 
 -- Случайные точки в прямоугольнике; skip(point) → true, чтобы пропустить.
 local function scatter(minX: number, maxX: number, minZ: number, maxZ: number, count: number, fn: (Vector3) -> (), skip: ((Vector3) -> boolean)?)
 	local placed, attempts = 0, 0
-	while placed < count and attempts < count * 5 do
+	while placed < count and attempts < count * 6 do
 		attempts += 1
 		local point = Vector3.new(random:NextNumber(minX, maxX), 0, random:NextNumber(minZ, maxZ))
 		if skip == nil or not skip(point) then
@@ -320,8 +460,9 @@ local function scatter(minX: number, maxX: number, minZ: number, maxZ: number, c
 end
 
 local function sign(text: string, position: Vector3, parent: Instance): Part
-	local board = part({ Name = "Sign", Size = Vector3.new(8, 3, 0.6), Position = position + Vector3.new(0, 4.5, 0), Color = COLORS.wood }, parent)
-	deco({ Name = "SignPost", Size = Vector3.new(0.8, 4, 0.8), Position = position + Vector3.new(0, 2, 0), Color = COLORS.woodDark })
+	local base = onGround(position)
+	local board = part({ Name = "Sign", Size = Vector3.new(8, 3, 0.6), Position = base + Vector3.new(0, 4.5, 0), Color = COLORS.wood, Material = M.WoodPlanks }, parent)
+	cylinder("SignPost", base, 4, 0.7, COLORS.woodDark, M.Wood).CanCollide = false
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(240, 50)
 	billboard.StudsOffset = Vector3.new(0, 3, 0)
@@ -343,8 +484,8 @@ end
 local function zoneVolume(zoneId: string, center: Vector3, sizeX: number, sizeZ: number, excludeRadius: number?)
 	local volume = part({
 		Name = `Zone_{zoneId}`,
-		Size = Vector3.new(sizeX, 40, sizeZ),
-		Position = center + Vector3.new(0, 20, 0),
+		Size = Vector3.new(sizeX, 80, sizeZ),
+		Position = center + Vector3.new(0, 40, 0),
 		Transparency = 1,
 		CanCollide = false,
 		CanQuery = false,
@@ -365,20 +506,19 @@ local function buildHub()
 	spawn.Anchored = true
 	spawn.Size = Vector3.new(12, 0.4, 12)
 	spawn.Position = Vector3.new(0, 0.2, 24)
-	spawn.Color = COLORS.lantern
-	spawn.Material = M.SmoothPlastic
+	spawn.Transparency = 1 -- запасная точка появления (игрок появляется у себя на участке)
+	spawn.CanCollide = false
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Parent = world
 
-	-- Великий Фонарь.
-	block(Vector3.new(0, 1, 0), Vector3.new(10, 2, 10), pick(PALETTE.rock))
-	block(Vector3.new(0, 2.5, 0), Vector3.new(7, 1, 7), pick(PALETTE.rock))
-	block(Vector3.new(0, 16, 0), Vector3.new(2.4, 26, 2.4), COLORS.woodDark)
-	deco({ Name = "LanternFrame", Size = Vector3.new(8, 1, 8), Position = Vector3.new(0, 29, 0), Color = COLORS.woodDark })
-	local lamp = deco({ Name = "Lantern", Size = Vector3.new(6, 6, 6), Position = Vector3.new(0, 32.5, 0), Color = COLORS.lantern, Material = M.Neon })
-	deco({ Name = "LanternRoof", Size = Vector3.new(8, 1, 8), Position = Vector3.new(0, 36, 0), Color = COLORS.red })
-	deco({ Name = "LanternRoofTop", Size = Vector3.new(4, 1.5, 4), Position = Vector3.new(0, 37.2, 0), Color = COLORS.red })
+	-- Великий Фонарь: каменный постамент, деревянный столб, светящийся шар под крышей.
+	cylinder("LanternBase", Vector3.new(0, -0.5, 0), 2.5, 12, COLORS.stone, M.Slate, world)
+	cylinder("LanternBase", Vector3.new(0, 2, 0), 1, 8, COLORS.stone, M.Slate, world)
+	cylinder("LanternPole", Vector3.new(0, 3, 0), 26, 2.2, COLORS.woodDark, M.Wood, world)
+	local lamp = blob("Lantern", Vector3.new(0, 31, 0), Vector3.one * 6, COLORS.lantern, M.Neon)
+	deco({ Name = "LanternRoof", Size = Vector3.new(9, 1, 9), Position = Vector3.new(0, 35, 0), Color = COLORS.red, Material = M.WoodPlanks })
+	blob("LanternRoofTop", Vector3.new(0, 36, 0), Vector3.new(6, 2.5, 6), COLORS.red, M.SmoothPlastic)
 	local light = Instance.new("PointLight")
 	light.Range = 50
 	light.Brightness = 1.5
@@ -386,33 +526,33 @@ local function buildHub()
 	light.Parent = lamp
 	for i = 1, 8 do
 		local angle = i / 8 * math.pi * 2
-		flowers(Vector3.new(math.cos(angle) * 9, 0, math.sin(angle) * 9))
+		flowers(Vector3.new(math.cos(angle) * 10, 0, math.sin(angle) * 10))
 	end
 
 	-- Рынок: магазин и продажа в одном ларьке (слева — прилавок магазина, справа — приёмный бак).
 	local market = Vector3.new(0, 0, -36)
-	local shop = part({ Name = "MarketCounter", Size = Vector3.new(16, 4, 6), Position = market + Vector3.new(-6, 2, 0), Color = COLORS.wood }, world)
-	deco({ Name = "CounterTop", Size = Vector3.new(17, 0.8, 7), Position = market + Vector3.new(-6, 4.4, 0), Color = COLORS.woodDark })
-	local sellBin = part({ Name = "MarketBin", Size = Vector3.new(8, 4, 6), Position = market + Vector3.new(8, 2, 0), Color = COLORS.bin }, world)
-	deco({ Name = "BinRim", Size = Vector3.new(8.6, 0.8, 6.6), Position = market + Vector3.new(8, 4.4, 0), Color = COLORS.binDark })
+	local shop = part({ Name = "MarketCounter", Size = Vector3.new(16, 4, 6), Position = market + Vector3.new(-6, 2, 0), Color = COLORS.wood, Material = M.WoodPlanks }, world)
+	deco({ Name = "CounterTop", Size = Vector3.new(17, 0.8, 7), Position = market + Vector3.new(-6, 4.4, 0), Color = COLORS.woodDark, Material = M.Wood })
+	local sellBin = part({ Name = "MarketBin", Size = Vector3.new(8, 4, 6), Position = market + Vector3.new(8, 2, 0), Color = COLORS.bin, Material = M.Metal }, world)
+	deco({ Name = "BinRim", Size = Vector3.new(8.6, 0.8, 6.6), Position = market + Vector3.new(8, 4.4, 0), Color = COLORS.binDark, Material = M.Metal })
 	for _, x in { -14.5, 12.5 } do
 		for _, z in { -3, 3 } do
-			part({ Name = "MarketPost", Size = Vector3.new(1, 11, 1), Position = market + Vector3.new(x, 5.5, z), Color = COLORS.woodDark }, world)
+			cylinder("MarketPost", market + Vector3.new(x, 0, z), 11, 1, COLORS.woodDark, M.Wood, world)
 		end
 	end
 	for i = 0, 13 do
-		deco({ Name = "Awning", Size = Vector3.new(2, 0.6, 9), Position = market + Vector3.new(-14 + i * 2, 11.3, 0.8), Color = if i % 2 == 0 then COLORS.red else COLORS.cream })
+		deco({ Name = "Awning", Size = Vector3.new(2, 0.4, 9), CFrame = CFrame.new(market + Vector3.new(-14 + i * 2, 11.3, 0.8)) * CFrame.Angles(math.rad(-8), 0, 0), Color = if i % 2 == 0 then COLORS.red else COLORS.cream, Material = M.Fabric })
 	end
 	for i = 1, 6 do
-		deco({ Name = "Goods", Size = Vector3.one * 1.4, Position = market + Vector3.new(-13 + i * 2.2, 5.5, 1.5), Color = pick(PALETTE.flowers) })
+		blob("Goods", market + Vector3.new(-13 + i * 2.2, 5.4, 1.5), Vector3.one * 1.5, pick(PALETTE.flowers))
 	end
 	sign("Market — Shop & Sell", market + Vector3.new(0, 7.5, 3.4), world).Size = Vector3.new(14, 2.4, 0.6)
 	hub = { shop = shop, sellBin = sellBin }
 
-	for _, corner in { Vector3.new(-56, 0, -56), Vector3.new(56, 0, -56), Vector3.new(-56, 0, 56), Vector3.new(56, 0, 56) } do
+	for _, corner in { Vector3.new(-50, 0, -50), Vector3.new(50, 0, -50), Vector3.new(-50, 0, 50), Vector3.new(50, 0, 50) } do
 		tree(corner, PALETTE.leaves, 1.1)
 	end
-	sign("Gloomwood ↑", Vector3.new(10, 0, -60), world)
+	sign("Gloomwood ↑", Vector3.new(-8, 0, -70), world)
 end
 
 local function buildPlots()
@@ -435,15 +575,20 @@ local function buildPlots()
 		}
 		plots[index] = layout
 
-		-- Низкая живая изгородь по периметру — видна граница участка (без коллизии).
+		-- Низкая живая изгородь по периметру (без коллизии), с проходами посередине сторон.
 		for _, side in { -1, 1 } do
-			deco({ Name = "Hedge", Size = Vector3.new(PLOT_HALF * 2, 1.2, 1.2), Position = center + Vector3.new(0, 0.6, side * PLOT_HALF), Color = PALETTE.leaves[2] })
-			deco({ Name = "Hedge", Size = Vector3.new(1.2, 1.2, PLOT_HALF * 2), Position = center + Vector3.new(side * PLOT_HALF, 0.6, 0), Color = PALETTE.leaves[2] })
+			for _, half in { -1, 1 } do
+				local along = half * (PLOT_HALF / 2 + 4)
+				local length = PLOT_HALF - 8
+				blob("Hedge", center + Vector3.new(along, 0.8, side * PLOT_HALF), Vector3.new(length, 2, 2), PALETTE.leaves[2], M.LeafyGrass)
+				blob("Hedge", center + Vector3.new(side * PLOT_HALF, 0.8, along), Vector3.new(2, 2, length), PALETTE.leaves[2], M.LeafyGrass)
+			end
 		end
 		for _, corner in { Vector3.new(-1, 0, -1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1) } do
 			local position = center + corner * PLOT_HALF
-			part({ Name = "LampPost", Size = Vector3.new(0.8, 6, 0.8), Position = position + Vector3.new(0, 3, 0), Color = COLORS.woodDark }, world)
-			deco({ Name = "Lamp", Size = Vector3.new(1.6, 1.6, 1.6), Position = position + Vector3.new(0, 6.6, 0), Color = COLORS.lantern, Material = M.Neon })
+			cylinder("LampPost", position, 6, 0.6, COLORS.woodDark, M.Wood, world)
+			local lamp = blob("Lamp", position + Vector3.new(0, 6.6, 0), Vector3.one * 1.6, COLORS.lantern, M.Neon)
+			lamp.CastShadow = false
 		end
 		local function occupied(point: Vector3): boolean
 			for _, corral in corralCenters do
@@ -458,124 +603,130 @@ local function buildPlots()
 end
 
 local function wildSkip(point: Vector3): boolean
-	return point.Magnitude < WILD_EXCLUDE_RADIUS - 20 or onPath(point) or inRect(point, POND_CENTER, POND_HALF.X + 4, POND_HALF.Z + 4)
+	return point.Magnitude < WILD_EXCLUDE_RADIUS - 20 or pathDistance(point) < 7 or pondShape(point.X, point.Z) < 1.5 or playableDistance(point.X, point.Z) < 12
 end
 
 local function buildMeadow()
-	tiles(-WORLD_HALF, WORLD_HALF, -WORLD_HALF, WORLD_HALF, meadowTile)
-	-- Северный хребет общий с Gloomwood — в нём проход с вратами.
-	mountainRing(-WORLD_HALF, WORLD_HALF, -WORLD_HALF, WORLD_HALF, function(x, z)
-		return z < 0 and math.abs(x) < GATE_HALF
-	end)
-	-- Невидимые стены по краю; на севере — проём к вратам.
+	-- Невидимые стены по краю; на севере — проём к ущелью.
 	local span = WORLD_HALF * 2
 	wall(Vector3.new(0, 100, WORLD_HALF + 1), Vector3.new(span, 200, 2))
 	wall(Vector3.new(-WORLD_HALF - 1, 100, 0), Vector3.new(2, 200, span))
 	wall(Vector3.new(WORLD_HALF + 1, 100, 0), Vector3.new(2, 200, span))
 	local side = (WORLD_HALF - GATE_HALF) / 2
 	for _, sign_ in { -1, 1 } do
-		wall(Vector3.new(sign_ * (GATE_HALF + side), 100, -WORLD_HALF - 1), Vector3.new(WORLD_HALF - GATE_HALF, 200, 2))
+		wall(Vector3.new(sign_ * (GATE_HALF + side), 100, -385), Vector3.new(WORLD_HALF - GATE_HALF, 200, 2))
 	end
 	zoneVolume("mossmeadow", Vector3.zero, WORLD_HALF * 2 - 24, WORLD_HALF * 2 - 24, WILD_EXCLUDE_RADIUS)
 
-	-- Деревья плотнее к краям («лес»), холмы и камни — в дикой зоне.
-	scatter(-WORLD_HALF + 12, WORLD_HALF - 12, -WORLD_HALF + 12, WORLD_HALF - 12, 140, function(position)
-		tree(position, PALETTE.leaves, random:NextNumber(0.9, 1.5))
-	end, function(point)
-		return wildSkip(point) or (point.Magnitude < 280 and random:NextNumber() < 0.6)
-	end)
-	for _ = 1, 14 do
-		local position = Vector3.new(random:NextInteger(-90, 90) * 4, 0, random:NextInteger(-90, 90) * 4)
-		if not wildSkip(position) then
-			hill(position, random:NextInteger(5, 9) * 4, PALETTE.grass)
+	-- Лес плотнее к краям, тополя и осенние деревья для разнообразия.
+	scatter(-WORLD_HALF + 12, WORLD_HALF - 12, -WORLD_HALF + 12, WORLD_HALF - 12, 280, function(position)
+		local roll = random:NextNumber()
+		if roll < 0.2 then
+			poplar(position, PALETTE.leaves, random:NextNumber(0.9, 1.3))
+		elseif roll < 0.3 then
+			tree(position, PALETTE.autumn, random:NextNumber(0.9, 1.3))
+		else
+			tree(position, PALETTE.leaves, random:NextNumber(0.9, 1.5))
 		end
-	end
-	scatter(-WORLD_HALF + 8, WORLD_HALF - 8, -WORLD_HALF + 8, WORLD_HALF - 8, 70, function(position)
+	end, function(point)
+		return wildSkip(point) or (point.Magnitude < 270 and random:NextNumber() < 0.6)
+	end)
+	scatter(-WORLD_HALF + 8, WORLD_HALF - 8, -WORLD_HALF + 8, WORLD_HALF - 8, 90, function(position)
 		bush(position, PALETTE.leaves)
 	end, wildSkip)
-	scatter(-WORLD_HALF + 8, WORLD_HALF - 8, -WORLD_HALF + 8, WORLD_HALF - 8, 90, flowers, wildSkip)
-	scatter(-WORLD_HALF + 8, WORLD_HALF - 8, -WORLD_HALF + 8, WORLD_HALF - 8, 30, rock, wildSkip)
-	-- Деревья вокруг ранчо (между участками).
-	scatter(-200, 200, -200, 200, 24, function(position)
+	scatter(-WORLD_HALF + 8, WORLD_HALF - 8, -WORLD_HALF + 8, WORLD_HALF - 8, 110, flowers, wildSkip)
+	scatter(-WORLD_HALF + 8, WORLD_HALF - 8, -WORLD_HALF + 8, WORLD_HALF - 8, 40, boulder, wildSkip)
+	-- Деревья между участками.
+	scatter(-205, 205, -205, 205, 28, function(position)
 		tree(position, PALETTE.leaves, random:NextNumber(0.9, 1.2))
 	end, function(point)
-		return point.Magnitude < 90 or plotAt(point) ~= nil or onPath(point) or point.Magnitude > 205
+		return point.Magnitude < 90 or plotAt(point) ~= nil or pathDistance(point) < 8 or point.Magnitude > 205
 	end)
+	-- Камыши у пруда.
+	for i = 1, 14 do
+		local angle = i / 14 * math.pi * 2 + random:NextNumber(-0.1, 0.1)
+		local spot = POND_CENTER + Vector3.new(math.cos(angle) * POND_RADII.X * 1.05, 0, math.sin(angle) * POND_RADII.Y * 1.05)
+		for _ = 1, 3 do
+			local reed = spot + Vector3.new(random:NextNumber(-1.5, 1.5), 0, random:NextNumber(-1.5, 1.5))
+			cylinder("Reed", reed, random:NextNumber(2.5, 4), 0.25, Color3.fromHex("5E9E3A"), M.SmoothPlastic).CanCollide = false
+		end
+	end
 end
 
 local function buildGloomwood()
 	local center = (GLOOM_MIN + GLOOM_MAX) / 2
-	tiles(GLOOM_MIN.X, GLOOM_MAX.X, GLOOM_MIN.Z, GLOOM_MAX.Z, function(point)
-		if math.abs(point.X) < 10 and point.Z > center.Z then
-			return PALETTE.gloomPath, 0
-		end
-		return PALETTE.gloom, 0
-	end)
-	-- Кольцо гор вокруг долины, кроме южной стороны (там общий хребет с Mossmeadow).
-	mountainRing(GLOOM_MIN.X, GLOOM_MAX.X, GLOOM_MIN.Z, GLOOM_MAX.Z, function(_, z)
-		return z > GLOOM_MAX.Z - 1
-	end)
 	local depth = GLOOM_MAX.Z - GLOOM_MIN.Z
 	wall(Vector3.new(0, 100, GLOOM_MIN.Z - 1), Vector3.new(GLOOM_MAX.X - GLOOM_MIN.X, 200, 2))
 	wall(Vector3.new(GLOOM_MIN.X - 1, 100, center.Z), Vector3.new(2, 200, depth))
 	wall(Vector3.new(GLOOM_MAX.X + 1, 100, center.Z), Vector3.new(2, 200, depth))
+	-- Стенки ущелья.
+	for _, x in { -GATE_HALF - 1, GATE_HALF + 1 } do
+		wall(Vector3.new(x, 100, -400), Vector3.new(2, 200, 40))
+	end
 	zoneVolume("gloomwood", center, GLOOM_MAX.X - GLOOM_MIN.X - 20, GLOOM_MAX.Z - GLOOM_MIN.Z - 20)
 
 	local gate = part({
 		Name = "GloomwoodGate",
 		Size = Vector3.new(GATE_HALF * 2, 20, 2),
-		Position = Vector3.new(0, 10, GLOOM_MAX.Z - TILE),
+		Position = Vector3.new(0, 10, GATE_Z),
 		Color = COLORS.gate,
 		Material = M.ForceField,
 		Transparency = 0.2,
 	}, world)
 	gate:SetAttribute("RequiresUpgrade", "gate_gloomwood")
 	CollectionService:AddTag(gate, Tags.GATE)
-	sign("Gloomwood Gate — buy in Shop", Vector3.new(GATE_HALF + 8, 0, -WORLD_HALF + 20), world)
+	for _, x in { -GATE_HALF - 1.5, GATE_HALF + 1.5 } do
+		cylinder("GatePillar", Vector3.new(x, -1, GATE_Z), 24, 3, COLORS.stone, M.Slate, world)
+		blob("GateOrb", Vector3.new(x, 24.5, GATE_Z), Vector3.one * 3, COLORS.gate, M.Neon)
+	end
+	sign("Gloomwood Gate — buy in Shop", Vector3.new(GATE_HALF + 10, 0, -372), world)
 
-	-- Гигантский гриб из кубов — ориентир.
-	local landmark = center + Vector3.new(-50, 0, -40)
-	block(landmark + Vector3.new(0, 18, 0), Vector3.new(8, 36, 8), COLORS.cream)
-	deco({ Name = "MushroomCap", Size = Vector3.new(40, 6, 40), Position = landmark + Vector3.new(0, 38, 0), Color = Color3.fromHex("C23BD6") })
-	deco({ Name = "MushroomCap", Size = Vector3.new(28, 5, 28), Position = landmark + Vector3.new(0, 43, 0), Color = Color3.fromHex("C23BD6") })
-	for _ = 1, 10 do
-		deco({ Name = "CapSpot", Size = Vector3.new(4, 1, 4), Position = landmark + Vector3.new(random:NextInteger(-4, 4) * 4, 41.5, random:NextInteger(-4, 4) * 4), Color = COLORS.cream })
+	-- Гигантский гриб — ориентир.
+	local landmark = onGround(center + Vector3.new(-50, 0, -40))
+	cylinder("GiantStem", landmark - Vector3.new(0, 1, 0), 38, 9, COLORS.cream, M.SmoothPlastic, world)
+	blob("GiantCap", landmark + Vector3.new(0, 40, 0), Vector3.new(46, 16, 46), COLORS.gloomCap)
+	for _ = 1, 9 do
+		local angle = random:NextNumber(0, math.pi * 2)
+		local r = random:NextNumber(4, 16)
+		blob("CapSpot", landmark + Vector3.new(math.cos(angle) * r, 46.5, math.sin(angle) * r), Vector3.new(5, 1.5, 5), COLORS.cream)
 	end
 
 	local function busy(point: Vector3): boolean
-		return (point - landmark).Magnitude < 14 or math.abs(point.X) < 12
+		return (point - landmark).Magnitude < 16 or math.abs(point.X) < 12 or playableDistance(point.X, point.Z) < 10
 	end
 	local margin = 10
-	scatter(GLOOM_MIN.X + margin, GLOOM_MAX.X - margin, GLOOM_MIN.Z + margin, GLOOM_MAX.Z - margin, 40, function(position)
-		tree(position, PALETTE.gloomLeaves, random:NextNumber(1, 1.6))
-	end, busy)
-	scatter(GLOOM_MIN.X + margin, GLOOM_MAX.X - margin, GLOOM_MIN.Z + margin, GLOOM_MAX.Z - margin, 60, glowMushroom, busy)
-	for _ = 1, 5 do
-		local position = Vector3.new(random:NextInteger(-35, 35) * 4, 0, random:NextInteger(-175, -105) * 4)
-		if not busy(position) then
-			hill(position, random:NextInteger(5, 8) * 4, PALETTE.gloom)
+	scatter(GLOOM_MIN.X + margin, GLOOM_MAX.X - margin, GLOOM_MIN.Z + margin, GLOOM_MAX.Z - margin, 45, function(position)
+		if random:NextNumber() < 0.3 then
+			poplar(position, PALETTE.gloomLeaves, random:NextNumber(1, 1.4))
+		else
+			tree(position, PALETTE.gloomLeaves, random:NextNumber(1, 1.6))
 		end
-	end
+	end, busy)
+	scatter(GLOOM_MIN.X + margin, GLOOM_MAX.X - margin, GLOOM_MIN.Z + margin, GLOOM_MAX.Z - margin, 70, glowMushroom, busy)
+	scatter(GLOOM_MIN.X + margin, GLOOM_MAX.X - margin, GLOOM_MIN.Z + margin, GLOOM_MAX.Z - margin, 14, function(position)
+		boulder(position, M.Basalt)
+	end, busy)
 end
 
 local function buildSky()
-	-- Океан до горизонта: мир — остров.
-	part({ Name = "Ocean", Size = Vector3.new(6000, 1, 6000), Position = Vector3.new(0, -14, -160), Color = Color3.fromHex("2F9BEA"), CanQuery = false, CastShadow = false }, world)
-	part({ Name = "Seabed", Size = Vector3.new(6000, 1, 6000), Position = Vector3.new(0, -30, -160), Color = Color3.fromHex("1C6FB8"), CanCollide = false, CanQuery = false, CastShadow = false }, world)
-	for _ = 1, 30 do
-		cloud(Vector3.new(random:NextInteger(-150, 150) * 4, random:NextInteger(35, 45) * 4, random:NextInteger(-190, 110) * 4))
+	-- Море до горизонта: мир — остров.
+	part({ Name = "Ocean", Size = Vector3.new(6000, 1, 6000), Position = Vector3.new(0, -10, -160), Color = Color3.fromHex("2E8FD6"), Material = M.Glass, Transparency = 0.15, CanQuery = false, CastShadow = false }, world)
+	part({ Name = "Seabed", Size = Vector3.new(6000, 1, 6000), Position = Vector3.new(0, -30, -160), Color = Color3.fromHex("1C5E99"), CanCollide = false, CanQuery = false, CastShadow = false }, world)
+	for _ = 1, 26 do
+		cloud(Vector3.new(random:NextInteger(-650, 650), random:NextInteger(150, 200), random:NextInteger(-850, 500)))
 	end
 
-	Lighting.ClockTime = 13
-	Lighting.Brightness = 2.6
-	Lighting.ExposureCompensation = -0.1
-	Lighting.Ambient = Color3.fromHex("8C8C8C")
-	Lighting.OutdoorAmbient = Color3.fromHex("C8C8C8")
+	Lighting.ClockTime = 14.2
+	Lighting.GeographicLatitude = 35
+	Lighting.Brightness = 2.4
+	Lighting.ExposureCompensation = 0
+	Lighting.Ambient = Color3.fromHex("6E7480")
+	Lighting.OutdoorAmbient = Color3.fromHex("A7ADB8")
 	Lighting.EnvironmentDiffuseScale = 1
-	Lighting.EnvironmentSpecularScale = 0.2
+	Lighting.EnvironmentSpecularScale = 0.6
 	Lighting.GlobalShadows = true
 	pcall(function()
-		Lighting.ShadowSoftness = 0.3
+		Lighting.ShadowSoftness = 0.25
 	end)
 
 	local function effect(className: string): any
@@ -588,24 +739,29 @@ local function buildSky()
 		return created
 	end
 	local atmosphere = effect("Atmosphere")
-	atmosphere.Density = 0.15
-	atmosphere.Offset = 0
-	atmosphere.Color = Color3.fromHex("CDEBFF")
-	atmosphere.Decay = Color3.fromHex("9FD2FF")
-	atmosphere.Glare = 0
-	atmosphere.Haze = 0.3
+	atmosphere.Density = 0.3
+	atmosphere.Offset = 0.1
+	atmosphere.Color = Color3.fromHex("C9E6FF")
+	atmosphere.Decay = Color3.fromHex("8CC4F0")
+	atmosphere.Glare = 0.2
+	atmosphere.Haze = 1.2
 	local grading = effect("ColorCorrectionEffect")
-	grading.Saturation = 0.2
-	grading.Contrast = 0.12
-	grading.Brightness = 0
-	grading.TintColor = Color3.new(1, 1, 1)
+	grading.Saturation = 0.12
+	grading.Contrast = 0.08
+	grading.Brightness = 0.02
+	grading.TintColor = Color3.fromHex("FFFBF2")
 	local bloom = effect("BloomEffect")
-	bloom.Intensity = 0.35
-	bloom.Size = 20
-	bloom.Threshold = 1.6
+	bloom.Intensity = 0.4
+	bloom.Size = 24
+	bloom.Threshold = 1.4
 	local rays = effect("SunRaysEffect")
-	rays.Intensity = 0.03
-	rays.Spread = 0.5
+	rays.Intensity = 0.05
+	rays.Spread = 0.6
+	local depth = effect("DepthOfFieldEffect")
+	depth.FarIntensity = 0.12
+	depth.FocusDistance = 120
+	depth.InFocusRadius = 120
+	depth.NearIntensity = 0
 end
 
 local function removeTemplateParts()
@@ -621,14 +777,13 @@ function MapService.Init(_self)
 	removeTemplateParts()
 	world = Instance.new("Folder")
 	world.Name = "World"
-	ground = Instance.new("Folder")
-	ground.Name = "Ground"
-	ground.Parent = world
 	decor = Instance.new("Folder")
 	decor.Name = "Decor"
 	decor.Parent = world
 
+	local started = os.clock()
 	computeLayout()
+	buildTerrain()
 	buildMeadow()
 	buildHub()
 	buildPlots()
@@ -638,6 +793,7 @@ function MapService.Init(_self)
 	pcall(function()
 		workspace.FallenPartsDestroyHeight = FALL_HEIGHT
 	end)
+	print(`[SlimeWorld][MapService] built in {string.format("%.2f", os.clock() - started)} s, decor {#decor:GetChildren()}`)
 end
 
 function MapService.GetPlot(_self, index: number): PlotLayout

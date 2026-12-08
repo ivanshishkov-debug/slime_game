@@ -35,6 +35,7 @@ local function cube(position: Vector3, size: number, color: Color3, neon: boolea
 	p.CanQuery = false
 	p.CanTouch = false
 	p.CastShadow = false
+	p.Shape = Enum.PartType.Ball
 	p.Size = Vector3.one * size
 	p.Color = color
 	p.Material = if neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
