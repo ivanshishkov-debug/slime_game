@@ -3,6 +3,7 @@
 	Dev-команды для ручной проверки в Studio (в опубликованной игре не работают).
 	Command Bar живёт в отдельном кэше модулей, поэтому команды передаются через атрибут:
 		workspace:SetAttribute("DevCommand", "sparks 25")   -- +25 Sparks первому игроку
+		workspace:SetAttribute("DevCommand", "time 22")      -- перемотать время суток (ночь)
 		workspace:SetAttribute("DevCommand", "targets")     -- тестовые цели палочки перед игроком
 		workspace:SetAttribute("DevCommand", "zone mossmeadow") -- тестовая зона 140×140 вокруг игрока (спавн существ и еды)
 		workspace:SetAttribute("DevCommand", "hungry")      -- всем существам голод = 100
@@ -24,6 +25,7 @@ local Services = ServerScriptService.Server.Services
 local DataService = require(Services.DataService) :: any
 local CreatureService = require(Services.CreatureService) :: any
 local ItemService = require(Services.ItemService) :: any
+local DayNightService = require(Services.DayNightService) :: any
 local Tags = require(ReplicatedStorage.Shared.Tags)
 
 local function rootOf(player: Player): BasePart?
@@ -31,6 +33,15 @@ local function rootOf(player: Player): BasePart?
 end
 
 local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
+	-- time 22 — перемотать время суток (часы 0..24).
+	time = function(_player, arg)
+		local hours = tonumber(arg)
+		if hours == nil then
+			return false
+		end
+		DayNightService:SetClock(hours)
+		return true
+	end,
 	zone = function(player, arg)
 		local root = rootOf(player)
 		if root == nil or arg == nil or arg == "" then
@@ -181,9 +192,10 @@ workspace:GetAttributeChangedSignal("DevCommand"):Connect(function()
 	local name, arg = string.match(raw, "^(%S+)%s*(.*)$")
 	local command = name and COMMANDS[name]
 	local player = Players:GetPlayers()[1]
-	if command == nil or player == nil then
+	local worldOnly = name == "time" -- не нужен игрок (работает и в режиме Run)
+	if command == nil or (player == nil and not worldOnly) then
 		warn(`[Dev] unknown command or no player: {raw}`)
 		return
 	end
-	print(`[Dev] {raw} -> {command(player, arg)}`)
+	print(`[Dev] {raw} -> {command(player :: any, arg)}`)
 end)

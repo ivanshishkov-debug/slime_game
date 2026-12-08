@@ -581,7 +581,7 @@ local function buildHub()
 	for _, corner in { Vector3.new(-50, 0, -50), Vector3.new(50, 0, -50), Vector3.new(-50, 0, 50), Vector3.new(50, 0, 50) } do
 		tree(corner, PALETTE.leaves, 1.1)
 	end
-	sign("To Gloomwood", Vector3.new(-8, 0, -70), world)
+	sign("To Gloomwood", Vector3.new(-26, 0, -60), world)
 end
 
 local function buildPlots()
