@@ -51,7 +51,18 @@ end
 
 local function randomGroundPoint(volume: BasePart): Vector3?
 	local size = volume.Size
-	local local_ = Vector3.new(random:NextNumber(-0.5, 0.5) * size.X, size.Y / 2, random:NextNumber(-0.5, 0.5) * size.Z)
+	-- Атрибут ExcludeRadius: внутри этого радиуса от центра зоны (ранчо, хаб) дикие не появляются.
+	local excludeRadius = volume:GetAttribute("ExcludeRadius")
+	local local_ = Vector3.zero
+	for _ = 1, 12 do
+		local_ = Vector3.new(random:NextNumber(-0.5, 0.5) * size.X, size.Y / 2, random:NextNumber(-0.5, 0.5) * size.Z)
+		if type(excludeRadius) ~= "number" or Vector3.new(local_.X, 0, local_.Z).Magnitude >= excludeRadius then
+			break
+		end
+	end
+	if type(excludeRadius) == "number" and Vector3.new(local_.X, 0, local_.Z).Magnitude < excludeRadius then
+		return nil
+	end
 	local top = volume.CFrame:PointToWorldSpace(local_)
 	local exclude: { Instance } = { volume }
 	local runtime = workspace:FindFirstChild("Runtime")
