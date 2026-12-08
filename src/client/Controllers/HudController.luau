@@ -165,9 +165,11 @@ local function renderSlots()
 		end
 		local isActive = index == active
 		local stroke = button:FindFirstChild("Stroke") :: UIStroke
-		stroke.Color = if isActive then C.yellow else C.ink
-		stroke.Thickness = if isActive then 4 else 3
-		button.BackgroundColor3 = if isActive then Color3.fromHex("FFF1B8") else C.slot
+		stroke.Color = if isActive then C.yellow else C.white
+		stroke.Transparency = if isActive then 0 else 0.86
+		stroke.Thickness = if isActive then 2 else 1
+		button.BackgroundTransparency = if isActive then 0.1 else 0.3
+		button.BackgroundColor3 = if isActive then C.slotActive else C.slot
 		button.Size = if isActive then UDim2.fromOffset(SLOT_SIZE + 6, SLOT_SIZE + 6) else UDim2.fromOffset(SLOT_SIZE, SLOT_SIZE)
 		button.Visible = index <= data.wandCapacity
 	end
@@ -177,13 +179,23 @@ end
 
 local function showToast(kind: string, text: string)
 	toastCounter += 1
-	local toast = Theme.panel(toastStack, TOAST_COLORS[kind] or C.blue, {
+	local toast = Theme.panel(toastStack, nil, {
 		Size = UDim2.fromOffset(0, 38),
 		AutomaticSize = Enum.AutomaticSize.X,
 		LayoutOrder = -toastCounter, -- новые сверху
 	})
+	-- Цветная полоска слева — тип сообщения.
+	local accent = Instance.new("Frame")
+	accent.Name = "Accent"
+	accent.BorderSizePixel = 0
+	accent.BackgroundColor3 = TOAST_COLORS[kind] or C.blue
+	accent.Position = UDim2.new(0, -12, 0.5, 0)
+	accent.AnchorPoint = Vector2.new(0, 0.5)
+	accent.Size = UDim2.new(0, 4, 1, -12)
+	Theme.corner(accent, 2)
+	accent.Parent = toast
 	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0, 14)
+	padding.PaddingLeft = UDim.new(0, 18)
 	padding.PaddingRight = UDim.new(0, 14)
 	padding.Parent = toast
 	Theme.outlinedLabel(toast, text, 18, { Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X })
@@ -267,18 +279,23 @@ local function build()
 	coin.BorderSizePixel = 0
 	coin.AnchorPoint = Vector2.new(0.5, 0.5)
 	coin.Position = UDim2.new(0, 24, 0.5, 0)
-	coin.Size = UDim2.fromOffset(20, 20)
-	coin.Rotation = 45
-	Theme.corner(coin, 4)
-	Theme.stroke(coin, 2)
+	coin.Size = UDim2.fromOffset(22, 22)
+	local coinRound = Instance.new("UICorner")
+	coinRound.CornerRadius = UDim.new(0.5, 0)
+	coinRound.Parent = coin
+	local coinShade = Instance.new("UIGradient")
+	coinShade.Rotation = 90
+	coinShade.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromHex("D9A21E"))
+	coinShade.Parent = coin
 	coin.Parent = sparks
 	sparksLabel = Theme.label(sparks, "0", 24, {
+		FontFace = Theme.FONT_HEAVY,
 		Position = UDim2.fromOffset(42, 0),
 		Size = UDim2.new(1, -50, 1, 0),
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
 
-	local shopButton = Theme.button(top, "Shop", C.green, { Size = UDim2.fromOffset(100, 46), LayoutOrder = 2 })
+	local shopButton = Theme.button(top, "Market", C.green, { Size = UDim2.fromOffset(100, 46), LayoutOrder = 2 })
 	shopButton.Activated:Connect(function()
 		ShopController:Toggle()
 	end)
@@ -287,11 +304,22 @@ local function build()
 		MellowdexController:Toggle()
 	end)
 
-	objectiveLabel = Theme.outlinedLabel(gui, "", 17, {
+	local objectivePanel = Theme.panel(gui, nil, {
+		Name = "Objective",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 62),
-		Size = UDim2.new(0.9, 0, 0, 22),
-		TextWrapped = true,
+		Size = UDim2.fromOffset(0, 30),
+		AutomaticSize = Enum.AutomaticSize.X,
+	})
+	local objectiveRound = objectivePanel:FindFirstChildOfClass("UICorner") :: UICorner
+	objectiveRound.CornerRadius = UDim.new(0.5, 0)
+	local objectivePad = Instance.new("UIPadding")
+	objectivePad.PaddingLeft = UDim.new(0, 16)
+	objectivePad.PaddingRight = UDim.new(0, 16)
+	objectivePad.Parent = objectivePanel
+	objectiveLabel = Theme.label(objectivePanel, "", 16, {
+		Size = UDim2.fromScale(0, 1),
+		AutomaticSize = Enum.AutomaticSize.X,
 	})
 
 	toastStack = Instance.new("Frame")
@@ -326,10 +354,11 @@ local function build()
 			AnchorPoint = Vector2.new(0, 1),
 			Position = UDim2.new(0, 10, 1, -10),
 			Size = UDim2.fromOffset(200, 128),
-			BackgroundTransparency = 0.1,
+			BackgroundTransparency = 0.3,
 		})
 		Theme.padding(help, 8)
 		Theme.label(help, "Hold LMB — catch\nRMB — release / throw\n1–8, wheel — slot\nShift — sprint · E — use\nCtrl — free cursor\nSpace in air — glide", 13, {
+			TextColor3 = C.muted,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextYAlignment = Enum.TextYAlignment.Top,
 		})

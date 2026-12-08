@@ -67,7 +67,7 @@ local function buy(def: any)
 end
 
 local function upgradeCard(def: any, data: any, order: number)
-	local card = Theme.panel(list, C.white, { LayoutOrder = order })
+	local card = Theme.panel(list, C.card, { LayoutOrder = order })
 	local corralIndex = if def.perCorral then selectedCorral else 0
 	local ok, reason = Shop.check(data, def.id, corralIndex)
 	local owned = reason == "Already owned"
@@ -86,7 +86,7 @@ local function upgradeCard(def: any, data: any, order: number)
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		TextWrapped = true,
-		TextColor3 = Color3.fromHex("6B5E80"),
+		TextColor3 = C.muted,
 	})
 	Theme.label(card, `{def.cost}`, 18, {
 		AnchorPoint = Vector2.new(0, 1),
@@ -120,7 +120,7 @@ end
 
 local function priceRow(itemId: string, price: number, order: number)
 	local def = Items[itemId]
-	local row = Theme.panel(list, C.white, { LayoutOrder = order })
+	local row = Theme.panel(list, C.card, { LayoutOrder = order })
 	local icon = Theme.cube(row, def.color, 44)
 	icon.Position = UDim2.fromOffset(8, 8)
 	Theme.label(row, def.displayName, 18, {
@@ -132,7 +132,7 @@ local function priceRow(itemId: string, price: number, order: number)
 		Position = UDim2.fromOffset(60, 32),
 		Size = UDim2.new(1, -68, 0, 18),
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = Color3.fromHex("6B5E80"),
+		TextColor3 = C.muted,
 	})
 	Theme.label(row, `{price} each`, 20, {
 		AnchorPoint = Vector2.new(1, 1),
@@ -250,7 +250,7 @@ local function build()
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
 	list.ScrollBarThickness = 8
-	list.ScrollBarImageColor3 = C.ink
+	list.ScrollBarImageColor3 = C.muted
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	list.CanvasSize = UDim2.new()
 	local grid = Instance.new("UIGridLayout")

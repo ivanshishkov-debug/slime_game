@@ -20,7 +20,7 @@ local AimController = require(script.Parent.AimController)
 
 local C = Theme.COLORS
 local UNLOCK_REASON = "Mellowdex"
-local MUTED = Color3.fromHex("6B5E80")
+local MUTED = C.muted
 
 local MellowdexController = {
 	Name = "MellowdexController",
@@ -67,7 +67,7 @@ local function wildHabit(def: any): string
 end
 
 local function card(def: any, caught: boolean, order: number, shimmer: boolean)
-	local panel = Theme.panel(list, if caught then C.white else C.panelDark, { LayoutOrder = order })
+	local panel = Theme.panel(list, if caught then C.card else C.panelDark, { LayoutOrder = order })
 	local icon = Theme.cube(panel, if caught then def.color else C.gray, 64)
 	icon.Position = UDim2.fromOffset(10, 10)
 	for _, x in { 0.32, 0.6 } do
@@ -152,7 +152,7 @@ local function build()
 	list.Position = UDim2.fromOffset(0, 34)
 	list.Size = UDim2.new(1, 0, 1, -34)
 	list.ScrollBarThickness = 8
-	list.ScrollBarImageColor3 = C.ink
+	list.ScrollBarImageColor3 = C.muted
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	list.CanvasSize = UDim2.new()
 	local grid = Instance.new("UIGridLayout")

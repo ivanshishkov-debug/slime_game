@@ -1,29 +1,35 @@
 --!strict
 --[[
-	Theme — единый яркий «блочный» стиль UI: сочные плашки с тёмной обводкой, объёмные кнопки (нижняя тень),
-	иконки-кубики, шрифт FredokaOne. Все экраны строятся через эти функции.
+	Theme — UI v2 (макет: Figma «SlimeWorld — UI v2»): тёмные полупрозрачные панели с тонкой светлой рамкой,
+	кнопки-«таблетки» с тёмным текстом, круглые иконки-«желе», шрифт Nunito. Все экраны строятся через эти функции.
 ]]
 
 local TweenService = game:GetService("TweenService")
 
 local Theme = {}
 
-Theme.FONT = Enum.Font.FredokaOne
+Theme.FONT = Enum.Font.FredokaOne -- запасной (старые места)
+Theme.FONT_FACE = Font.fromName("Nunito", Enum.FontWeight.Bold)
+Theme.FONT_HEAVY = Font.fromName("Nunito", Enum.FontWeight.Heavy)
 Theme.COLORS = table.freeze({
-	ink = Color3.fromHex("2B2140"), -- обводка и тёмный текст
-	panel = Color3.fromHex("FFF7E6"),
-	panelDark = Color3.fromHex("F1E2C2"),
+	ink = Color3.fromHex("0E1624"), -- тёмный текст на кнопках, глаза, контур
+	panel = Color3.fromHex("142033"), -- фон панелей (полупрозрачный)
+	panelDark = Color3.fromHex("26364F"), -- неактивные вкладки, «???»
+	card = Color3.fromHex("1C2A40"), -- карточки в окнах
+	muted = Color3.fromHex("B8C4D6"), -- второстепенный текст
 	white = Color3.new(1, 1, 1),
-	yellow = Color3.fromHex("FFD23F"),
-	green = Color3.fromHex("5BD65B"),
-	blue = Color3.fromHex("3E9BFF"),
-	pink = Color3.fromHex("FF6FA8"),
-	purple = Color3.fromHex("A06BFF"),
-	red = Color3.fromHex("FF5A4E"),
-	gray = Color3.fromHex("BDB3A3"),
-	slot = Color3.fromHex("FFFDF6"),
+	yellow = Color3.fromHex("FFC94A"),
+	green = Color3.fromHex("5FDDA0"),
+	blue = Color3.fromHex("6EB6FF"),
+	pink = Color3.fromHex("FF8FB8"),
+	purple = Color3.fromHex("B79CFF"),
+	red = Color3.fromHex("FF6B6B"),
+	gray = Color3.fromHex("5A6578"),
+	slot = Color3.fromHex("0E1624"),
+	slotActive = Color3.fromHex("2E3F5C"),
 })
-Theme.STROKE = 3
+Theme.STROKE = 1
+Theme.PANEL_TRANSPARENCY = 0.22
 
 local function darker(color: Color3, amount: number): Color3
 	local h, s, v = color:ToHSV()
@@ -37,10 +43,12 @@ function Theme.corner(parent: Instance, radius: number?)
 	c.Parent = parent
 end
 
+-- Тонкая рамка; по умолчанию — светлая полупрозрачная.
 function Theme.stroke(parent: Instance, thickness: number?, color: Color3?): UIStroke
 	local s = Instance.new("UIStroke")
 	s.Thickness = thickness or Theme.STROKE
-	s.Color = color or Theme.COLORS.ink
+	s.Color = color or Theme.COLORS.white
+	s.Transparency = if color then 0 else 0.86
 	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	s.Parent = parent
 	return s
@@ -55,12 +63,11 @@ function Theme.padding(parent: Instance, px: number)
 	p.Parent = parent
 end
 
--- Текст с тёмным контуром (читается на любом фоне).
 function Theme.label(parent: Instance, text: string, size: number, props: { [string]: any }?): TextLabel
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
-	l.Font = Theme.FONT
-	l.TextColor3 = Theme.COLORS.ink
+	l.FontFace = Theme.FONT_FACE
+	l.TextColor3 = Theme.COLORS.white
 	l.TextSize = size
 	l.Text = text
 	l.Size = UDim2.fromScale(1, 1)
@@ -71,21 +78,25 @@ function Theme.label(parent: Instance, text: string, size: number, props: { [str
 	return l
 end
 
+-- Текст с мягким тёмным контуром (читается поверх мира).
 function Theme.outlinedLabel(parent: Instance, text: string, size: number, props: { [string]: any }?): TextLabel
 	local l = Theme.label(parent, text, size, props)
+	l.FontFace = Theme.FONT_HEAVY
 	l.TextColor3 = Theme.COLORS.white
 	local s = Instance.new("UIStroke")
-	s.Thickness = 2
+	s.Thickness = 1.5
 	s.Color = Theme.COLORS.ink
+	s.Transparency = 0.35
 	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 	s.Parent = l
 	return l
 end
 
--- Плашка: фон + обводка + скругление.
+-- Панель: тёмный полупрозрачный фон (или заданный цвет) + тонкая рамка + скругление.
 function Theme.panel(parent: Instance, color: Color3?, props: { [string]: any }?): Frame
 	local f = Instance.new("Frame")
 	f.BackgroundColor3 = color or Theme.COLORS.panel
+	f.BackgroundTransparency = if color == nil or color == Theme.COLORS.panel then Theme.PANEL_TRANSPARENCY else 0
 	f.BorderSizePixel = 0
 	for key, value in props or {} do
 		(f :: any)[key] = value
@@ -96,35 +107,49 @@ function Theme.panel(parent: Instance, color: Color3?, props: { [string]: any }?
 	return f
 end
 
--- Объёмная кнопка: верхняя плашка над тёмной «подложкой»; при нажатии проседает.
+-- Кнопка-«таблетка»: цветная, тёмный жирный текст, лёгкая нижняя тень; при нажатии чуть сжимается.
 function Theme.button(parent: Instance, text: string, color: Color3, props: { [string]: any }?): TextButton
 	local b = Instance.new("TextButton")
 	b.AutoButtonColor = false
-	b.BackgroundColor3 = darker(color, 0.3)
+	b.BackgroundTransparency = 1
 	b.BorderSizePixel = 0
 	b.Text = ""
 	for key, value in props or {} do
 		(b :: any)[key] = value
 	end
-	Theme.corner(b, 12)
-	Theme.stroke(b)
 	local face = Instance.new("Frame")
 	face.Name = "Face"
 	face.BackgroundColor3 = color
 	face.BorderSizePixel = 0
-	face.Size = UDim2.new(1, 0, 1, -5)
-	Theme.corner(face, 12)
+	face.AnchorPoint = Vector2.new(0.5, 0.5)
+	face.Position = UDim2.fromScale(0.5, 0.5)
+	face.Size = UDim2.fromScale(1, 1)
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.5, 0)
+	round.Parent = face
+	local edge = Theme.stroke(face)
+	edge.Transparency = 0.7
+	local shade = Instance.new("UIGradient")
+	shade.Rotation = 90
+	shade.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromHex("D0D0D0"))
+	shade.Parent = face
 	face.Parent = b
-	local caption = Theme.outlinedLabel(face, text, 18, { Name = "Caption", TextScaled = true })
+	local caption = Theme.label(face, text, 18, { Name = "Caption", TextScaled = true, FontFace = Theme.FONT_HEAVY })
+	caption.TextColor3 = if color == Theme.COLORS.panelDark or color == Theme.COLORS.gray then Theme.COLORS.muted else Theme.COLORS.ink
 	local limit = Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize = 22
+	limit.MaxTextSize = 20
 	limit.Parent = caption
-	Theme.padding(face, 4)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 10)
+	pad.PaddingRight = UDim.new(0, 10)
+	pad.PaddingTop = UDim.new(0, 5)
+	pad.PaddingBottom = UDim.new(0, 5)
+	pad.Parent = face
 	b.MouseButton1Down:Connect(function()
-		face.Position = UDim2.fromOffset(0, 3)
+		face.Size = UDim2.fromScale(0.95, 0.9)
 	end)
 	local function release()
-		face.Position = UDim2.fromOffset(0, 0)
+		face.Size = UDim2.fromScale(1, 1)
 	end
 	b.MouseButton1Up:Connect(release)
 	b.MouseLeave:Connect(release)
@@ -134,44 +159,47 @@ end
 
 function Theme.setButton(b: TextButton, text: string?, color: Color3?)
 	local face = b:FindFirstChild("Face") :: Frame
+	local caption = face:FindFirstChild("Caption") :: TextLabel
 	if color then
 		face.BackgroundColor3 = color
-		b.BackgroundColor3 = darker(color, 0.3)
+		caption.TextColor3 = if color == Theme.COLORS.panelDark or color == Theme.COLORS.gray then Theme.COLORS.muted else Theme.COLORS.ink
 	end
 	if text then
-		(face:FindFirstChild("Caption") :: TextLabel).Text = text
+		caption.Text = text
 	end
 end
 
--- Иконка-кубик: изометрический «блок» из трёх граней (верх светлее, бока темнее).
+-- Иконка-«желе» (историческое имя cube): округлое тело с бликом, в цвет вида/предмета.
 function Theme.cube(parent: Instance, color: Color3, size: number): Frame
 	local holder = Instance.new("Frame")
 	holder.BackgroundTransparency = 1
 	holder.Size = UDim2.fromOffset(size, size)
-	local front = Instance.new("Frame")
-	front.BorderSizePixel = 0
-	front.BackgroundColor3 = color
-	front.Position = UDim2.fromScale(0.12, 0.3)
-	front.Size = UDim2.fromScale(0.76, 0.62)
-	Theme.corner(front, 4)
-	Theme.stroke(front, 2)
-	front.Parent = holder
-	local top = Instance.new("Frame")
-	top.BorderSizePixel = 0
-	top.BackgroundColor3 = color:Lerp(Color3.new(1, 1, 1), 0.35)
-	top.Position = UDim2.fromScale(0.12, 0.1)
-	top.Size = UDim2.fromScale(0.76, 0.26)
-	Theme.corner(top, 4)
-	Theme.stroke(top, 2)
-	top.Parent = holder
-	local shade = Instance.new("Frame")
-	shade.BorderSizePixel = 0
-	shade.BackgroundColor3 = darker(color, 0.25)
-	shade.Position = UDim2.fromScale(0.12, 0.74)
-	shade.Size = UDim2.fromScale(0.76, 0.18)
-	shade.ZIndex = 2
-	shade.Parent = holder
-	Theme.corner(shade, 4)
+	local body = Instance.new("Frame")
+	body.Name = "Body"
+	body.BorderSizePixel = 0
+	body.BackgroundColor3 = color
+	body.Position = UDim2.fromScale(0.08, 0.18)
+	body.Size = UDim2.fromScale(0.84, 0.74)
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.5, 0)
+	round.Parent = body
+	local shade = Instance.new("UIGradient")
+	shade.Rotation = 90
+	shade.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromHex("B0B0B0"))
+	shade.Parent = body
+	body.Parent = holder
+	local shine = Instance.new("Frame")
+	shine.Name = "Shine"
+	shine.BorderSizePixel = 0
+	shine.BackgroundColor3 = Color3.new(1, 1, 1)
+	shine.BackgroundTransparency = 0.45
+	shine.Position = UDim2.fromScale(0.2, 0.26)
+	shine.Size = UDim2.fromScale(0.22, 0.12)
+	shine.ZIndex = 2
+	local shineRound = Instance.new("UICorner")
+	shineRound.CornerRadius = UDim.new(0.5, 0)
+	shineRound.Parent = shine
+	shine.Parent = holder
 	holder.Parent = parent
 	return holder
 end
@@ -199,7 +227,7 @@ function Theme.autoScale(gui: ScreenGui)
 	update()
 end
 
--- Окно по центру: цветная шапка с заголовком и крестиком, тело для содержимого. Возвращает (окно, тело, шапка).
+-- Окно по центру: тёмная панель, заголовок слева с цветной полоской-акцентом, круглый крестик. Возвращает (окно, тело, шапка).
 function Theme.window(parent: Instance, title: string, accent: Color3, onClose: () -> ()): (Frame, Frame, Frame)
 	local window = Theme.panel(parent, Theme.COLORS.panel, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -207,30 +235,37 @@ function Theme.window(parent: Instance, title: string, accent: Color3, onClose: 
 		Size = UDim2.fromScale(0.92, 0.82),
 		Visible = false,
 	})
+	window.BackgroundTransparency = 0.06
+	Theme.corner(window, 20)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(760, 540)
 	limit.Parent = window
 
 	local header = Instance.new("Frame")
 	header.Name = "Header"
-	header.BackgroundColor3 = accent
-	header.BorderSizePixel = 0
-	header.Size = UDim2.new(1, 0, 0, 52)
-	Theme.corner(header, 14)
+	header.BackgroundTransparency = 1
+	header.Size = UDim2.new(1, 0, 0, 56)
 	header.Parent = window
-	-- Нижняя половина шапки без скругления — стык с телом окна ровный.
-	local fill = Instance.new("Frame")
-	fill.BackgroundColor3 = accent
-	fill.BorderSizePixel = 0
-	fill.Position = UDim2.fromScale(0, 0.5)
-	fill.Size = UDim2.fromScale(1, 0.5)
-	fill.Parent = header
-	Theme.outlinedLabel(header, title, 30, { ZIndex = 2 })
+	Theme.label(header, title, 28, {
+		FontFace = Theme.FONT_HEAVY,
+		Position = UDim2.fromOffset(22, 0),
+		Size = UDim2.new(1, -80, 1, 0),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		ZIndex = 2,
+	})
+	local bar = Instance.new("Frame")
+	bar.Name = "Accent"
+	bar.BorderSizePixel = 0
+	bar.BackgroundColor3 = accent
+	bar.Position = UDim2.new(0, 22, 1, -4)
+	bar.Size = UDim2.fromOffset(48, 4)
+	Theme.corner(bar, 2)
+	bar.Parent = header
 
-	local close = Theme.button(header, "X", Theme.COLORS.red, {
+	local close = Theme.button(header, "✕", Theme.COLORS.panelDark, {
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -8, 0.5, 0),
-		Size = UDim2.fromOffset(40, 40),
+		Position = UDim2.new(1, -14, 0.5, 2),
+		Size = UDim2.fromOffset(36, 36),
 		ZIndex = 3,
 	})
 	close.Activated:Connect(onClose)
@@ -238,8 +273,8 @@ function Theme.window(parent: Instance, title: string, accent: Color3, onClose: 
 	local body = Instance.new("Frame")
 	body.Name = "Body"
 	body.BackgroundTransparency = 1
-	body.Position = UDim2.fromOffset(12, 62)
-	body.Size = UDim2.new(1, -24, 1, -74)
+	body.Position = UDim2.fromOffset(16, 66)
+	body.Size = UDim2.new(1, -32, 1, -80)
 	body.Parent = window
 	return window, body, header
 end
