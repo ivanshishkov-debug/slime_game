@@ -52,6 +52,7 @@ export type ZoneDef = {
 	displayName: string,
 	gateUpgrade: string?, -- id улучшения, открывающего зону
 	creatureBudget: number,
+	foods: { string }, -- id еды, которая появляется в зоне
 	foodBudget: number,
 }
 

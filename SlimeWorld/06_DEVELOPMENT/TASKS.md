@@ -29,18 +29,29 @@
 
 Тесты Studio: **80 passed, 0 failed**. Dev: `workspace:SetAttribute("DevCommand", "targets")`. Решение по камере — [[ADR-009-shoulder-camera-aim]].
 
-## Phase 4 — Creature System (следующая)
+## Phase 4 — Creature System ✅ (2026-12-08)
+| Id | Задача | Результат | Статус |
+|---|---|---|---|
+| T4.1 | `Assets/CreatureModels`, `Assets/ItemModels` (примитивы) | 4 вида: тело-шар + глаза + черты вида; еда — шары, ресурсы — светящиеся кристаллы | tested-in-studio ✅ |
+| T4.2 | `CreatureService` + `ItemService` (реестры, атрибуты, теги, лимиты 260/400) | спецификация реестров | tested-in-studio ✅ |
+| T4.3 | `CreatureAI` (единый цикл 5 Гц, прыжки `Logic/Hop`, возврат к дому) | 30 существ: тик avg 0.18 мс, max 1.05 мс | tested-in-studio ✅ |
+| T4.4 | Голод → поиск еды (`Logic/Diet`) → поедание → ресурс через 5 с (любимая еда ×2) | после `hungry` появились Moss Dew / Tide Pearl / Fizz Crystal | tested-in-studio ✅ |
+| T4.5 | `SpawnService`: зоны `ZoneVolume`, бюджеты, досоздание < 70%, респавн еды 45–90 с | 30 существ + 40 еды в тестовой зоне | tested-in-studio ✅ (досоздание и респавн еды — по коду, отдельно не замерялись) |
+| T4.6 | `CreatureVisualController`: squash & stretch через локальный SpecialMesh, ≤ 80 studs | — | written (визуально не оценено крупным планом) |
+
+Тесты Studio: **102 passed, 0 failed**. Dev: `zone mossmeadow`, `hungry`, `food <itemId> <n>`.
+
+## Phase 5 — Capture System (следующая)
 | Id | Задача | Критерий приёмки | Статус |
 |---|---|---|---|
-| T4.1 | `Assets/CreatureModels`: модели 4 видов из примитивов (тело, глаза, черты вида) | 4 узнаваемых силуэта, ≤ 12 частей, одна корневая часть | todo |
-| T4.2 | `CreatureService`: реестр id → состояние, spawn/despawn/serialize, атрибуты `SpeciesId/CreatureId/Hunger/Mood`, тег `WandTarget` | спецификация реестра; существа видны клиенту | todo |
-| T4.3 | `CreatureAI`: единый цикл 5 Гц — блуждание прыжками, параметры вида, границы зоны | 30 существ прыгают, ≤ 2 мс на тик | todo |
-| T4.4 | Голод: рост по виду, поиск еды в радиусе, поедание (еда — физический предмет с тегом) | голодное существо идёт к еде и ест | todo |
-| T4.5 | `SpawnService`: зоны (`ZoneVolume`), бюджеты из `Config/Zones`, тестовая зона Mossmeadow | дикие существа/еда держатся у бюджета | todo |
-| T4.6 | `CreatureVisualController`: squash & stretch, покачивание, эмоции глаз — только в радиусе 80 studs | анимация без нагрузки на сервер | todo |
+| T5.1 | `CaptureService`: `WandCapture` — проверки (дальность от серверной позиции, кулдаун, слот, чужой загон), сериализация существа/предмета в слот | спецификация правил слотов; подделанные запросы отклоняются | todo |
+| T5.2 | `WandRelease`: выпуск из активного слота, бросок по направлению, защита от перехвата 1 с | выпущенное существо снова живёт в мире | todo |
+| T5.3 | `WandSelect` + `WandController` (клиент): удержание захвата 0.4 с, выбор слота, отправка запросов | ПК/геймпад/тач | todo |
+| T5.4 | `BubbleVisualController`: пузыри «гусеницей» за персонажем, мини-модели для своего, упрощённые для чужих | 4 пузыря видны и следуют | todo |
+| T5.5 | Минимальный HUD слотов (временный, до Ф10) | активный слот подсвечен, содержимое видно | todo |
 
-## Phase 5+ (крупно)
-- T5: CaptureService, WandController, BubbleVisualController, минимальный HUD слотов.
+## Phase 6+ (крупно)
+- T6: Ранчо и загоны, кормушки, Harmony, Grumpy, Chord Gems.
 
 ## Ручные задачи (для владельца проекта)
 | Id | Задача | Статус |

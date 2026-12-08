@@ -3,4 +3,7 @@
 
 return table.freeze({
 	WAND_TARGET = "WandTarget", -- всё, что можно поймать палочкой (существа, еда, ресурсы)
+	CREATURE = "Creature",
+	ITEM = "Item",
+	ZONE_VOLUME = "ZoneVolume", -- невидимый Part зоны с атрибутом ZoneId
 })

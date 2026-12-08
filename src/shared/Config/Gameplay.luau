@@ -40,6 +40,30 @@ return table.freeze({
 		PRODUCE_DELAY = 5,
 		FAVORITE_FOOD_DROPS = 2,
 		AI_TICK_HZ = 5,
+		AI_BUDGET_MS = 2, -- целевое время одного тика AI
+		FOOD_SEARCH_INTERVAL = 1,
+		EAT_DISTANCE = 3.5,
+		WANDER_RADIUS = 25, -- от точки появления
+		HOP_JITTER = 0.3, -- ± доля интервала прыжка
+		GROUNDED_VELOCITY = 2,
+		MAX_TOTAL = 260, -- бюджет существ на сервер (PERFORMANCE.md)
+		VISUAL_RADIUS = 80, -- клиентская анимация только ближе этого
+	}),
+
+	Item = table.freeze({
+		MAX_TOTAL = 400,
+		WILD_LIFETIME = 600, -- сек до исчезновения ничейного предмета
+		FOOD_SIZE = 1.3,
+		RESOURCE_SIZE = 1.1,
+		CHORD_SIZE = 1.5,
+	}),
+
+	Spawn = table.freeze({
+		CHECK_INTERVAL = 5,
+		RESPAWN_THRESHOLD = 0.7, -- существа досоздаются, когда их меньше этой доли бюджета
+		MAX_PER_CHECK = 3,
+		FOOD_RESPAWN_MIN = 45,
+		FOOD_RESPAWN_MAX = 90,
 	}),
 
 	Corral = table.freeze({

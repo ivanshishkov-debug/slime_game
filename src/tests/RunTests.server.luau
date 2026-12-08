@@ -12,6 +12,13 @@ type TestContext = {
 	check: (name: string, condition: boolean, details: string?) -> (),
 }
 
+local SERVICES_TIMEOUT = 20
+local serverFolder = game:GetService("ServerScriptService"):WaitForChild("Server")
+local waited = 0
+while not serverFolder:GetAttribute("ServicesReady") and waited < SERVICES_TIMEOUT do
+	waited += task.wait(0.1)
+end
+
 local passed, failed = 0, 0
 
 local function makeContext(suite: string): TestContext

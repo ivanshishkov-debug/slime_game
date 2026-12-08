@@ -8,6 +8,8 @@ local Constants = require(Shared:WaitForChild("Constants"))
 local ModuleLoader = require(Shared:WaitForChild("Util"):WaitForChild("ModuleLoader"))
 
 local result = ModuleLoader.load(script.Parent:FindFirstChild("Services"), "Service")
+-- Init всех сервисов завершён (Start идут в своих потоках) — тесты ждут этот флаг.
+script.Parent:SetAttribute("ServicesReady", true)
 
 local loadedCount = 0
 for _ in result.modules do
