@@ -1,17 +1,86 @@
 --!strict
 --[[
-	DevCameraController — только Studio: обзорная камера для визуальной проверки карты.
-	С вкладки Server:  workspace:SetAttribute("DevCamera", "x y z tx ty tz")   -- камера в точке, смотрит на цель
-	                   workspace:SetAttribute("DevCamera", "off")              -- вернуть обычную камеру
+	DevCameraController — только Studio: обзорные камеры и отладочные клавиши (для визуальной проверки без Command Bar).
+	  P — следующая обзорная камера (участок, загон крупно, хаб, дикий Меллоу, Gloomwood, вид сверху)
+	  O — обычная камера
+	  L — +1000 Sparks · K — все существа голодные · J — 5 Rootbulb перед игроком
+	Камеру можно задать и вручную: workspace:SetAttribute("DevCamera", "x y z tx ty tz") (на клиенте), "off" — выключить.
 ]]
 
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local DevCameraController = {
 	Name = "DevCameraController",
 }
 
+local player = Players.LocalPlayer
 local active: CFrame? = nil
+local presetIndex = 0
+
+local function plotCenter(): Vector3
+	local index = player:GetAttribute("PlotIndex")
+	local world = workspace:FindFirstChild("World")
+	local plot = world and type(index) == "number" and world:FindFirstChild(`Plot{index}`)
+	local ranch = plot and plot:FindFirstChild(`Ranch_{player.UserId}`)
+	local corral = ranch and ranch:FindFirstChild("Corral1")
+	local floor = corral and corral:FindFirstChild("Floor") :: BasePart?
+	return if floor then floor.Position + Vector3.new(20, 0, 20) else Vector3.zero
+end
+
+local function corralCenter(): Vector3
+	return plotCenter() - Vector3.new(20, 0, 20)
+end
+
+local function nearestWild(): Vector3
+	local creatures = workspace:FindFirstChild("Runtime") and workspace.Runtime:FindFirstChild("Creatures")
+	local origin = plotCenter()
+	local best, bestDistance = Vector3.new(300, 0, 0), math.huge
+	for _, model in if creatures then creatures:GetChildren() else {} do
+		if model:IsA("Model") and model:GetAttribute("State") == "Wild" then
+			local position = model:GetPivot().Position
+			local distance = (position - origin).Magnitude
+			if distance < bestDistance then
+				best, bestDistance = position, distance
+			end
+		end
+	end
+	return best
+end
+
+local PRESETS: { () -> CFrame } = {
+	function()
+		local c = plotCenter()
+		return CFrame.lookAt(c + Vector3.new(55, 60, 55), c)
+	end,
+	function()
+		local c = corralCenter()
+		return CFrame.lookAt(c + Vector3.new(14, 9, 18), c)
+	end,
+	function()
+		return CFrame.lookAt(Vector3.new(50, 45, 60), Vector3.new(0, 2, -20))
+	end,
+	function()
+		local c = nearestWild()
+		return CFrame.lookAt(c + Vector3.new(12, 7, 12), c)
+	end,
+	function()
+		return CFrame.lookAt(Vector3.new(80, 110, -320), Vector3.new(0, 0, -560))
+	end,
+	function()
+		return CFrame.lookAt(Vector3.new(0, 700, 300), Vector3.new(0, 0, -60))
+	end,
+}
+
+local function dev(command: string)
+	local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+	local remote = remotes and remotes:FindFirstChild("DevCommand") :: RemoteEvent?
+	if remote then
+		remote:FireServer(command)
+	end
+end
 
 function DevCameraController.Start(_self)
 	if not RunService:IsStudio() then
@@ -33,6 +102,27 @@ function DevCameraController.Start(_self)
 			camera.CameraType = Enum.CameraType.Custom
 		end
 	end)
+
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if processed then
+			return
+		end
+		local key = input.KeyCode
+		if key == Enum.KeyCode.P then
+			presetIndex = presetIndex % #PRESETS + 1
+			active = PRESETS[presetIndex]()
+		elseif key == Enum.KeyCode.O then
+			active = nil
+			camera.CameraType = Enum.CameraType.Custom
+		elseif key == Enum.KeyCode.L then
+			dev("sparks 1000")
+		elseif key == Enum.KeyCode.K then
+			dev("hungry")
+		elseif key == Enum.KeyCode.J then
+			dev("food rootbulb 5")
+		end
+	end)
+
 	-- Каждый кадр после камерных скриптов Roblox.
 	RunService:BindToRenderStep("SlimeWorld_DevCamera", Enum.RenderPriority.Last.Value, function()
 		if active then

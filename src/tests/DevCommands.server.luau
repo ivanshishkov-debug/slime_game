@@ -155,6 +155,22 @@ local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 	end,
 }
 
+-- Из клиентского Command Bar: game.ReplicatedStorage.Remotes.DevCommand:FireServer("sparks 300")
+local Net = require(ReplicatedStorage.Shared.Net)
+Net.onServerEvent("DevCommand", {
+	function(value)
+		return type(value) == "string" and #value < 120
+	end,
+}, { perSecond = 5, burst = 5 }, function(player, raw: string)
+	local name, arg = string.match(raw, "^(%S+)%s*(.*)$")
+	local command = name and COMMANDS[name]
+	if command == nil then
+		warn(`[Dev] unknown command: {raw}`)
+		return
+	end
+	print(`[Dev] {raw} -> {command(player, arg)}`)
+end)
+
 workspace:GetAttributeChangedSignal("DevCommand"):Connect(function()
 	local raw = workspace:GetAttribute("DevCommand")
 	if type(raw) ~= "string" or raw == "" then
