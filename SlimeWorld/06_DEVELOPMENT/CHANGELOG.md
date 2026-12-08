@@ -80,3 +80,11 @@
 - Код: зональные врата обобщены (`UpgradeDef.unlocksZone`) — Shop, ShopService, TraversalController; метка-подсказка ведёт в Ember Reach.
 - Бак обмена: деревянные стойки, тёмный зев, золотая метка.
 - Проверено в Studio: долина (обзор), модели новых видов и еды, 159/159 тестов, метка «Buy the Gloomwood Gate». Не проверено вживую: проход через врата, спавн/поимка новых видов, Hearthstone Chord.
+
+## 2026-12-09 — атмосфера зон, тач-кнопки, правки UI
+- `AmbienceController`: при входе в Gloomwood — сиреневая дымка, в Ember Reach — тёплое марево, на лугу — обычный свет (плавно, только у этого игрока).
+- Тач-кнопки (Bubble / Release / Sprint) в стиле UI v2: тёмный круг с цветным кольцом.
+- В шрифтах нет символов ✕ ✦ ↑ →: крестик окна — «X», Shimmer в слоте — золотой ромбик, в Mellowdex — «· Shimmer!», таблички «To Gloomwood» / «To Ember Reach».
+- Купленное в Market — приглушённая кнопка «Owned»; Market и Mellowdex закрывают друг друга; Puddlepuff — «keeps away».
+- Проверено в Play: окна Market и Mellowdex v2 (до правок), тёплая атмосфера в Ember Reach. Правки глифов и цветов — не перепроверены вживую.
+- Приём для проверок в Studio: Esc освобождает курсор (меню Roblox) → клик в Command Bar → Resume; в Play Command Bar работает на клиенте (можно телепортировать персонажа).
