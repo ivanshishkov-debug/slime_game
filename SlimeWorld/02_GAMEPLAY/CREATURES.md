@@ -20,6 +20,9 @@
 | **Puddlepuff** | полупрозрачный голубой, парит над землёй | Mossmeadow (Tidepool) | Critter / Glowmite | Tide Pearl (18) | Shy | Mossbun | Fizzpip, Thornback | Убегает от игрока при приближении бегом |
 | **Thornback** | фиолетовый, кристальные шипы на спине | Gloomwood | Omnivore / Crunchcap | Thorn Shard (28) | Grumpy, Loner | — (≤3 своих — норм) | Fizzpip | Перепрыгивает обычные стены в Grumpy-состоянии; нужны High Walls |
 
+## Ночной вид (v0.0.4)
+| **Glimmerwisp** | прозрачный сиреневый, светящееся ядро, кристаллики-ушки, холодный свет | Critter / Glowmite | Lumen Drop (30) | Shy, пугливый (flee 18) | Puddlepuff, Mossbun | Thornback | Только ночью в Mossmeadow; дикие тают на рассвете, пойманные остаются |
+
 ## Ember Reach (v0.0.4)
 | Вид | Внешность | Диета / любимое | Ресурс | Темперамент | Любит | Не любит | Особенность |
 |---|---|---|---|---|---|---|---|
