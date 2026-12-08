@@ -73,3 +73,10 @@
 - **UI v2:** макет в Figma (собран скриптом через Plugin API в браузере) → Theme: тёмные панели, кнопки-таблетки, Nunito, иконки-желе.
 - Ранчо: деревянные заборы, металлические баки, земляной пол загона.
 - Тесты 159/159 (Behavior.spec +14); selene чисто. Проверено в Studio: карта (обзор, хаб, Gloomwood, пруд), модели, Shimmer, новый HUD. Не проверено мной (синтетический ввод не доходит до игры): бросок дугой, проход сквозь забор, бегство/приманка вживую, окна Market/Mellowdex v2.
+
+## 2026-12-09 — v0.0.4: Ember Reach
+- Третья зона по лору ([[BIOMES]]): вулканическая долина к востоку от луга за ущельем с вратами (4000 Sparks, 4 вида, после Gloomwood). Террасы Slate с пятнами CrackedLava, красные склоны Sandstone, обугленные деревья, светящиеся выходы жара, дымящий вулкан.
+- Виды: **Emberkin** (Critter/Ashmoth → Ember Opal, юркий, светится), **Boulderbub** (Fruit/Cinder Plum → Magma Pebble, каменный, в Grumpy лезет через забор). Еда Cinder Plum, Ashmoth. Chord: Hearthstone (Emberkin + Boulderbub).
+- Код: зональные врата обобщены (`UpgradeDef.unlocksZone`) — Shop, ShopService, TraversalController; метка-подсказка ведёт в Ember Reach.
+- Бак обмена: деревянные стойки, тёмный зев, золотая метка.
+- Проверено в Studio: долина (обзор), модели новых видов и еды, 159/159 тестов, метка «Buy the Gloomwood Gate». Не проверено вживую: проход через врата, спавн/поимка новых видов, Hearthstone Chord.

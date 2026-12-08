@@ -20,6 +20,13 @@
 | **Puddlepuff** | полупрозрачный голубой, парит над землёй | Mossmeadow (Tidepool) | Critter / Glowmite | Tide Pearl (18) | Shy | Mossbun | Fizzpip, Thornback | Убегает от игрока при приближении бегом |
 | **Thornback** | фиолетовый, кристальные шипы на спине | Gloomwood | Omnivore / Crunchcap | Thorn Shard (28) | Grumpy, Loner | — (≤3 своих — норм) | Fizzpip | Перепрыгивает обычные стены в Grumpy-состоянии; нужны High Walls |
 
+## Ember Reach (v0.0.4)
+| Вид | Внешность | Диета / любимое | Ресурс | Темперамент | Любит | Не любит | Особенность |
+|---|---|---|---|---|---|---|---|
+| **Emberkin** | тёмно-рыжее глянцевое желе, светящиеся трещинки, огонёк-хохолок | Critter / Ashmoth | Ember Opal (40) | Energetic, держит дистанцию (flee 13) | Boulderbub, Mossbun | Puddlepuff | Светится в темноте |
+| **Boulderbub** | крупный каменный, камешки и мох на спине, сонные глаза | Fruit / Cinder Plum | Magma Pebble (34) | Calm | Emberkin, свой вид | Fizzpip | В Grumpy перелезает обычный забор — нужны High Walls |
+Chord: Emberkin + Boulderbub → **Hearthstone Chord** (110).
+
 ## Пост-MVP (идеи)
 Glimmerwisp (ночной, кристальный, только у фонарей) · Boulderbub (тяжёлый, ломает слабые загоны) · Cloudmop (улетает без крыши) · Emberkin (греет соседей) · Chimecap (гриб-усилитель гармонии) · **Gilded**-вариант любого вида (шанс 1/250, x5 ресурса).
 
