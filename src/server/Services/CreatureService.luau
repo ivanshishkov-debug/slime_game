@@ -38,7 +38,9 @@ export type Creature = {
 	zoneId: string?,
 	ownerUserId: number?,
 	home: Vector3,
+	wanderRadius: number,
 	hunger: number,
+	escapeAt: number?, -- Escaped: время, когда существо исчезнет
 	-- поля AI
 	nextHopAt: number,
 	lastHopAt: number,
@@ -53,6 +55,7 @@ export type SpawnOptions = {
 	hunger: number?,
 	state: CreatureState?,
 	ownerUserId: number?,
+	wanderRadius: number?,
 }
 
 local CreatureService = {
@@ -112,6 +115,8 @@ function CreatureService.Spawn(_self, speciesId: string, cframe: CFrame, options
 		zoneId = opts.zoneId,
 		ownerUserId = opts.ownerUserId,
 		home = cframe.Position,
+		wanderRadius = opts.wanderRadius or Gameplay.Creature.WANDER_RADIUS,
+		escapeAt = nil,
 		hunger = hunger,
 		nextHopAt = now + math.random() * species.hop.interval,
 		lastHopAt = now,
@@ -168,6 +173,13 @@ function CreatureService.Serialize(_self, id: string): { speciesId: string, hung
 end
 
 -- Обновляет голод и атрибут модели (атрибут — только при изменении целой части, чтобы не спамить репликацию).
+-- Смена состояния (Wild/Penned/Escaped) с синхронизацией атрибута модели.
+function CreatureService.SetState(_self, creature: Creature, state: CreatureState, ownerUserId: number?)
+	creature.state = state
+	creature.ownerUserId = ownerUserId
+	creature.model:SetAttribute("State", state)
+end
+
 function CreatureService.SetHunger(_self, creature: Creature, value: number)
 	local clamped = math.clamp(value, 0, Gameplay.Creature.HUNGER_MAX)
 	local rounded = math.floor(clamped)

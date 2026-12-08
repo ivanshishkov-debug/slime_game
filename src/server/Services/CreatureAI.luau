@@ -32,6 +32,14 @@ local CreatureAI = {
 	Produced = Signal.new() :: Signal.Signal<any, string, number>,
 }
 
+-- Хук фермы: превращает базовое производство в итоговый набор { [itemId]: count } (гармония, Chord Gems).
+export type ProduceHook = (creature: any, resourceId: string, count: number) -> { [string]: number }
+local produceHook: ProduceHook? = nil
+
+function CreatureAI.SetProduceHook(_self, hook: ProduceHook?)
+	produceHook = hook
+end
+
 local random = Random.new()
 local statsTotal, statsTicks, statsMax = 0, 0, 0
 
@@ -86,9 +94,12 @@ local function produce(creature: CreatureService.Creature)
 	creature.produceAt = nil
 	creature.produceCount = 0
 	CreatureAI.Produced:Fire(creature, resourceId, countToMake)
-	for _ = 1, countToMake do
-		local spread = Vector3.new(random:NextNumber(-4, 4), 18, random:NextNumber(-4, 4))
-		ItemService:Spawn(resourceId, CFrame.new(creature.root.Position + Vector3.new(0, 2, 0)), { velocity = spread })
+	local outputs = if produceHook then produceHook(creature, resourceId, countToMake) else { [resourceId] = countToMake }
+	for itemId, n in outputs do
+		for _ = 1, n do
+			local spread = Vector3.new(random:NextNumber(-4, 4), 18, random:NextNumber(-4, 4))
+			ItemService:Spawn(itemId, CFrame.new(creature.root.Position + Vector3.new(0, 2, 0)), { velocity = spread })
+		end
 	end
 end
 
@@ -133,7 +144,7 @@ local function updateCreature(creature: CreatureService.Creature, dt: number, no
 	end
 
 	if now >= creature.nextHopAt and isGrounded(creature, now) then
-		local direction = Hop.wanderDirection(creature.root.Position, creature.home, C.WANDER_RADIUS, random)
+		local direction = Hop.wanderDirection(creature.root.Position, creature.home, creature.wanderRadius, random)
 		hop(creature, direction, 1, now)
 	end
 end

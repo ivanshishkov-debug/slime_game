@@ -1,0 +1,667 @@
+--!strict
+--[[
+	RanchService — участки ранчо, загоны и всё, что в них происходит (FARMING.md).
+
+	• Участок выдаётся при загрузке данных (атрибут игрока PlotIndex), освобождается при выходе.
+	• Загоны строятся по data.ranch.corrals; существа из данных появляются внутри (state Penned).
+	• Дикое/сбежавшее существо, оказавшееся внутри загона, становится Penned владельца загона.
+	• Гармония пересчитывается каждые RECALC_INTERVAL; множитель настроения применяется к производству (хук CreatureAI).
+	• Chord Gems: шанс CHORD_CHANCE на производство в Happy-загоне с подходящей парой видов.
+	• Grumpy-загон без High Walls: шанс побега; сбежавший бродит у участка ESCAPED_LIFETIME и исчезает.
+	• Auto-Feeder: выдаёт еду голодным из запаса (заполняется из пузырей через ProximityPrompt).
+	• Exchange Bin участка: продаёт брошенные в него ресурсы владельцу; ProximityPrompt — продать ресурсы из пузырей.
+	Состав загона сохраняется в данных при каждом изменении (не каждый тик).
+
+	API:
+		RanchService:AddCorral(player)                 -- после покупки corral_2/3
+		RanchService:RebuildCorral(player, index)      -- после улучшения загона
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local Gameplay = require(Shared.Config.Gameplay)
+local HarmonyConfig = require(Shared.Config.Harmony)
+local Items = require(Shared.Config.Items)
+local Net = require(Shared.Net)
+local Harmony = require(Shared.Logic.Harmony)
+local Diet = require(Shared.Logic.Diet)
+local Bubbles = require(Shared.Logic.Bubbles)
+
+local DataService = require(script.Parent.DataService)
+local CreatureService = require(script.Parent.CreatureService)
+local CreatureAI = require(script.Parent.CreatureAI)
+local ItemService = require(script.Parent.ItemService)
+local MapService = require(script.Parent.MapService)
+local MarketService = require(script.Parent.MarketService)
+
+local C = Gameplay.Corral
+local CORRAL_INNER = 24 -- внутренний размер загона (studs)
+local HALF = CORRAL_INNER / 2
+local WALL_HEIGHT = 7
+local HIGH_WALL_HEIGHT = 13
+local PENNED_WANDER = 7
+local ESCAPED_WANDER = 30
+local TICK = 1
+local FULL_NOTIFY_INTERVAL = 10
+
+local COLORS = {
+	fence = Color3.fromHex("C89F6E"),
+	highFence = Color3.fromHex("8F6A45"),
+	floor = Color3.fromHex("D9C08F"),
+	feeder = Color3.fromHex("F2B94B"),
+	bin = Color3.fromHex("6B8CF2"),
+}
+local MOOD_COLORS = {
+	Grumpy = Color3.fromHex("FF6B6B"),
+	Content = Color3.fromHex("FFFFFF"),
+	Happy = Color3.fromHex("FFE066"),
+}
+
+type CorralRuntime = {
+	index: number,
+	center: Vector3,
+	folder: Folder,
+	label: TextLabel,
+	feederPart: BasePart?,
+	members: { [string]: boolean }, -- creatureId
+	harmony: number,
+	mood: Harmony.Mood,
+	nextEscapeCheck: number,
+	feederFood: { [string]: boolean }, -- uid еды, выданной кормушкой
+}
+
+type Ranch = {
+	plot: MapService.PlotLayout,
+	corrals: { CorralRuntime },
+	folder: Folder, -- постройки игрока на участке
+	sign: TextLabel,
+	leaving: boolean,
+	lastFullNotify: number,
+}
+
+local RanchService = {
+	Name = "RanchService",
+}
+
+local ranches: { [Player]: Ranch } = {}
+local plotOwners: { [number]: Player } = {}
+local creatureHome: { [string]: { player: Player, corral: CorralRuntime } } = {}
+local produceProgress: { [string]: number } = {}
+local random = Random.new()
+
+local function notify(player: Player, kind: string, text: string)
+	Net.fireClient("Notify", player, kind, text)
+end
+
+local function part(props: { [string]: any }, parent: Instance): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	for key, value in props do
+		(p :: any)[key] = value
+	end
+	p.Parent = parent
+	return p
+end
+
+local function billboard(parent: BasePart, height: number, size: Vector2): TextLabel
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromOffset(size.X, size.Y)
+	gui.StudsOffset = Vector3.new(0, height, 0)
+	gui.MaxDistance = 120
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextScaled = true
+	label.TextColor3 = Color3.new(1, 1, 1)
+	label.TextStrokeTransparency = 0.3
+	label.Parent = gui
+	gui.Parent = parent
+	return label
+end
+
+local function prompt(parent: BasePart, action: string, objectText: string, handler: (player: Player) -> ())
+	local p = Instance.new("ProximityPrompt")
+	p.ActionText = action
+	p.ObjectText = objectText
+	p.HoldDuration = 0
+	p.MaxActivationDistance = 12
+	p.RequiresLineOfSight = false
+	p.Parent = parent
+	p.Triggered:Connect(handler)
+end
+
+local function members(corral: CorralRuntime): { Harmony.Member }
+	local list = {}
+	for id in corral.members do
+		local creature = CreatureService:Get(id)
+		if creature then
+			table.insert(list, { speciesId = creature.speciesId, hunger = creature.hunger })
+		end
+	end
+	return list
+end
+
+local function memberCount(corral: CorralRuntime): number
+	local n = 0
+	for _ in corral.members do
+		n += 1
+	end
+	return n
+end
+
+local function corralData(player: Player, index: number): any?
+	local data = DataService:Get(player)
+	return data and data.ranch.corrals[index]
+end
+
+local function persist(player: Player, corral: CorralRuntime)
+	local ranch = ranches[player]
+	if ranch == nil or ranch.leaving then
+		return
+	end
+	local list = {}
+	for _, member in members(corral) do
+		table.insert(list, { speciesId = member.speciesId, hunger = math.floor(member.hunger) })
+	end
+	DataService:Update(player, { "ranch", "corrals", tostring(corral.index), "creatures" }, function()
+		return list
+	end)
+end
+
+local function inside(corral: CorralRuntime, position: Vector3, margin: number): boolean
+	local offset = position - corral.center
+	return math.abs(offset.X) <= HALF + margin and math.abs(offset.Z) <= HALF + margin and offset.Y > -4 and offset.Y < 10
+end
+
+local function randomInside(corral: CorralRuntime): Vector3
+	return corral.center + Vector3.new(random:NextNumber(-HALF + 3, HALF - 3), 2.5, random:NextNumber(-HALF + 3, HALF - 3))
+end
+
+local function refreshLabel(corral: CorralRuntime, comfort: number)
+	local count = memberCount(corral)
+	corral.label.Text = `Harmony {corral.harmony} · {corral.mood}\n{count}/{comfort} Mellows`
+	corral.label.TextColor3 = MOOD_COLORS[corral.mood]
+end
+
+-- ===== Члены загона =====
+
+local function addMember(player: Player, corral: CorralRuntime, creature: CreatureService.Creature)
+	CreatureService:SetState(creature, "Penned", player.UserId)
+	creature.home = corral.center
+	creature.wanderRadius = PENNED_WANDER
+	creature.zoneId = nil
+	creature.escapeAt = nil
+	corral.members[creature.id] = true
+	creatureHome[creature.id] = { player = player, corral = corral }
+end
+
+local function spawnMember(player: Player, corral: CorralRuntime, speciesId: string, hunger: number)
+	local position = randomInside(corral)
+	local creature = CreatureService:Spawn(speciesId, CFrame.new(position), {
+		state = "Penned",
+		ownerUserId = player.UserId,
+		hunger = hunger,
+		wanderRadius = PENNED_WANDER,
+	})
+	if creature then
+		addMember(player, corral, creature)
+	end
+end
+
+local function escape(player: Player, corral: CorralRuntime, creature: CreatureService.Creature, plotCenter: Vector3)
+	corral.members[creature.id] = nil
+	creatureHome[creature.id] = nil
+	produceProgress[creature.id] = nil
+	CreatureService:SetState(creature, "Escaped", nil)
+	creature.home = plotCenter
+	creature.wanderRadius = ESCAPED_WANDER
+	creature.escapeAt = os.clock() + HarmonyConfig.ESCAPED_LIFETIME
+	local away = Vector3.new(creature.root.Position.X - corral.center.X, 0, creature.root.Position.Z - corral.center.Z)
+	local direction = if away.Magnitude > 0.1 then away.Unit else Vector3.xAxis
+	creature.root.CFrame = CFrame.new(corral.center + direction * (HALF + 4) + Vector3.new(0, 4, 0))
+	creature.root.AssemblyLinearVelocity = direction * 10 + Vector3.new(0, 10, 0)
+	notify(player, "warning", `A grumpy {creature.species.displayName} escaped! Catch it back within 5 minutes.`)
+end
+
+-- ===== Постройки =====
+
+local function buildCorral(player: Player, index: number, existing: CorralRuntime?): CorralRuntime?
+	local ranch = ranches[player]
+	local data = corralData(player, index)
+	if ranch == nil or data == nil then
+		return nil
+	end
+	local center = ranch.plot.corralCenters[index]
+	if existing then
+		existing.folder:Destroy()
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = `Corral{index}`
+	folder.Parent = ranch.folder
+
+	local height = if data.highWalls then HIGH_WALL_HEIGHT else WALL_HEIGHT
+	local color = if data.highWalls then COLORS.highFence else COLORS.fence
+	part({ Name = "Floor", Size = Vector3.new(CORRAL_INNER, 0.2, CORRAL_INNER), Position = center + Vector3.new(0, 0.1, 0), Color = COLORS.floor, Material = Enum.Material.Sand, CanCollide = false, CanQuery = false }, folder)
+	local span = CORRAL_INNER + 1
+	for _, wall in {
+		{ Vector3.new(0, 0, HALF + 0.5), Vector3.new(span, height, 1) },
+		{ Vector3.new(0, 0, -HALF - 0.5), Vector3.new(span, height, 1) },
+		{ Vector3.new(HALF + 0.5, 0, 0), Vector3.new(1, height, span) },
+		{ Vector3.new(-HALF - 0.5, 0, 0), Vector3.new(1, height, span) },
+	} do
+		part({ Name = "Fence", Size = wall[2], Position = center + wall[1] + Vector3.new(0, height / 2, 0), Color = color, Material = Enum.Material.WoodPlanks, Transparency = 0.35 }, folder)
+	end
+	local post = part({ Name = "Post", Size = Vector3.new(1, 1, 1), Position = center + Vector3.new(0, height + 1, -HALF - 0.5), Transparency = 1, CanCollide = false, CanQuery = false }, folder)
+	local label = billboard(post, 2, Vector2.new(220, 56))
+
+	local feederPart: BasePart? = nil
+	if data.feeder then
+		feederPart = part({ Name = "AutoFeeder", Size = Vector3.new(4, 3, 4), Position = center + Vector3.new(HALF + 3, 1.5, 0), Color = COLORS.feeder, Material = Enum.Material.Metal }, folder)
+		prompt(feederPart :: BasePart, "Fill Feeder", `Corral {index}`, function(who)
+			RanchService:FillFeeder(who, player, index)
+		end)
+	end
+
+	local corral: CorralRuntime = existing or {
+		index = index,
+		center = center,
+		folder = folder,
+		label = label,
+		feederPart = feederPart,
+		members = {},
+		harmony = HarmonyConfig.BASE,
+		mood = "Content",
+		nextEscapeCheck = os.clock() + HarmonyConfig.ESCAPE_CHECK_INTERVAL,
+		feederFood = {},
+	}
+	corral.folder = folder
+	corral.label = label
+	corral.feederPart = feederPart
+	refreshLabel(corral, C.COMFORT_CAPACITY[data.level] or C.COMFORT_CAPACITY[1])
+	return corral
+end
+
+local function sellTouched(owner: Player, hit: BasePart)
+	local uid = hit:GetAttribute("ItemUid")
+	if type(uid) ~= "string" then
+		return
+	end
+	local item = ItemService:Get(uid)
+	if item == nil or (item.kind ~= "Resource" and item.kind ~= "ChordGem") then
+		return
+	end
+	ItemService:Despawn(uid)
+	local earned = MarketService:Sell(owner, item.itemId, 1)
+	if earned > 0 then
+		notify(owner, "sale", `+{earned} Sparks ({Items[item.itemId].displayName})`)
+	end
+end
+
+local function buildPlotStructures(player: Player, ranch: Ranch)
+	local plot = ranch.plot
+	local folder = ranch.folder
+
+	local signPart = part({ Name = "OwnerSign", Size = Vector3.new(10, 4, 0.6), Position = plot.signPosition + Vector3.new(0, 4, 0), Color = COLORS.fence, Material = Enum.Material.WoodPlanks }, folder)
+	ranch.sign = billboard(signPart, 3, Vector2.new(260, 50))
+	ranch.sign.Text = `{player.DisplayName}'s Ranch`
+
+	local bin = part({ Name = "ExchangeBin", Size = Vector3.new(8, 4, 8), Position = plot.binPosition + Vector3.new(0, 2, 0), Color = COLORS.bin, Material = Enum.Material.Metal }, folder)
+	billboard(bin, 4, Vector2.new(200, 40)).Text = "Exchange Bin"
+	prompt(bin, "Sell resources", "Exchange Bin", function(who)
+		MarketService:SellBubbles(who)
+	end)
+	-- Сенсор над баком: брошенные в него ресурсы продаются владельцу участка.
+	local sensor = part({ Name = "BinSensor", Size = Vector3.new(8, 4, 8), Position = plot.binPosition + Vector3.new(0, 6, 0), Transparency = 1, CanCollide = false, CanQuery = false }, folder)
+	sensor.Touched:Connect(function(hit)
+		sellTouched(player, hit)
+	end)
+end
+
+-- ===== Жизненный цикл игрока =====
+
+local function teleportHome(player: Player)
+	local ranch = ranches[player]
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if ranch == nil or character == nil or root == nil then
+		return
+	end
+	character:SetAttribute("SpeedExempt", true)
+	character:PivotTo(CFrame.lookAt(ranch.plot.spawnPosition, ranch.plot.center + Vector3.new(0, 3, 0)))
+	task.delay(1, function()
+		if character.Parent then
+			character:SetAttribute("SpeedExempt", nil)
+		end
+	end)
+end
+
+local function onLoaded(player: Player, data: any)
+	local plotIndex: number? = nil
+	for index = 1, MapService.PLOT_COUNT do
+		if plotOwners[index] == nil then
+			plotIndex = index
+			break
+		end
+	end
+	if plotIndex == nil then
+		notify(player, "warning", "All ranch plots are taken on this server")
+		return
+	end
+	plotOwners[plotIndex] = player
+	player:SetAttribute("PlotIndex", plotIndex)
+
+	local plot = MapService:GetPlot(plotIndex)
+	local folder = Instance.new("Folder")
+	folder.Name = `Ranch_{player.UserId}`
+	folder.Parent = plot.folder
+	local ranch: Ranch = {
+		plot = plot,
+		corrals = {},
+		folder = folder,
+		sign = nil :: any,
+		leaving = false,
+		lastFullNotify = -math.huge,
+	}
+	ranches[player] = ranch
+	buildPlotStructures(player, ranch)
+
+	for index, saved in data.ranch.corrals do
+		local corral = buildCorral(player, index, nil)
+		if corral then
+			ranch.corrals[index] = corral
+			for _, entry in saved.creatures do
+				spawnMember(player, corral, entry.speciesId, entry.hunger)
+			end
+		end
+	end
+	teleportHome(player)
+end
+
+local function onRemoving(player: Player)
+	local ranch = ranches[player]
+	if ranch == nil then
+		return
+	end
+	ranch.leaving = true
+	for _, corral in ranch.corrals do
+		for id in corral.members do
+			creatureHome[id] = nil
+			produceProgress[id] = nil
+			CreatureService:Despawn(id)
+		end
+		for uid in corral.feederFood do
+			ItemService:Despawn(uid)
+		end
+	end
+	ranch.folder:Destroy()
+	ranches[player] = nil
+	local index = player:GetAttribute("PlotIndex")
+	if type(index) == "number" and plotOwners[index] == player then
+		plotOwners[index] = nil
+	end
+end
+
+-- ===== Тик =====
+
+local function tryPen(creature: CreatureService.Creature, now: number)
+	for player, ranch in ranches do
+		for _, corral in ranch.corrals do
+			if inside(corral, creature.root.Position, -0.5) then
+				local data = corralData(player, corral.index)
+				if data == nil then
+					return
+				end
+				if memberCount(corral) >= C.HARD_LIMIT then
+					if now - ranch.lastFullNotify > FULL_NOTIFY_INTERVAL then
+						ranch.lastFullNotify = now
+						notify(player, "warning", `Corral {corral.index} is full ({C.HARD_LIMIT})`)
+					end
+					return
+				end
+				addMember(player, corral, creature)
+				persist(player, corral)
+				notify(player, "info", `{creature.species.displayName} joined Corral {corral.index}`)
+				return
+			end
+		end
+	end
+end
+
+local function feed(player: Player, corral: CorralRuntime, data: any)
+	if not data.feeder or data.feederStock.count <= 0 or data.feederStock.itemId == nil then
+		return
+	end
+	for uid in corral.feederFood do
+		if ItemService:Get(uid) == nil then
+			corral.feederFood[uid] = nil
+		end
+	end
+	local pending = 0
+	for _ in corral.feederFood do
+		pending += 1
+	end
+	local food = Items[data.feederStock.itemId]
+	local hungry = 0
+	for id in corral.members do
+		local creature = CreatureService:Get(id)
+		if creature and creature.hunger >= Gameplay.Creature.HUNGRY_FROM and creature.produceAt == nil and Diet.evaluate(creature.species, food) then
+			hungry += 1
+		end
+	end
+	local toSpawn = math.min(hungry - pending, data.feederStock.count)
+	if toSpawn <= 0 then
+		return
+	end
+	for _ = 1, toSpawn do
+		local item = ItemService:Spawn(food.id, CFrame.new(corral.center + Vector3.new(random:NextNumber(-3, 3), 2, random:NextNumber(-3, 3))))
+		if item then
+			corral.feederFood[item.uid] = true
+		end
+	end
+	DataService:Update(player, { "ranch", "corrals", tostring(corral.index), "feederStock" }, function(old)
+		local count = old.count - toSpawn
+		return { itemId = if count > 0 then old.itemId else nil, count = count }
+	end)
+end
+
+local function updateCorral(player: Player, ranch: Ranch, corral: CorralRuntime, now: number, recalc: boolean)
+	local data = corralData(player, corral.index)
+	if data == nil then
+		return
+	end
+	-- Удержание: перепрыгнувшие забор возвращаются в центр.
+	for id in corral.members do
+		local creature = CreatureService:Get(id)
+		if creature and not inside(corral, creature.root.Position, 3) then
+			creature.root.CFrame = CFrame.new(randomInside(corral))
+			creature.root.AssemblyLinearVelocity = Vector3.zero
+		end
+	end
+
+	if recalc then
+		local comfort = C.COMFORT_CAPACITY[data.level] or C.COMFORT_CAPACITY[1]
+		corral.harmony, corral.mood = Harmony.compute(members(corral), comfort)
+		refreshLabel(corral, comfort)
+	end
+
+	feed(player, corral, data)
+
+	if now >= corral.nextEscapeCheck then
+		corral.nextEscapeCheck = now + HarmonyConfig.ESCAPE_CHECK_INTERVAL
+		if corral.mood == "Grumpy" and not data.highWalls then
+			local escaped = false
+			for id in table.clone(corral.members) do
+				local creature = CreatureService:Get(id)
+				if creature and random:NextNumber() < HarmonyConfig.ESCAPE_CHANCE then
+					escape(player, corral, creature, ranch.plot.center)
+					escaped = true
+				end
+			end
+			if escaped then
+				persist(player, corral)
+			end
+		end
+	end
+end
+
+local function tick(recalc: boolean)
+	local now = os.clock()
+	for _, creature in CreatureService:All() do
+		if creature.state == "Escaped" then
+			if creature.escapeAt and now >= creature.escapeAt then
+				CreatureService:Despawn(creature.id)
+				continue
+			end
+		end
+		if creature.state ~= "Penned" then
+			tryPen(creature, now)
+		end
+	end
+	for player, ranch in ranches do
+		for _, corral in ranch.corrals do
+			updateCorral(player, ranch, corral, now, recalc)
+		end
+	end
+end
+
+-- Хук производства: множитель настроения (с дробным накоплением) и Chord Gems.
+local function produceHook(creature: any, resourceId: string, count: number): { [string]: number }
+	local home = creatureHome[creature.id]
+	if home == nil then
+		return { [resourceId] = count }
+	end
+	local corral = home.corral
+	local multiplier = HarmonyConfig.MULTIPLIER[corral.mood]
+	local progress = (produceProgress[creature.id] or 0) + count * multiplier
+	local whole = math.floor(progress)
+	produceProgress[creature.id] = progress - whole
+	local outputs: { [string]: number } = {}
+	if whole > 0 then
+		outputs[resourceId] = whole
+	end
+	local chord = Harmony.chordFor(members(corral), corral.mood)
+	if chord and random:NextNumber() < HarmonyConfig.CHORD_CHANCE then
+		outputs[chord] = 1
+		notify(home.player, "discovery", `Chord Gem! {Items[chord].displayName}`)
+	end
+	return outputs
+end
+
+-- ===== API =====
+
+function RanchService.AddCorral(_self, player: Player)
+	local ranch = ranches[player]
+	local data = DataService:Get(player)
+	if ranch == nil or data == nil then
+		return
+	end
+	local index = #data.ranch.corrals
+	if ranch.corrals[index] == nil then
+		ranch.corrals[index] = buildCorral(player, index, nil) :: CorralRuntime
+	end
+end
+
+function RanchService.RebuildCorral(_self, player: Player, index: number)
+	local ranch = ranches[player]
+	if ranch == nil or ranch.corrals[index] == nil then
+		return
+	end
+	buildCorral(player, index, ranch.corrals[index])
+end
+
+-- Переносит еду одного вида из пузырей в кормушку (только владелец).
+function RanchService.FillFeeder(_self, who: Player, owner: Player, index: number)
+	if who ~= owner then
+		notify(who, "warning", "This is not your ranch")
+		return
+	end
+	local data = DataService:Get(owner)
+	local corral = corralData(owner, index)
+	if data == nil or corral == nil then
+		return
+	end
+	local stock = corral.feederStock
+	local space = C.FEEDER_CAPACITY - stock.count
+	if space <= 0 then
+		notify(owner, "warning", "Feeder is full")
+		return
+	end
+	local newBubbles = table.clone(data.bubbles)
+	local itemId: string? = stock.itemId
+	local moved = 0
+	for slot, bubble in data.bubbles do
+		local b = bubble :: any
+		if b.kind == "item" and Items[b.itemId] and Items[b.itemId].kind == "Food" and (itemId == nil or b.itemId == itemId) then
+			itemId = b.itemId
+			local take = math.min(b.count, space - moved)
+			moved += take
+			newBubbles[slot] = if take >= b.count then { kind = "empty" } else { kind = "item", itemId = b.itemId, count = b.count - take }
+			if moved >= space then
+				break
+			end
+		end
+	end
+	if moved == 0 or itemId == nil then
+		notify(owner, "warning", if stock.itemId then `Bring {Items[stock.itemId].displayName} to refill` else "Catch some food first")
+		return
+	end
+	DataService:Update(owner, { "bubbles" }, function()
+		return newBubbles
+	end)
+	if owner.Character then
+		owner.Character:SetAttribute("Bubbles", Bubbles.encode(newBubbles))
+	end
+	DataService:Update(owner, { "ranch", "corrals", tostring(index), "feederStock" }, function(old)
+		return { itemId = itemId, count = old.count + moved }
+	end)
+	notify(owner, "info", `Feeder: +{moved} {Items[itemId :: string].displayName}`)
+end
+
+function RanchService.Start(_self)
+	CreatureAI:SetProduceHook(produceHook)
+
+	DataService.PlayerLoaded:Connect(onLoaded)
+	Players.PlayerRemoving:Connect(onRemoving)
+	local function watchCharacter(player: Player)
+		player.CharacterAdded:Connect(function()
+			task.wait(0.2)
+			teleportHome(player)
+		end)
+	end
+	Players.PlayerAdded:Connect(watchCharacter)
+	for _, player in Players:GetPlayers() do
+		watchCharacter(player)
+	end
+
+	-- Существо загона исчезло (поймано владельцем, упало) — убрать из состава.
+	CreatureService.Despawned:Connect(function(creature)
+		local home = creatureHome[creature.id]
+		if home == nil then
+			return
+		end
+		creatureHome[creature.id] = nil
+		produceProgress[creature.id] = nil
+		home.corral.members[creature.id] = nil
+		persist(home.player, home.corral)
+	end)
+
+	task.spawn(function()
+		local elapsed = 0
+		while true do
+			task.wait(TICK)
+			elapsed += TICK
+			local recalc = elapsed >= HarmonyConfig.RECALC_INTERVAL
+			if recalc then
+				elapsed = 0
+			end
+			tick(recalc)
+		end
+	end)
+end
+
+return RanchService

@@ -30,3 +30,9 @@
 - Клиент: WandController (удержание 0.4 с, слоты 1–4/колесо), BubbleVisualController (пузыри у левого плеча, атрибут `Bubbles` для чужих), временный HudController.
 - `Logic/Bubbles` + спецификация (116 проверок). `WandSelect` убран — активный слот на клиенте.
 - Исправлено: dev-полка спавнила предметы внутрь соседних; пузыри закрывали голову; панель Sparks пряталась под списком игроков.
+
+## 2026-12-08 — Базовая играбельная версия
+- MapService: процедурная карта (хаб, 6 участков с мостами, Mossmeadow 360×360, Gloomwood за вратами), шаблонная плита убирается в игре.
+- RanchService: выдача участка, загоны из данных, существа внутри становятся Penned, удержание за забором, гармония каждые 2 с, множитель производства + Chord Gems (хук CreatureAI), побег Grumpy, Auto-Feeder, Exchange Bin (промпт + бросок в бак).
+- MarketService (спрос, дневной множитель, рассылка цен), ShopService (все улучшения из Config/Upgrades), клиент: ShopController, TraversalController (врата, Puffer Pack), HUD — кнопка Shop, цель, подсказка управления.
+- Logic: Harmony, Market, Shop + Farming.spec (145 проверок). Запуск в Studio без ошибок.

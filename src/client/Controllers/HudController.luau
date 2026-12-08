@@ -13,8 +13,11 @@ local Species = require(Config:WaitForChild("Species"))
 local Items = require(Config:WaitForChild("Items"))
 local Net = require(Shared:WaitForChild("Net"))
 
+local UserInputService = game:GetService("UserInputService")
+
 local DataController = require(script.Parent.DataController)
 local WandController = require(script.Parent.WandController)
+local ShopController = require(script.Parent.ShopController)
 
 local SLOT_SIZE = 64
 local SLOT_GAP = 8
@@ -32,6 +35,7 @@ local gui: ScreenGui
 local slotRow: Frame
 local sparksLabel: TextLabel
 local toastLabel: TextLabel
+local objectiveLabel: TextLabel
 local slotFrames: { TextButton } = {}
 local toastToken = 0
 
@@ -120,6 +124,30 @@ local function renderSlots()
 	end
 end
 
+local function objective(data: any): string
+	if data.stats.caught == 0 then
+		return "Goal: go east to Mossmeadow and catch a Mellow (aim + hold Bubble)"
+	end
+	local penned = 0
+	for _, corral in data.ranch.corrals do
+		penned += #corral.creatures
+	end
+	if penned == 0 then
+		return "Goal: bring it home and release it into your corral (Release)"
+	end
+	if data.stats.sold == 0 then
+		return "Goal: throw food into the corral, catch the drops, sell them at the Exchange Bin"
+	end
+	return "Goal: earn Sparks and buy upgrades in the Shop"
+end
+
+local function renderObjective()
+	local data = DataController:Get()
+	if data then
+		objectiveLabel.Text = objective(data)
+	end
+end
+
 local function showToast(text: string)
 	toastToken += 1
 	local token = toastToken
@@ -159,7 +187,41 @@ local function build()
 	sparksPanel.BackgroundColor3 = PANEL_COLOR
 	corner(sparksPanel, 22)
 	sparksPanel.Parent = gui
-	sparksLabel = label(sparksPanel, "✦ 0", 24)
+	sparksLabel = label(sparksPanel, "0 Sparks", 22)
+
+	local shopButton = Instance.new("TextButton")
+	shopButton.AnchorPoint = Vector2.new(0, 0)
+	shopButton.Position = UDim2.new(0.5, 84, 0, 12)
+	shopButton.Size = UDim2.fromOffset(84, 44)
+	shopButton.BackgroundColor3 = ACCENT
+	shopButton.Font = Enum.Font.FredokaOne
+	shopButton.TextSize = 20
+	shopButton.TextColor3 = TEXT_COLOR
+	shopButton.Text = "Shop"
+	corner(shopButton, 22)
+	shopButton.Activated:Connect(function()
+		ShopController:Toggle()
+	end)
+	shopButton.Parent = gui
+
+	objectiveLabel = label(gui, "", 16)
+	objectiveLabel.AnchorPoint = Vector2.new(0.5, 0)
+	objectiveLabel.Position = UDim2.new(0.5, 0, 0, 62)
+	objectiveLabel.Size = UDim2.new(0.9, 0, 0, 28)
+	objectiveLabel.TextWrapped = true
+	objectiveLabel.TextColor3 = Color3.new(1, 1, 1)
+	objectiveLabel.TextStrokeTransparency = 0.3
+
+	if not UserInputService.TouchEnabled or UserInputService.KeyboardEnabled then
+		local help = label(gui, "Hold LMB: catch · RMB: release · 1-4 / wheel: slot · Shift: sprint · E: use · Ctrl: free cursor · Space in air: glide (Puffer Pack)", 13)
+		help.AnchorPoint = Vector2.new(0, 1)
+		help.Position = UDim2.new(0, 10, 1, -(SLOT_SIZE + 24))
+		help.Size = UDim2.fromOffset(300, 60)
+		help.TextWrapped = true
+		help.TextXAlignment = Enum.TextXAlignment.Left
+		help.TextColor3 = Color3.new(1, 1, 1)
+		help.TextStrokeTransparency = 0.4
+	end
 
 	toastLabel = label(gui, "", 22)
 	toastLabel.AnchorPoint = Vector2.new(0.5, 1)
@@ -176,8 +238,11 @@ end
 function HudController.Start(_self)
 	build()
 	DataController:Observe("sparks", function(value)
-		sparksLabel.Text = `✦ {value or 0}`
+		sparksLabel.Text = `{value or 0} Sparks`
 	end)
+	for _, key in { "stats", "ranch" } do
+		DataController:Observe(key, renderObjective)
+	end
 	DataController:Observe("bubbles", function()
 		renderSlots()
 	end)

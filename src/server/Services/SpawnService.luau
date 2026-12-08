@@ -58,6 +58,11 @@ local function randomGroundPoint(volume: BasePart): Vector3?
 	if runtime then
 		table.insert(exclude, runtime)
 	end
+	local world = workspace:FindFirstChild("World")
+	local decor = world and world:FindFirstChild("Decor")
+	if decor then
+		table.insert(exclude, decor) -- деревья и камни: существа появляются на земле
+	end
 	for _, other in CollectionService:GetTagged(Tags.ZONE_VOLUME) do
 		table.insert(exclude, other)
 	end
