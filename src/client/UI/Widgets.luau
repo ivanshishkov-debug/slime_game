@@ -73,6 +73,10 @@ function Widgets.tabs(parent: Instance, names: { string }, onSelect: (string) ->
 		for key, b in buttons do
 			Theme.setButton(b, nil, if key == current then (colors and colors[key] or C.blue) else C.panelDark)
 		end
+		local chosen = buttons[name]
+		if chosen then
+			Theme.pop(chosen, 1.06)
+		end
 	end
 	for order, name in names do
 		local b = Theme.button(row, name, C.panelDark, { Name = name, LayoutOrder = order, Size = UDim2.new(1 / #names, -6, 1, 0) })

@@ -1,0 +1,192 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+body{background:#7fc4e8;font-family:sans-serif;margin:20px}
+.row{display:flex;flex-wrap:wrap;gap:14px}
+.tile{width:66px;height:66px;position:relative;border-radius:14px;border:2.5px solid #3B2A4D;box-shadow:0 5px 0 rgba(0,0,0,.25)}
+.big .tile{width:120px;height:120px}
+.art{position:absolute;left:11%;top:6%;width:78%;height:66%}
+.sub{position:absolute;bottom:2px;width:100%;text-align:center;color:#fff;font-weight:900;font-size:12px;-webkit-text-stroke:.6px #3B2A4D}
+.sh{position:absolute;box-sizing:border-box}
+</style></head><body><div id="a" class="row"></div><br><div id="b" class="row big"></div><script>
+const P = {
+	cream: "#FFF6E5",
+	paper: "#FFFDF8",
+	wood: "#C98A55",
+	woodDark: "#9C6638",
+	red: "#FF6B6B",
+	redDark: "#D94C55",
+	yellow: "#FFC93C",
+	gold: "#F2A922",
+	green: "#5FD68C",
+	greenDark: "#3FB36E",
+	mint: "#7FE8C8",
+	blue: "#6CC0FF",
+	glass: "#BDEBFF",
+	pink: "#FF86BD",
+	pinkDark: "#E0609C",
+	purple: "#A98BFF",
+	purpleDark: "#7E5FE0",
+	orange: "#FF9F5A",
+	tan: "#EBC07A",
+	steel: "#9DB0CC",
+	steelDark: "#6F82A3",
+	muted: "#B9A7C9",
+}
+const DEFS={}; function s(c,x,y,w,h,r,e){return Object.assign({c,x,y,w,h,r:r??0.15},e||{})}
+
+
+DEFS.home = [
+	s(P.redDark, 0.73, 0.27, 0.11, 0.22, 0.15),
+	s(P.red, 0.5, 0.47, 0.56, 0.56, 0.14, {rot: 45,shine: true}),
+	s(P.cream, 0.5, 0.67, 0.62, 0.46, 0.12),
+	s(P.blue, 0.3, 0.6, 0.15, 0.15, 0.25),
+	s(P.blue, 0.7, 0.6, 0.15, 0.15, 0.25),
+	s(P.wood, 0.5, 0.77, 0.19, 0.27, 0.35),
+	s(P.gold, 0.55, 0.78, 0.04, 0.04, 0.5, {flat: true}),
+];
+
+
+DEFS.store = [
+	s(P.cream, 0.5, 0.66, 0.74, 0.5, 0.1),
+	s(P.blue, 0.35, 0.7, 0.24, 0.22, 0.2, {shine: true}),
+	s(P.wood, 0.67, 0.74, 0.19, 0.32, 0.3),
+	s(P.woodDark, 0.5, 0.21, 0.84, 0.09, 0.5),
+];
+for (let i = 0; i <= 4; i++) {
+	DEFS.store.push(s((i % 2 == 0 ? P.red : P.paper), 0.18 + i * 0.16, 0.36, 0.17, 0.22, 0.45))
+}
+
+
+DEFS.sell = [
+	s(P.tan, 0.5, 0.21, 0.42, 0.17, 0.5),
+	s(P.tan, 0.5, 0.62, 0.7, 0.62, 0.45, {shine: true}),
+	s(P.woodDark, 0.5, 0.32, 0.34, 0.09, 0.5),
+	s(P.yellow, 0.5, 0.64, 0.34, 0.34, 0.5),
+	s(P.gold, 0.5, 0.64, 0.2, 0.2, 0.5, {flat: true}),
+	s("#FFFFFF", 0.78, 0.26, 0.11, 0.11, 0.1, {rot: 45,flat: true}),
+];
+
+
+DEFS.market = [
+	s(P.pinkDark, 0.5, 0.3, 0.36, 0.34, 0.5, {ring: 3.5}),
+	s(P.pink, 0.5, 0.63, 0.7, 0.6, 0.14, {shine: true}),
+	s(P.yellow, 0.5, 0.65, 0.22, 0.22, 0.12, {flat: true}),
+	s(P.yellow, 0.5, 0.65, 0.22, 0.22, 0.12, {rot: 45,flat: true}),
+	s("#FFFFFF", 0.5, 0.65, 0.08, 0.08, 0.5, {flat: true}),
+];
+
+
+DEFS.bag = [
+	s(P.greenDark, 0.5, 0.15, 0.28, 0.16, 0.5, {ring: 3.5}),
+	s(P.green, 0.5, 0.57, 0.68, 0.72, 0.32, {shine: true}),
+	s(P.greenDark, 0.5, 0.37, 0.68, 0.3, 0.4),
+	s(P.mint, 0.5, 0.72, 0.44, 0.24, 0.3),
+	s(P.yellow, 0.5, 0.5, 0.13, 0.11, 0.25),
+];
+
+
+DEFS.dex = [
+	s(P.redDark, 0.64, 0.12, 0.08, 0.2, 0.2),
+	s(P.purpleDark, 0.53, 0.53, 0.68, 0.78, 0.1),
+	s(P.paper, 0.51, 0.51, 0.62, 0.74, 0.06),
+	s(P.purple, 0.46, 0.5, 0.62, 0.76, 0.1, {shine: true}),
+	s(P.mint, 0.46, 0.6, 0.36, 0.26, 0.45),
+	s(P.mint, 0.46, 0.5, 0.16, 0.12, 0.5, {flat: true}),
+	s("#3B2A4D", 0.4, 0.59, 0.05, 0.08, 0.5, {flat: true}),
+	s("#3B2A4D", 0.52, 0.59, 0.05, 0.08, 0.5, {flat: true}),
+];
+
+
+DEFS.vacuum = [
+	s(P.purpleDark, 0.2, 0.66, 0.15, 0.34, 0.4, {rot: -18}),
+	s(P.steel, 0.82, 0.56, 0.3, 0.3, 0.3, {shine: true}),
+	s(P.purple, 0.5, 0.57, 0.58, 0.4, 0.35, {shine: true}),
+	s(P.glass, 0.45, 0.33, 0.36, 0.26, 0.45, {t: 0.05,shine: true}),
+	s(P.mint, 0.45, 0.35, 0.16, 0.1, 0.5, {flat: true}),
+	s(P.steelDark, 0.95, 0.56, 0.08, 0.24, 0.4),
+	s(P.mint, 0.97, 0.56, 0.04, 0.14, 0.5, {flat: true}),
+	s(P.yellow, 0.5, 0.62, 0.1, 0.1, 0.5, {flat: true}),
+	s(P.purpleDark, 0.5, 0.75, 0.42, 0.06, 0.5, {flat: true}),
+];
+
+
+DEFS.skins = [
+	s(P.tan, 0.5, 0.54, 0.84, 0.66, 0.5, {rot: -12,shine: true}),
+	s(P.paper, 0.64, 0.7, 0.14, 0.12, 0.5),
+	s(P.pink, 0.3, 0.46, 0.14, 0.14, 0.5),
+	s(P.blue, 0.48, 0.34, 0.14, 0.14, 0.5),
+	s(P.yellow, 0.68, 0.4, 0.14, 0.14, 0.5),
+	s(P.green, 0.34, 0.68, 0.14, 0.14, 0.5),
+];
+
+
+DEFS.daily = [
+	s(P.paper, 0.5, 0.58, 0.76, 0.68, 0.14),
+	s(P.red, 0.5, 0.33, 0.76, 0.2, 0.3, {shine: true}),
+	s("#3B2A4D", 0.33, 0.21, 0.07, 0.17, 0.5, {flat: true}),
+	s("#3B2A4D", 0.67, 0.21, 0.07, 0.17, 0.5, {flat: true}),
+	s(P.yellow, 0.5, 0.66, 0.26, 0.26, 0.15),
+	s(P.yellow, 0.5, 0.66, 0.26, 0.26, 0.15, {rot: 45,flat: true}),
+];
+
+
+DEFS.settings = [];
+for (let k = 0; k <= 3; k++) {
+	DEFS.settings.push(s(P.steelDark, 0.5, 0.5, 0.2, 0.9, 0.25, {rot: k * 45}))
+}
+DEFS.settings.push(s(P.steel, 0.5, 0.5, 0.7, 0.7, 0.5, {shine: true}))
+DEFS.settings.push(s(P.cream, 0.5, 0.5, 0.28, 0.28, 0.5))
+
+
+DEFS.menu = [
+	s(P.pink, 0.3, 0.3, 0.36, 0.36, 0.3, {shine: true}),
+	s(P.blue, 0.7, 0.3, 0.36, 0.36, 0.3, {shine: true}),
+	s(P.green, 0.3, 0.7, 0.36, 0.36, 0.3, {shine: true}),
+	s(P.yellow, 0.7, 0.7, 0.36, 0.36, 0.3, {shine: true}),
+];
+
+
+DEFS.news = [
+	s(P.paper, 0.52, 0.53, 0.7, 0.78, 0.08, {rot: -6}),
+	s(P.blue, 0.5, 0.33, 0.46, 0.2, 0.15, {rot: -6}),
+	s(P.muted, 0.47, 0.55, 0.46, 0.05, 0.5, {rot: -6,flat: true}),
+	s(P.muted, 0.48, 0.65, 0.46, 0.05, 0.5, {rot: -6,flat: true}),
+	s(P.muted, 0.46, 0.75, 0.32, 0.05, 0.5, {rot: -6,flat: true}),
+];
+
+
+DEFS.gift = [
+	s(P.yellow, 0.37, 0.22, 0.22, 0.17, 0.5),
+	s(P.yellow, 0.63, 0.22, 0.22, 0.17, 0.5),
+	s(P.red, 0.5, 0.64, 0.68, 0.5, 0.1, {shine: true}),
+	s(P.redDark, 0.5, 0.37, 0.8, 0.17, 0.15),
+	s(P.yellow, 0.5, 0.6, 0.14, 0.62, 0.1),
+];
+
+
+DEFS.help = [
+	s(P.blue, 0.33, 0.78, 0.17, 0.17, 0.15, {rot: 45}),
+	s(P.blue, 0.5, 0.46, 0.8, 0.68, 0.5, {shine: true}),
+	s("#FFFFFF", 0.5, 0.47, 0.5, 0.5, 0, {flat: true,glyph: "?"}),
+];
+
+
+DEFS.slime = [
+	s(P.mint, 0.5, 0.36, 0.4, 0.32, 0.5),
+	s(P.mint, 0.5, 0.62, 0.8, 0.58, 0.5, {shine: true}),
+	s("#3B2A4D", 0.38, 0.6, 0.09, 0.14, 0.5, {flat: true}),
+	s("#3B2A4D", 0.62, 0.6, 0.09, 0.14, 0.5, {flat: true}),
+	s("#FFFFFF", 0.4, 0.57, 0.035, 0.05, 0.5, {flat: true}),
+	s("#FFFFFF", 0.64, 0.57, 0.035, 0.05, 0.5, {flat: true}),
+	s(P.pink, 0.27, 0.72, 0.1, 0.06, 0.5, {flat: true,t: 0.2}),
+	s(P.pink, 0.73, 0.72, 0.1, 0.06, 0.5, {flat: true,t: 0.2}),
+];
+
+const colors={home:"#5DB2FF",store:"#5FD68C",sell:"#FFC93C",market:"#FF86BD",bag:"#5FD68C",dex:"#A98BFF",vacuum:"#5DB2FF",skins:"#FF9F5A",daily:"#FFC93C",settings:"#8FA3C7",menu:"#7FD6E8",news:"#FFC93C",gift:"#FF6262",help:"#A98BFF",slime:"#5FD68C"};
+function draw(parent,name,px){for(const sh of DEFS[name]){const d=document.createElement('div');d.className='sh';const w=sh.w*px,h=sh.h*px;d.style.left=(sh.x*px-w/2)+'px';d.style.top=(sh.y*px-h/2)+'px';d.style.width=w+'px';d.style.height=h+'px';d.style.borderRadius=(Math.min(w,h)*sh.r)+'px';d.style.transform='rotate('+(sh.rot||0)+'deg)';
+if(sh.glyph){d.textContent=sh.glyph;d.style.color=sh.c;d.style.font='900 '+(h*0.9)+'px sans-serif';d.style.textAlign='center';d.style.lineHeight=h+'px';d.style.webkitTextStroke='1.5px #3B2A4D';}
+else if(sh.ring){d.style.border=sh.ring+'px solid '+sh.c;d.style.outline='1.5px solid #3B2A4D';d.style.boxShadow='0 0 0 1.5px #3B2A4D, inset 0 0 0 1.5px #3B2A4D';}
+else{d.style.background=sh.flat?sh.c:'linear-gradient(180deg,'+sh.c+'cc,'+sh.c+')';d.style.backgroundColor=sh.c;if(!sh.flat){d.style.border='2px solid #3B2A4D';d.style.backgroundImage='linear-gradient(180deg,rgba(255,255,255,.3),rgba(0,0,0,.05))'}if(sh.t)d.style.opacity=1-sh.t;}
+if(sh.shine){const s2=document.createElement('div');s2.className='sh';s2.style.left='19%';s2.style.top='17%';s2.style.width='34%';s2.style.height='14%';s2.style.background='rgba(255,255,255,.65)';s2.style.borderRadius='99px';s2.style.transform='rotate(-18deg)';d.appendChild(s2)}
+parent.appendChild(d)}}
+for(const [row,px] of [['a',51],['b',94]])for(const n of Object.keys(DEFS)){const t=document.createElement('div');t.className='tile';t.style.background='linear-gradient(180deg,#fff8 0%,'+colors[n]+' 55%)';t.style.backgroundColor=colors[n];const a=document.createElement('div');a.className='art';draw(a,n,px);t.appendChild(a);const s=document.createElement('div');s.className='sub';s.textContent=n;t.appendChild(s);document.getElementById(row).appendChild(t)}
+</script></body></html>

@@ -117,6 +117,10 @@ function CodesController.Open(_self)
 	AimController:PushCursorUnlock(UNLOCK_REASON)
 end
 
+function CodesController.IsOpen(_self): boolean
+	return window ~= nil and window.Visible
+end
+
 function CodesController.Close(_self)
 	Widgets.closeWindow(window)
 	AimController:PopCursorUnlock(UNLOCK_REASON)

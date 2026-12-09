@@ -25,16 +25,16 @@ local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Them
 local Sfx = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("Sfx"))
 local DataController = require(script.Parent.DataController)
 local WandController = require(script.Parent.WandController)
-local ShopController = require(script.Parent.ShopController)
-local MellowdexController = require(script.Parent.MellowdexController)
 local Vacuums = require(Config:WaitForChild("Vacuums"))
 local VacuumSkins = require(Config:WaitForChild("VacuumSkins"))
 local DailyController = require(script.Parent.DailyController)
-local SettingsController = require(script.Parent.SettingsController)
 
 local C = Theme.COLORS
 local SLOT_SIZE = 70
 local SLOT_GAP = 10
+local DOCK_TILE = 66 -- плитка окна в левом меню
+local DOCK_GAP = 8
+local TRAVEL_TILE = 46 -- плитка телепорта
 local MAX_TOASTS = 3
 local TOAST_SECONDS = 3.5
 local HELP_SECONDS = 25
@@ -402,73 +402,146 @@ local function build()
 		LayoutOrder = 2,
 	})
 
-	-- ===== Левое меню: телепорты + окна =====
-	local menu = Instance.new("Frame")
-	menu.Name = "Menu"
-	menu.BackgroundTransparency = 1
-	menu.AnchorPoint = Vector2.new(0, 0.5)
-	menu.Position = UDim2.new(0, 12, 0.5, 10)
-	menu.Size = UDim2.fromOffset(150, 312)
-	menu.Parent = gui
+	-- ===== Левое меню (док): окна + телепорты. Плитки с иллюстрациями (UI/Icons), см. SlimeWorld/05_UI/BUTTONS.md =====
+	local dock = Theme.panel(gui, C.panel, {
+		Name = "Menu",
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 12, 0.5, 0),
+		Size = UDim2.fromOffset(DOCK_TILE * 2 + DOCK_GAP + 20, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 0.12,
+	})
+	local dockRound = dock:FindFirstChildOfClass("UICorner") :: UICorner
+	dockRound.CornerRadius = UDim.new(0, 22)
+	Theme.padding(dock, 10)
+	local dockLayout = Instance.new("UIListLayout")
+	dockLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	dockLayout.Padding = UDim.new(0, 8)
+	dockLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	dockLayout.Parent = dock
+
+	local windowsGrid = Instance.new("Frame")
+	windowsGrid.Name = "Windows"
+	windowsGrid.BackgroundTransparency = 1
+	windowsGrid.LayoutOrder = 1
+	windowsGrid.Size = UDim2.fromOffset(DOCK_TILE * 2 + DOCK_GAP, 0)
+	windowsGrid.AutomaticSize = Enum.AutomaticSize.Y
 	local grid = Instance.new("UIGridLayout")
-	grid.CellSize = UDim2.fromOffset(70, 70)
-	grid.CellPadding = UDim2.fromOffset(8, 8)
+	grid.CellSize = UDim2.fromOffset(DOCK_TILE, DOCK_TILE)
+	grid.CellPadding = UDim2.fromOffset(DOCK_GAP, DOCK_GAP)
 	grid.FillDirectionMaxCells = 2
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
-	grid.Parent = menu
+	grid.Parent = windowsGrid
+	windowsGrid.Parent = dock
 
+	-- Разделитель «Travel»: тонкая линия с подписью.
+	local divider = Instance.new("Frame")
+	divider.Name = "TravelLabel"
+	divider.BackgroundTransparency = 1
+	divider.LayoutOrder = 2
+	divider.Size = UDim2.new(1, 0, 0, 16)
+	divider.Parent = dock
+	for _, side in { 0, 1 } do
+		local line = Instance.new("Frame")
+		line.BorderSizePixel = 0
+		line.BackgroundColor3 = C.muted
+		line.BackgroundTransparency = 0.6
+		line.AnchorPoint = Vector2.new(side, 0.5)
+		line.Position = UDim2.fromScale(side, 0.5)
+		line.Size = UDim2.new(0.24, 0, 0, 2)
+		line.Parent = divider
+	end
+	Theme.label(divider, "TRAVEL", 12, { FontFace = Theme.FONT_HEAVY, TextColor3 = C.muted })
+
+	local travelRow = Instance.new("Frame")
+	travelRow.Name = "Travel"
+	travelRow.BackgroundTransparency = 1
+	travelRow.LayoutOrder = 3
+	travelRow.Size = UDim2.fromOffset(DOCK_TILE * 2 + DOCK_GAP, TRAVEL_TILE)
+	local travelLayout = Instance.new("UIListLayout")
+	travelLayout.FillDirection = Enum.FillDirection.Horizontal
+	travelLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	travelLayout.Padding = UDim.new(0, 6)
+	travelLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	travelLayout.Parent = travelRow
+	travelRow.Parent = dock
+
+	-- Окна, которые закрываются при открытии другого (одно окно за раз).
+	local WINDOW_CONTROLLERS = { "ShopController", "MellowdexController", "DailyController", "SettingsController", "InventoryController", "CollectionController", "NewsController", "CodesController" }
 	local function closeWindows()
-		ShopController:Close()
-		MellowdexController:Close()
-		DailyController:Close()
-		SettingsController:Close()
+		for _, name in WINDOW_CONTROLLERS do
+			local target = controller(name)
+			if target.IsOpen and target:IsOpen() then
+				target:Close()
+			end
+		end
 	end
 	local function travelTo(target: string)
 		closeWindows()
 		Net.fireServer("Travel", target)
 	end
-	local entries = {
-		{ name = "home", icon = "🏠", text = "Home", color = C.blue, action = function()
-			travelTo("home")
-		end },
-		{ name = "shop", icon = "🛒", text = "Shop", color = C.green, action = function()
-			travelTo("shop")
-		end },
-		{ name = "sell", icon = "💰", text = "Sell", color = C.yellow, action = function()
-			travelTo("sell")
-		end },
-		{ name = "market", icon = "🧺", text = "Market", color = C.pink, action = function()
-			local open = ShopController:IsOpen()
-			closeWindows()
-			if not open then
-				ShopController:Open()
-			end
-		end },
-		{ name = "dex", icon = "📖", text = "Dex", color = C.purple, action = function()
-			local open = MellowdexController:IsOpen()
-			closeWindows()
-			if not open then
-				MellowdexController:Open()
-			end
-		end },
-		{ name = "daily", icon = "📅", text = "Daily", color = C.yellow, action = function()
-			local open = DailyController:IsOpen()
-			closeWindows()
-			if not open then
-				DailyController:Open()
-			end
-		end },
-		{ name = "settings", icon = "⚙️", text = "Settings", color = C.panelDark, action = function()
-			local open = SettingsController:IsOpen()
-			closeWindows()
-			if not open then
-				SettingsController:Open()
-			end
-		end },
+	-- isOpen — для подсветки активной плитки; open — как открыть окно.
+	local function windowEntry(name: string, icon: string, text: string, color: Color3, controllerName: string, open: (any) -> ())
+		return {
+			name = name,
+			icon = icon,
+			text = text,
+			color = color,
+			isOpen = function(): boolean
+				local target = controller(controllerName)
+				return target.IsOpen ~= nil and target:IsOpen()
+			end,
+			action = function()
+				local target = controller(controllerName)
+				local wasOpen = target.IsOpen ~= nil and target:IsOpen()
+				closeWindows()
+				if not wasOpen then
+					open(target)
+				end
+			end,
+		}
+	end
+	local windowEntries = {
+		windowEntry("market", "market", "Market", C.pink, "ShopController", function(t)
+			t:Open()
+		end),
+		windowEntry("bag", "bag", "Bag", C.green, "InventoryController", function(t)
+			t:Open()
+		end),
+		windowEntry("dex", "dex", "Dex", C.purple, "MellowdexController", function(t)
+			t:Open()
+		end),
+		windowEntry("vacuums", "vacuum", "Vacuums", C.blue, "CollectionController", function(t)
+			t:Open("Vacuums")
+		end),
+		windowEntry("skins", "skins", "Skins", Color3.fromHex("FF9F5A"), "CollectionController", function(t)
+			t:Open("Skins")
+		end),
+		windowEntry("daily", "daily", "Daily", C.yellow, "DailyController", function(t)
+			t:Open()
+		end),
+		windowEntry("settings", "settings", "Settings", Color3.fromHex("8FA3C7"), "SettingsController", function(t)
+			t:Open()
+		end),
+		{
+			name = "menu",
+			icon = "menu",
+			text = "Menu",
+			color = Color3.fromHex("7FD6E8"),
+			isOpen = function(): boolean
+				return controller("MenuController"):IsOpen()
+			end,
+			action = function()
+				closeWindows()
+				controller("MenuController"):Toggle()
+			end,
+		},
 	}
-	for order, entry in entries do
-		local button = Theme.iconButton(menu, entry.icon, entry.text, entry.color, { Name = entry.name, LayoutOrder = order })
+	local tiles: { { button: TextButton, isOpen: () -> boolean } } = {}
+	for order, entry in windowEntries do
+		local button = Theme.iconButton(windowsGrid, entry.icon, entry.text, entry.color, { Name = entry.name, LayoutOrder = order })
 		button.Activated:Connect(entry.action)
+		table.insert(tiles, { button = button, isOpen = entry.isOpen })
 		if entry.name == "daily" then
 			-- Красная метка с числом наград, которые можно забрать.
 			local dot = Theme.panel(button, C.red, {
@@ -491,6 +564,73 @@ local function build()
 			end
 			DailyController.PendingChanged:Connect(showPending)
 			showPending(DailyController:PendingCount())
+		end
+	end
+	for order, entry in {
+		{ name = "home", icon = "home", text = "Home", color = C.blue },
+		{ name = "shop", icon = "store", text = "Shop", color = C.green },
+		{ name = "sell", icon = "sell", text = "Sell", color = C.yellow },
+	} do
+		local button = Theme.iconButton(travelRow, entry.icon, entry.text, entry.color, {
+			Name = entry.name,
+			LayoutOrder = order,
+			Size = UDim2.fromOffset(TRAVEL_TILE, TRAVEL_TILE),
+		})
+		button:SetAttribute("Sound", "ui_tab")
+		button.Activated:Connect(function()
+			travelTo(entry.name)
+		end)
+	end
+
+	-- Активное окно: у его плитки остаётся светящийся контур и точка-индикатор (проверка 4 раза в секунду, без покадровой работы).
+	for _, tile in tiles do
+		local marker = Instance.new("Frame")
+		marker.Name = "ActiveDot"
+		marker.BackgroundColor3 = C.white
+		marker.BorderSizePixel = 0
+		marker.AnchorPoint = Vector2.new(0.5, 0.5)
+		marker.Position = UDim2.new(0, 2, 0.5, -2)
+		marker.Size = UDim2.fromOffset(8, 22)
+		marker.ZIndex = 12
+		marker.Visible = false
+		Theme.corner(marker, 4)
+		Theme.stroke(marker, 2, C.ink)
+		marker.Parent = tile.button
+	end
+	task.spawn(function()
+		while gui.Parent do
+			for _, tile in tiles do
+				local ok, open = pcall(tile.isOpen)
+				local active = ok and open == true
+				local marker = tile.button:FindFirstChild("ActiveDot") :: Frame
+				if marker.Visible ~= active then
+					marker.Visible = active
+					local lip = tile.button:FindFirstChild("Lip") :: Frame
+					local glow = lip:FindFirstChild("Glow") :: UIStroke
+					TweenService:Create(glow, TweenInfo.new(0.18), { Thickness = if active then 3 else 0, Transparency = if active then 0.1 else 1 }):Play()
+				end
+			end
+			task.wait(0.25)
+		end
+	end)
+
+	-- Появление: плитки «впрыгивают» по очереди (один раз при входе).
+	if Theme.motion then
+		local all = {}
+		for _, tile in tiles do
+			table.insert(all, tile.button)
+		end
+		for _, child in travelRow:GetChildren() do
+			if child:IsA("TextButton") then
+				table.insert(all, child)
+			end
+		end
+		for index, button in all do
+			local bounce = button:FindFirstChild("Bounce") :: UIScale
+			bounce.Scale = 0.01
+			task.delay(0.35 + index * 0.04, function()
+				TweenService:Create(bounce, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+			end)
 		end
 	end
 
@@ -529,7 +669,7 @@ local function build()
 		local help = Theme.panel(gui, C.panel, {
 			Name = "Help",
 			AnchorPoint = Vector2.new(1, 1),
-			Position = UDim2.new(1, -12, 1, -12),
+			Position = UDim2.new(1, -12, 1, -148),
 			Size = UDim2.fromOffset(214, 150),
 		})
 		Theme.padding(help, 10)
@@ -572,32 +712,11 @@ local function build()
 		end)
 	end
 
-	-- Справа сверху: меню, сумка, настройки (крупные цели для тача).
-	local corner = Instance.new("Frame")
-	corner.BackgroundTransparency = 1
-	corner.AnchorPoint = Vector2.new(1, 0)
-	corner.Position = UDim2.new(1, -10, 0, 6)
-	corner.Size = UDim2.fromOffset(300, 46)
-	local cornerLayout = Instance.new("UIListLayout")
-	cornerLayout.FillDirection = Enum.FillDirection.Horizontal
-	cornerLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
-	cornerLayout.Padding = UDim.new(0, 8)
-	cornerLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	cornerLayout.Parent = corner
-	corner.Parent = gui
-	for order, entry in { { "Bag", C.yellow, "InventoryController", "Toggle" }, { "Menu", C.blue, "MenuController", "Toggle" } } do
-		local b = Theme.button(corner, entry[1], entry[2], { Name = entry[1], LayoutOrder = order, Size = UDim2.fromOffset(90, 46) })
-		b.Activated:Connect(function()
-			local target = controller(entry[3])
-			target[entry[4]](target)
-		end)
-	end
-
 	-- Справа снизу: активный пылесос, заполнение бака, мощность.
 	local vacuum = Theme.panel(gui, C.panel, {
 		Name = "Vacuum",
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -10, 1, -10),
+		Position = UDim2.new(1, -12, 1, -60),
 		Size = UDim2.fromOffset(220, 78),
 	})
 	vacuumName = Theme.label(vacuum, "", 16, { FontFace = Theme.FONT_HEAVY, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -24, 0, 20), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })

@@ -44,16 +44,18 @@ local function controller(name: string): any
 end
 
 local ENTRIES = {
-	{ id = "Play", label = "Play", color = C.green, hint = "Back to your ranch" },
-	{ id = "Shop", label = "Shop", color = C.yellow, hint = "Vacuums, skins, upgrades" },
-	{ id = "Vacuums", label = "Vacuum Collection", color = C.blue, hint = "All models in 3D" },
-	{ id = "Skins", label = "Skin Collection", color = C.purple, hint = "Filter, compare, equip" },
-	{ id = "Creatures", label = "Creature Collection", color = C.pink, hint = "Your Mellowdex" },
-	{ id = "News", label = "News", color = Color3.fromHex("FF9F5A"), hint = "What's new" },
-	{ id = "Codes", label = "Redeem Code", color = Color3.fromHex("7FE0C8"), hint = "Free rewards" },
-	{ id = "Settings", label = "Settings", color = C.gray, hint = "Audio, graphics, camera" },
-	{ id = "Help", label = "Help", color = C.panelDark, hint = "How to play" },
+	{ id = "Shop", label = "Shop", icon = "market", color = C.pink },
+	{ id = "Vacuums", label = "Vacuums", icon = "vacuum", color = C.blue },
+	{ id = "Skins", label = "Skins", icon = "skins", color = Color3.fromHex("FF9F5A") },
+	{ id = "Creatures", label = "Creatures", icon = "slime", color = C.green },
+	{ id = "News", label = "News", icon = "news", color = C.yellow },
+	{ id = "Codes", label = "Codes", icon = "gift", color = C.red },
+	{ id = "Settings", label = "Settings", icon = "settings", color = Color3.fromHex("8FA3C7") },
+	{ id = "Help", label = "Help", icon = "help", color = C.purple },
 }
+local TILE = 96 -- плитка раздела
+local GAP = 12
+local COLUMN = TILE * 4 + GAP * 3 -- ширина центральной колонки
 
 local function startOrbit()
 	local camera = workspace.CurrentCamera
@@ -111,6 +113,22 @@ local function onEntry(id: string)
 	end
 end
 
+-- Элементы для анимации появления (по порядку).
+local revealItems: { { target: GuiObject, scale: UIScale } } = {}
+
+local function revealable(target: GuiObject): GuiObject
+	local scale = target:FindFirstChild("Bounce") :: UIScale? or Instance.new("UIScale")
+	scale.Parent = target
+	table.insert(revealItems, { target = target, scale = scale })
+	return target
+end
+
+--[[
+	Композиция: всё главное — одной колонкой по центру экрана.
+	  логотип (с покачиванием) → подпись → крупная Play → сетка 4×2 разделов с иллюстрациями;
+	  второстепенное — по углам: свежая новость справа внизу, подсказка клавиши слева внизу.
+	Колонка лежит на мягкой кремовой подложке, фон — размытый мир с затемнением к краям.
+]]
 local function build()
 	gui = Instance.new("ScreenGui")
 	gui.Name = "MainMenu"
@@ -121,79 +139,175 @@ local function build()
 	Theme.autoScale(gui)
 
 	root = Instance.new("Frame")
-	root.BackgroundColor3 = Color3.fromHex("0B1220")
-	root.BackgroundTransparency = 0.45
+	root.Name = "Shade"
+	root.BackgroundColor3 = C.ink
+	root.BackgroundTransparency = 0.55
 	root.Size = UDim2.fromScale(1, 1)
 	root.BorderSizePixel = 0
-	local shade = Instance.new("UIGradient")
-	shade.Rotation = 0
-	shade.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.55, 0.6), NumberSequenceKeypoint.new(1, 1) })
-	shade.Parent = root
+	-- Затемнение к краям: центр светлее, композиция «собирается» в середину.
+	local vignette = Instance.new("UIGradient")
+	vignette.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.5, 0.65),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	vignette.Parent = root
 	root.Parent = gui
 
-	-- Логотип.
-	local title = Theme.outlinedLabel(root, "SlimeWorld", 64, {
-		Position = UDim2.fromOffset(48, 40),
-		Size = UDim2.fromOffset(420, 76),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = Color3.fromHex("9CF2C8"),
-	})
-	title.TextColor3 = Color3.fromHex("9CF2C8")
-	Theme.label(root, "Catch · Ranch · Collect", 18, {
-		Position = UDim2.fromOffset(52, 112),
-		Size = UDim2.fromOffset(400, 24),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = C.muted,
-	})
-
-	-- Кнопки.
 	local column = Instance.new("Frame")
+	column.Name = "Column"
 	column.BackgroundTransparency = 1
-	column.Position = UDim2.fromOffset(48, 150)
-	column.Size = UDim2.new(0, 330, 1, -170)
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 8)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = column
-	column.Parent = root
+	column.AnchorPoint = Vector2.new(0.5, 0.5)
+	column.Position = UDim2.fromScale(0.5, 0.5)
+	column.Size = UDim2.fromOffset(COLUMN + 48, 0)
+	column.AutomaticSize = Enum.AutomaticSize.Y
+	local columnLayout = Instance.new("UIListLayout")
+	columnLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	columnLayout.Padding = UDim.new(0, 14)
+	columnLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	columnLayout.Parent = column
+	column.Parent = gui
+
+	-- Логотип: крупная надпись в стиле «желе» (градиент мята → голубой, толстый контур, блик).
+	local logo = Theme.outlinedLabel(column, "SlimeWorld", 72, {
+		Name = "Logo",
+		LayoutOrder = 1,
+		Size = UDim2.fromOffset(COLUMN + 48, 84),
+		TextColor3 = C.white,
+	})
+	logo.FontFace = Theme.FONT_HEAVY
+	local logoStroke = logo:FindFirstChild("Outline") :: UIStroke?
+	if logoStroke then
+		logoStroke.Thickness = 4
+		logoStroke.Transparency = 0
+	end
+	local logoFill = Instance.new("UIGradient")
+	logoFill.Rotation = 90
+	logoFill.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromHex("C9FFE8")),
+		ColorSequenceKeypoint.new(0.5, Color3.fromHex("7FE8C8")),
+		ColorSequenceKeypoint.new(1, Color3.fromHex("5DB2FF")),
+	})
+	logoFill.Parent = logo
+	revealable(logo)
+	local tagline = Theme.outlinedLabel(column, "Catch · Ranch · Collect", 20, {
+		Name = "Tagline",
+		LayoutOrder = 2,
+		Size = UDim2.fromOffset(COLUMN, 24),
+	})
+	revealable(tagline)
+
+	-- Подложка под кнопками.
+	local card = Theme.panel(column, C.panel, {
+		Name = "Card",
+		LayoutOrder = 3,
+		Size = UDim2.fromOffset(COLUMN + 48, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 0.08,
+	})
+	local cardRound = card:FindFirstChildOfClass("UICorner") :: UICorner
+	cardRound.CornerRadius = UDim.new(0, 28)
+	local cardStroke = card:FindFirstChildOfClass("UIStroke") :: UIStroke
+	cardStroke.Thickness = 3.5
+	Theme.padding(card, 24)
+	local cardLayout = Instance.new("UIListLayout")
+	cardLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	cardLayout.Padding = UDim.new(0, GAP + 4)
+	cardLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	cardLayout.Parent = card
+
+	local play = Theme.button(card, "PLAY", C.green, { Name = "Play", LayoutOrder = 1, Size = UDim2.fromOffset(COLUMN, 70) })
+	local playCaption = (play:FindFirstChild("Face") :: Frame):FindFirstChild("Caption") :: TextLabel
+	local playLimit = playCaption:FindFirstChildOfClass("UITextSizeConstraint")
+	if playLimit then
+		playLimit.MaxTextSize = 36
+	end
+	playCaption.FontFace = Theme.FONT_HEAVY
+	play:SetAttribute("Sound", "ui_open")
+	play.Activated:Connect(function()
+		onEntry("Play")
+	end)
+	revealable(play)
+
+	local grid = Instance.new("Frame")
+	grid.Name = "Sections"
+	grid.BackgroundTransparency = 1
+	grid.LayoutOrder = 2
+	grid.Size = UDim2.fromOffset(COLUMN, TILE * 2 + GAP)
+	local gridLayout = Instance.new("UIGridLayout")
+	gridLayout.CellSize = UDim2.fromOffset(TILE, TILE)
+	gridLayout.CellPadding = UDim2.fromOffset(GAP, GAP)
+	gridLayout.FillDirectionMaxCells = 4
+	gridLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	gridLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	gridLayout.Parent = grid
+	grid.Parent = card
 	for order, entry in ENTRIES do
-		local height = if entry.id == "Play" then 58 else 44
-		local b = Theme.button(column, entry.label, entry.color, { Name = entry.id, LayoutOrder = order, Size = UDim2.new(1, 0, 0, height) })
+		local b = Theme.iconButton(grid, entry.icon, entry.label, entry.color, { Name = entry.id, LayoutOrder = order })
 		if entry.id == "News" then
-			newsBadge = Theme.panel(b, C.red, { Name = "Badge", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 4, 0, -4), Size = UDim2.fromOffset(46, 20), ZIndex = 5 })
-			Theme.label(newsBadge, "NEW", 12, { Size = UDim2.fromScale(1, 1), ZIndex = 6, FontFace = Theme.FONT_HEAVY })
+			newsBadge = Theme.panel(b, C.red, { Name = "Badge", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 6, 0, -6), Size = UDim2.fromOffset(44, 20), ZIndex = 12 })
+			local badgeRound = newsBadge:FindFirstChildOfClass("UICorner") :: UICorner
+			badgeRound.CornerRadius = UDim.new(0.5, 0)
+			Theme.outlinedLabel(newsBadge, "NEW", 12, { ZIndex = 13 })
 		end
 		b.Activated:Connect(function()
 			onEntry(entry.id)
 		end)
+		revealable(b)
 	end
 
-	-- Свежая новость.
+	-- Свежая новость (справа внизу, второстепенно).
 	local latest = latestNews()
 	if latest then
-		local card = Theme.panel(root, C.panel, {
+		local newsCard = Theme.panel(gui, C.panel, {
+			Name = "LatestNews",
 			AnchorPoint = Vector2.new(1, 1),
-			Position = UDim2.new(1, -40, 1, -40),
-			Size = UDim2.fromOffset(340, 150),
+			Position = UDim2.new(1, -28, 1, -28),
+			Size = UDim2.fromOffset(320, 132),
 		})
-		Theme.label(card, `{latest.category} · {latest.date}`, 13, { Position = UDim2.fromOffset(16, 12), Size = UDim2.new(1, -32, 0, 16), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.yellow })
-		Theme.label(card, latest.title, 20, { Position = UDim2.fromOffset(16, 30), Size = UDim2.new(1, -32, 0, 26), TextXAlignment = Enum.TextXAlignment.Left, FontFace = Theme.FONT_HEAVY, TextTruncate = Enum.TextTruncate.AtEnd })
-		Theme.label(card, latest.summary, 14, { Position = UDim2.fromOffset(16, 58), Size = UDim2.new(1, -32, 0, 40), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextColor3 = C.muted })
-		local read = Theme.button(card, "Read more", C.blue, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -12), Size = UDim2.fromOffset(130, 36) })
+		Theme.label(newsCard, `{string.upper(latest.category)} · {latest.date}`, 12, { FontFace = Theme.FONT_HEAVY, Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -28, 0, 14), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Theme.deep(C.pink) })
+		Theme.label(newsCard, latest.title, 18, { Position = UDim2.fromOffset(14, 26), Size = UDim2.new(1, -28, 0, 24), TextXAlignment = Enum.TextXAlignment.Left, FontFace = Theme.FONT_HEAVY, TextTruncate = Enum.TextTruncate.AtEnd })
+		Theme.label(newsCard, latest.summary, 13, { Position = UDim2.fromOffset(14, 52), Size = UDim2.new(1, -150, 0, 64), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextColor3 = C.muted })
+		local read = Theme.button(newsCard, "Read", C.yellow, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -12), Size = UDim2.fromOffset(110, 42) })
 		read.Activated:Connect(function()
 			onEntry("News")
 		end)
+		revealable(newsCard)
 	end
 
-	Theme.label(root, if UserInputService.TouchEnabled then "" else "M — menu", 13, {
+	Theme.outlinedLabel(gui, if UserInputService.TouchEnabled then "" else "M — menu  ·  Esc — Roblox menu", 14, {
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 52, 1, -16),
-		Size = UDim2.fromOffset(200, 18),
+		Position = UDim2.new(0, 28, 1, -24),
+		Size = UDim2.fromOffset(320, 18),
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = C.muted,
 	})
 
+	-- Логотип мягко покачивается, пока меню открыто (один твин с повтором, без покадрового кода).
+	local sway = TweenService:Create(logo, TweenInfo.new(2.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Rotation = 2 })
+	logo.Rotation = -2
+	gui:GetPropertyChangedSignal("Enabled"):Connect(function()
+		if gui.Enabled and Theme.motion then
+			sway:Play()
+		else
+			sway:Cancel()
+		end
+	end)
+
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+end
+
+-- Появление: элементы «впрыгивают» по очереди сверху вниз.
+local function reveal()
+	for index, item in revealItems do
+		if Theme.motion then
+			item.scale.Scale = 0.01
+			task.delay(0.04 + index * 0.035, function()
+				TweenService:Create(item.scale, TweenInfo.new(0.34, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+			end)
+		else
+			item.scale.Scale = 1
+		end
+	end
 end
 
 -- intro = true при входе в игру: облёт камеры.
@@ -204,8 +318,9 @@ function MenuController.Open(_self, intro: boolean?)
 	open = true
 	gui.Enabled = true
 	refreshBadge()
+	reveal()
 	root.BackgroundTransparency = 1
-	TweenService:Create(root, TweenInfo.new(0.35), { BackgroundTransparency = 0.45 }):Play()
+	TweenService:Create(root, TweenInfo.new(0.35), { BackgroundTransparency = 0.55 }):Play()
 	blur.Enabled = true
 	TweenService:Create(blur, TweenInfo.new(0.35), { Size = 14 }):Play()
 	AimController:PushCursorUnlock(UNLOCK_REASON)

@@ -198,6 +198,10 @@ function InventoryController.Close(_self)
 	AimController:PopCursorUnlock(UNLOCK_REASON)
 end
 
+function InventoryController.IsOpen(_self): boolean
+	return window ~= nil and window.Visible
+end
+
 function InventoryController.Toggle(_self)
 	if window.Visible then
 		InventoryController:Close()

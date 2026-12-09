@@ -236,6 +236,10 @@ function NewsController.OpenHelp(_self)
 	AimController:PushCursorUnlock(UNLOCK_REASON)
 end
 
+function NewsController.IsOpen(_self): boolean
+	return window ~= nil and window.Visible
+end
+
 function NewsController.Close(_self)
 	Widgets.closeWindow(window)
 	AimController:PopCursorUnlock(UNLOCK_REASON)
