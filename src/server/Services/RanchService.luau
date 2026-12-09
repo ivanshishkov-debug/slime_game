@@ -61,11 +61,19 @@ local COLORS = {
 	binDark = Color3.fromHex("34598A"),
 	post = Color3.fromHex("A8693A"),
 }
+-- Таблички в стиле UI «Jelly Pop»: кремовая плашка, контур в цвет настроения загона.
 local MOOD_COLORS = {
-	Grumpy = Color3.fromHex("FF6B6B"),
-	Content = Color3.fromHex("FFFFFF"),
-	Happy = Color3.fromHex("FFE066"),
+	Grumpy = Color3.fromHex("FF6262"),
+	Content = Color3.fromHex("5FD68C"),
+	Happy = Color3.fromHex("FFC93C"),
 }
+local MOOD_ICONS = {
+	Grumpy = "😠",
+	Content = "🙂",
+	Happy = "😊",
+}
+local PLATE_COLOR = Color3.fromHex("FFF6E5")
+local INK = Color3.fromHex("3B2A4D")
 
 type CorralRuntime = {
 	index: number,
@@ -120,16 +128,36 @@ local function billboard(parent: BasePart, height: number, size: Vector2): TextL
 	-- Размер в studs (Scale): вдали подписи уменьшаются вместе с миром и не наслаиваются друг на друга.
 	gui.Size = UDim2.fromScale(size.X / 26, size.Y / 26)
 	gui.StudsOffset = Vector3.new(0, height, 0)
-	gui.MaxDistance = 140
+	gui.MaxDistance = 90
 	gui.LightInfluence = 0
+	-- Кремовая плашка с тёмным контуром (контур перекрашивается по настроению загона).
+	local plate = Instance.new("Frame")
+	plate.Name = "Plate"
+	plate.Size = UDim2.fromScale(1, 1)
+	plate.BackgroundColor3 = PLATE_COLOR
+	plate.BorderSizePixel = 0
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(0.3, 0)
+	round.Parent = plate
+	local stroke = Instance.new("UIStroke")
+	stroke.Name = "Edge"
+	stroke.Thickness = 3
+	stroke.Color = INK
+	stroke.Parent = plate
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0.06, 0)
+	pad.PaddingRight = UDim.new(0.06, 0)
+	pad.PaddingTop = UDim.new(0.1, 0)
+	pad.PaddingBottom = UDim.new(0.1, 0)
+	pad.Parent = plate
+	plate.Parent = gui
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.FredokaOne
 	label.TextScaled = true
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.3
-	label.Parent = gui
+	label.TextColor3 = INK
+	label.Parent = plate
 	gui.Parent = parent
 	return label
 end
@@ -197,8 +225,12 @@ end
 
 local function refreshLabel(corral: CorralRuntime, comfort: number)
 	local count = memberCount(corral)
-	corral.label.Text = `Harmony {corral.harmony} · {corral.mood}\n{count}/{comfort} Mellows`
-	corral.label.TextColor3 = MOOD_COLORS[corral.mood]
+	corral.label.Text = `{MOOD_ICONS[corral.mood] or ""} Harmony {corral.harmony} · {corral.mood}\n{count}/{comfort} Mellows`
+	local edge = (corral.label.Parent :: Instance):FindFirstChild("Edge") :: UIStroke?
+	if edge then
+		edge.Color = MOOD_COLORS[corral.mood] or INK
+		edge.Thickness = 4
+	end
 end
 
 -- ===== Члены загона =====

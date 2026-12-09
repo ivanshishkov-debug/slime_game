@@ -1,7 +1,7 @@
 # CURRENT STATE
 
 **Дата:** 2026-12-09
-**Фаза:** v0.0.4 — третья зона Ember Reach (Emberkin, Boulderbub); карта v3 (Terrain), желейные Меллоу, поведение и Shimmer, UI v2 (Figma); ждёт плейтеста владельца по [[PLAYTEST_CHECKLIST]].
+**Фаза:** v0.0.4 — третья зона Ember Reach (Emberkin, Boulderbub); карта v3 (Terrain), желейные Меллоу, поведение и Shimmer, UI v3 «Jelly Pop» (ветка `ui-v3-jelly`); ждёт плейтеста владельца по [[PLAYTEST_CHECKLIST]].
 
 ## Что есть
 - Vault `SlimeWorld/`: GDD, архитектура, ADR 001–009.
@@ -9,10 +9,10 @@
 - Игрок: ввод (ПК/геймпад/тач), бег с выносливостью, камера через плечо + прицел, подсветка цели, палочка в руке, серверная проверка скорости.
 - Существа и предметы: модели-«желе» из эллипсоидов (Shimmer-вариант 2 %), поведение диких (Logic/Behavior: убегают/подходят, приманка едой), реестры, AI-цикл (прыжки, голод, еда, производство ресурса), спавн по зонам `ZoneVolume`, клиентская squash-анимация.
 - Захват: палочка ловит существ/предметы в пузыри (стеки, сохранение), выпуск броском; пузыри у плеча.
-- UI v2 (`Client/UI/Theme`, макет в Figma — [[UI_DESIGN]]): тёмные панели, кнопки-таблетки, Nunito; HUD, Market, Mellowdex, тосты; FX-шарики; метка-подсказка (вкл. путь в Gloomwood); dev-клавиши L/K/J/P/O в Studio.
+- UI v3 «Jelly Pop» (`Client/UI/Theme`, [[UI_DESIGN]], [[ADR-010-jelly-pop-ui]]): кремовые панели с контуром, «желейные» кнопки, FredokaOne + Nunito, меню-иконки слева; HUD, Market, Mellowdex, тосты; FX-шарики; метка-подсказка (вкл. путь в Gloomwood); dev-клавиши L/K/J/P/O в Studio.
 - Мир v3 (MapService, [[MAP_DESIGN]]): остров на Terrain — ровный центр с хабом и 6 участками, холмистый лес, пруд, горы со снегом, Gloomwood за ущельем с вратами. Ember Reach — вулканическая долина на востоке за вратами gate_ember. Смена дня и ночи (DayNightService, 16 мин), атмосфера зон (AmbienceController).
 - Ферма: загоны, гармония/настроение, множитель производства, Chord Gems, побег Grumpy, Auto-Feeder; рынок с динамическим спросом, продажа в Exchange Bin; магазин улучшений (временное окно); цель-подсказка; планирование Puffer Pack.
-- Тесты: `ServerScriptService.Tests` — 159/159 в Studio; `selene src` — чисто. Раннер ждёт атрибут `Server.ServicesReady`.
+- Тесты: `ServerScriptService.Tests` — 387/387 в Studio; `selene src` — чисто. Раннер ждёт атрибут `Server.ServicesReady`.
 - Проверено в Studio: загрузка профиля, дельта sparks сервер → клиент, сохранение между сессиями.
 
 ## Окружение

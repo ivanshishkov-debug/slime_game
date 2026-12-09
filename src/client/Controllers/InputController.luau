@@ -69,7 +69,7 @@ local function setHeld(action: string, state: Enum.UserInputState)
 	end
 end
 
--- Тач-кнопки ContextActionService в стиле UI v2: тёмный круг, цветная рамка, Nunito.
+-- Тач-кнопки ContextActionService в стиле Jelly Pop: цветной круг, тёмный контур, белый текст с обводкой.
 local TOUCH_ACCENTS = { Bubble = Theme.COLORS.green, Release = Theme.COLORS.purple, Sprint = Theme.COLORS.yellow }
 local function styleTouchButton(actionName: string, title: string)
 	local button = ContextActionService:GetButton(actionName)
@@ -78,19 +78,21 @@ local function styleTouchButton(actionName: string, title: string)
 	end
 	button.Image = ""
 	button.PressedImage = ""
-	button.BackgroundTransparency = 0.2
-	button.BackgroundColor3 = Theme.COLORS.panel
+	button.BackgroundTransparency = 0
+	button.BackgroundColor3 = TOUCH_ACCENTS[title] or Theme.COLORS.blue
 	local round = Instance.new("UICorner")
 	round.CornerRadius = UDim.new(0.5, 0)
 	round.Parent = button
-	local ring = Instance.new("UIStroke")
-	ring.Thickness = 2
-	ring.Color = TOUCH_ACCENTS[title] or Theme.COLORS.white
-	ring.Parent = button
+	Theme.stroke(button, 3)
 	local caption = button:FindFirstChild("ActionTitle")
 	if caption and caption:IsA("TextLabel") then
 		caption.FontFace = Theme.FONT_HEAVY
 		caption.TextColor3 = Theme.COLORS.white
+		local outline = Instance.new("UIStroke")
+		outline.Thickness = 2
+		outline.Color = Theme.COLORS.ink
+		outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+		outline.Parent = caption
 	end
 end
 

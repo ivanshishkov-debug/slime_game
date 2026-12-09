@@ -188,7 +188,7 @@ local function placeCard(zoneId: string, data: any, order: number): (number, num
 		Size = UDim2.fromOffset(100, 22),
 		TextXAlignment = Enum.TextXAlignment.Right,
 	})
-	status.TextColor3 = if open then C.green else C.muted
+	status.TextColor3 = if open then Theme.deep(C.green) else C.muted
 	local lines = {
 		PLACE_BLURB[zoneId] or "",
 		`Mellows caught: {caught} / {kinds}{if night then " (one comes out only at night)" else ""}`,
