@@ -22,6 +22,9 @@
 | `MarketPrices` | RemoteEvent | S→All | `{[resId]: price}` | каждые 10 с | — |
 | `Notify` | RemoteEvent | S→C | `kind, text, data?` | — | — |
 | `FxEvent` | UnreliableRemoteEvent | S→All | `kind, position` | — | — |
+| `SaveSettings` | RemoteEvent | C→S | `{ [key]: value }` (≤ 20 ключей) | 3/с | каждое значение проверяет `Settings.validate` |
+| `RedeemCode` | RemoteFunction | C→S | `code` (≤ 32 символов) → `{ ok, reason?, rewards? }` | 1/с | коды только на сервере (`server/Config/Codes`), одна активация, срок, награды выдаёт сервер |
+| `NewsSeen` | RemoteEvent | C→S | `newsId` | 2/с | не больше id последней новости |
 
 Продажа — не Remote: игрок выпускает пузырь с ресурсом в `ExchangeBin` (физическое попадание детектирует сервер). Врата/фонари — `ProximityPrompt`.
 

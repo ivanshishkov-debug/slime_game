@@ -52,12 +52,15 @@ local function speciesForZone(zoneId: string): { string }
 	return list
 end
 
-local function randomGroundPoint(volume: BasePart): Vector3?
+local function randomGroundPoint(volume: BasePart, habitat: any?): Vector3?
 	local size = volume.Size
 	-- Атрибут ExcludeRadius: внутри этого радиуса от центра зоны (ранчо, хаб) дикие не появляются.
 	local excludeRadius = volume:GetAttribute("ExcludeRadius")
 	local local_ = Vector3.zero
 	local function allowed(candidate: Vector3): boolean
+		if math.abs(candidate.X) > size.X / 2 or math.abs(candidate.Z) > size.Z / 2 then
+			return false -- место обитания у края: точка вне зоны
+		end
 		if type(excludeRadius) == "number" and Vector3.new(candidate.X, 0, candidate.Z).Magnitude < excludeRadius then
 			return false
 		end
@@ -77,7 +80,14 @@ local function randomGroundPoint(volume: BasePart): Vector3?
 	-- Атрибут NearRadius: половина появлений — в этом радиусе от центра зоны (рядом с базой игроков).
 	local nearRadius = volume:GetAttribute("NearRadius")
 	for _ = 1, 16 do
-		if type(nearRadius) == "number" and random:NextNumber() < 0.5 then
+		if habitat then
+			-- Место обитания вида (Zones.habitats): круг или кольцо вокруг точки на карте.
+			local angle = random:NextNumber(0, math.pi * 2)
+			local r = random:NextNumber(habitat.minRadius or 0, habitat.radius)
+			local world_ = Vector3.new(habitat.center.X + math.cos(angle) * r, 0, habitat.center.Z + math.sin(angle) * r)
+			local_ = volume.CFrame:PointToObjectSpace(world_)
+			local_ = Vector3.new(local_.X, size.Y / 2, local_.Z)
+		elseif type(nearRadius) == "number" and random:NextNumber() < 0.5 then
 			local angle = random:NextNumber(0, math.pi * 2)
 			local r = random:NextNumber(if type(excludeRadius) == "number" then excludeRadius else 0, nearRadius)
 			local_ = Vector3.new(math.cos(angle) * r, size.Y / 2, math.sin(angle) * r)
@@ -119,10 +129,6 @@ local function spawnCreature(zone: ZoneRuntime): boolean
 	if #zone.species == 0 then
 		return false
 	end
-	local point = randomGroundPoint(zone.volume)
-	if point == nil then
-		return false
-	end
 	-- Ночные виды (nightOnly) появляются только ночью (атрибут workspace.IsNight от DayNightService).
 	local night = workspace:GetAttribute("IsNight") == true
 	local eligible = {}
@@ -138,12 +144,29 @@ local function spawnCreature(zone: ZoneRuntime): boolean
 	local speciesId = Rarity.pick(eligible, function(id)
 		return Species[id].rarity
 	end, random:NextNumber()) :: string
+	-- Мифический — не больше одного на зону одновременно.
+	if Species[speciesId].rarity == "Mythic" then
+		for _, creature in CreatureService:All() do
+			if creature.speciesId == speciesId and creature.state == "Wild" then
+				return false
+			end
+		end
+	end
+	local zoneDef = Zones[zone.id]
+	local habitatId = Species[speciesId].habitat
+	local habitat = if habitatId and zoneDef and zoneDef.habitats then zoneDef.habitats[habitatId] else nil
+	local point = randomGroundPoint(zone.volume, habitat)
+	if point == nil then
+		return false
+	end
 	local yaw = CFrame.Angles(0, random:NextNumber(0, math.pi * 2), 0)
 	local hunger = random:NextNumber(0, 50)
 	return CreatureService:Spawn(speciesId, CFrame.new(point + Vector3.new(0, 2.5, 0)) * yaw, {
 		zoneId = zone.id,
 		hunger = hunger,
 		variant = Variants.roll(random:NextNumber()),
+		-- Обитатели своего места далеко от него не уходят.
+		wanderRadius = if habitat then math.max(habitat.radius * 0.7, 8) else nil,
 	}) ~= nil
 end
 

@@ -1,7 +1,7 @@
 # CURRENT STATE
 
 **Дата:** 2026-12-09
-**Фаза:** v0.0.4 — третья зона Ember Reach (Emberkin, Boulderbub); карта v3 (Terrain), желейные Меллоу, поведение и Shimmer, UI v2 (Figma); ждёт плейтеста владельца по [[PLAYTEST_CHECKLIST]].
+**Фаза:** v0.0.6 — PROMPT 02: экосистемы Gloomwood и Ember (28 видов), главное меню, коллекции с 3D, настройки, промокоды, новости, аудиосистема; ждёт плейтеста по [[PLAYTEST_CHECKLIST]] 7c–7d.
 
 ## Что есть
 - Vault `SlimeWorld/`: GDD, архитектура, ADR 001–009.

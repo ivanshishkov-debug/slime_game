@@ -6,9 +6,11 @@
 
 type Step = (data: { [string]: any }) -> ()
 
+local Settings = require(game:GetService("ReplicatedStorage").Shared.Config.Settings)
+
 local Migrations = {}
 
-Migrations.CURRENT_VERSION = 2
+Migrations.CURRENT_VERSION = 3
 
 Migrations.STEPS = {
 	-- v1 → v2: пылесосы вместо улучшений палочки. Купленная вместимость превращается в модели того же уровня.
@@ -30,6 +32,20 @@ Migrations.STEPS = {
 			data.upgrades.wand_capacity_8 = nil
 			data.upgrades.wand_range = nil
 		end
+	end,
+	-- v2 → v3: полные настройки (Config/Settings), промокоды, прочитанные новости.
+	[2] = function(data)
+		local old = data.settings or {}
+		local settings = Settings.defaults()
+		if type(old.music) == "number" then
+			settings.music = old.music
+		end
+		if type(old.sfx) == "number" then
+			settings.sfx = old.sfx
+		end
+		data.settings = settings
+		data.redeemedCodes = data.redeemedCodes or {}
+		data.newsSeen = data.newsSeen or 0
 	end,
 } :: { [number]: Step }
 

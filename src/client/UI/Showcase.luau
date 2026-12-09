@@ -20,7 +20,8 @@ local TweenService = game:GetService("TweenService")
 
 local Rarity = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Rarity"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
-local Sfx = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("Sfx"))
+local AudioManager = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioManager"))
+local ClientSettings = require(script.Parent:WaitForChild("ClientSettings"))
 
 local C = Theme.COLORS
 
@@ -188,8 +189,44 @@ local function present(spec: Spec)
 			end)
 		end
 	end
-	confetti(10 + tier * 8)
-	Sfx.play(if tier >= 4 then "rarity_high" else "rarity_reveal")
+	local particles = ClientSettings.particleScale()
+	confetti(math.floor((10 + tier * 8) * particles))
+	AudioManager.sting("rarity_" .. string.lower(rarity.id))
+
+	-- Ступени эффектов: Epic+ — светящаяся рамка; Legendary+ — вспышка экрана; Mythic — переливающаяся аура и пульс.
+	local aura: UIStroke? = nil
+	if tier >= 4 then
+		aura = Instance.new("UIStroke")
+		local stroke = aura :: UIStroke
+		stroke.Thickness = if tier >= 6 then 6 else 4
+		stroke.Color = rarity.glow
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		stroke.Parent = card
+		if tier >= 6 then
+			local rainbow = Instance.new("UIGradient")
+			rainbow.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, rarity.color),
+				ColorSequenceKeypoint.new(0.33, Color3.fromHex("8FE8FF")),
+				ColorSequenceKeypoint.new(0.66, Color3.fromHex("FFE38F")),
+				ColorSequenceKeypoint.new(1, rarity.color),
+			})
+			rainbow.Parent = stroke
+		end
+	end
+	if tier >= 5 and ClientSettings.get("screenEffects") ~= false then
+		local flash = Instance.new("Frame")
+		flash.BackgroundColor3 = rarity.glow
+		flash.BackgroundTransparency = 0.35
+		flash.BorderSizePixel = 0
+		flash.Size = UDim2.fromScale(1, 1)
+		flash.ZIndex = 20
+		flash.Parent = shade
+		local fadeFlash = TweenService:Create(flash, TweenInfo.new(0.6), { BackgroundTransparency = 1 })
+		fadeFlash:Play()
+		fadeFlash.Completed:Once(function()
+			flash:Destroy()
+		end)
+	end
 
 	local started = os.clock()
 	local connection = RunService.RenderStepped:Connect(function(dt)
@@ -198,6 +235,14 @@ local function present(spec: Spec)
 		model:PivotTo(CFrame.Angles(0, turn, 0) * basePivot)
 		local bounce = math.sin((os.clock() - started) * 3) * 0.04
 		viewport.Position = UDim2.fromOffset(40, 60 + bounce * 60)
+		if aura then
+			local pulse = (math.sin((os.clock() - started) * 4) + 1) / 2
+			aura.Transparency = 0.1 + pulse * 0.4
+			local rainbow = aura:FindFirstChildOfClass("UIGradient")
+			if rainbow then
+				rainbow.Rotation = (rainbow.Rotation + dt * 90) % 360
+			end
+		end
 	end)
 	local duration = 2.2 + tier * 0.5
 	local closed = false
@@ -224,7 +269,7 @@ local function present(spec: Spec)
 	if tier >= 5 then
 		task.delay(0.5, function()
 			if not closed then
-				confetti(20)
+				confetti(math.floor(20 * particles))
 			end
 		end)
 	end

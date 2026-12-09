@@ -13,6 +13,13 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Gameplay = require(Shared:WaitForChild("Config"):WaitForChild("Gameplay"))
 local Tags = require(Shared:WaitForChild("Tags"))
+local Species = require(Shared:WaitForChild("Config"):WaitForChild("Species"))
+local Rarity = require(Shared:WaitForChild("Config"):WaitForChild("Rarity"))
+local ClientSettings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("ClientSettings"))
+local AudioManager = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioManager"))
+
+local VOICE_RADIUS = 60
+local MOOD_VOICE: { [string]: string } = { scared = "scared", happy = "happy", eat = "eat", curious = "idle", sleep = "sleep", hungry = "idle" }
 
 local RADIUS = Gameplay.Creature.VISUAL_RADIUS
 local STRETCH_SCALE = 1 / 60 -- растяжение на единицу вертикальной скорости
@@ -32,7 +39,7 @@ local MOOD_ICONS: { [string]: { text: string, color: Color3 } } = {
 }
 local ICON_DISTANCE = 70
 
-type Tracked = { body: BasePart, mesh: SpecialMesh, base: Vector3, owned: boolean, stretch: number, phase: number, eyes: { SpecialMesh }, nextBlink: number, rainbow: { BasePart }?, wobble: number, lastVy: number, icon: BillboardGui?, iconLabel: TextLabel?, iconMood: string? }
+type Tracked = { body: BasePart, mesh: SpecialMesh, base: Vector3, owned: boolean, stretch: number, phase: number, eyes: { SpecialMesh }, nextBlink: number, rainbow: { BasePart }?, wobble: number, lastVy: number, icon: BillboardGui?, iconLabel: TextLabel?, iconMood: string?, voicedMood: string?, nextIdleVoice: number }
 
 local CreatureVisualController = {
 	Name = "CreatureVisualController",
@@ -72,6 +79,32 @@ local function track(instance: Instance)
 		local jelly = instance:FindFirstChild("Jelly")
 		if jelly and jelly:IsA("BasePart") then
 			table.insert(rainbow, jelly)
+		end
+	end
+	-- Аура редкости в мире: Legendary — тёплое свечение; Mythic — свечение и искры цвета редкости.
+	local speciesDef = Species[instance:GetAttribute("SpeciesId") :: string]
+	local tier = if speciesDef then Rarity.get(speciesDef.rarity).order else 1
+	if tier >= 5 and body:FindFirstChild("RarityAura") == nil then
+		local rarityDef = Rarity.get((speciesDef :: any).rarity)
+		local light = Instance.new("PointLight")
+		light.Name = "RarityAura"
+		light.Color = rarityDef.glow
+		light.Range = if tier >= 6 then 14 else 9
+		light.Brightness = if tier >= 6 then 1.6 else 1
+		light.Parent = body
+		if tier >= 6 and ClientSettings.particleScale() > 0 then
+			local sparks = Instance.new("ParticleEmitter")
+			sparks.Name = "RarityAura"
+			sparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+			sparks.Color = ColorSequence.new(rarityDef.color, rarityDef.glow)
+			sparks.LightEmission = 1
+			sparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) })
+			sparks.Transparency = NumberSequence.new(0.2, 1)
+			sparks.Lifetime = NumberRange.new(1, 1.8)
+			sparks.Rate = 8 * ClientSettings.particleScale()
+			sparks.Speed = NumberRange.new(1, 2.5)
+			sparks.SpreadAngle = Vector2.new(180, 180)
+			sparks.Parent = body
 		end
 	end
 	tracked[instance] = {
@@ -178,6 +211,9 @@ local function update(dt: number)
 		local vy = body.AssemblyLinearVelocity.Y
 		if entry.lastVy < -8 and vy > entry.lastVy + 8 then
 			entry.wobble = math.min(1, -entry.lastVy / 30)
+			if (body.Position - origin).Magnitude < VOICE_RADIUS * 0.6 then
+				AudioManager.voice(model, "hop")
+			end
 		end
 		entry.lastVy = vy
 		entry.wobble = math.max(0, entry.wobble - dt * 1.6)
@@ -215,6 +251,23 @@ local function update(dt: number)
 		local sway = if mood == "happy" then math.sin(now * 3.5 + entry.phase) * 0.06 else 0
 		entry.mesh.Scale = entry.base * Vector3.new(1 - s * 0.5 + sway, 1 + s, 1 - s * 0.5 - sway)
 		setIcon(model, entry, mood, (body.Position - origin).Magnitude)
+		-- Голос: при смене настроения и изредка «просто так» (только рядом с игроком).
+		if (body.Position - origin).Magnitude < VOICE_RADIUS then
+			if mood ~= entry.voicedMood then
+				entry.voicedMood = mood
+				local kind = if mood then MOOD_VOICE[mood] else nil
+				if kind then
+					AudioManager.voice(model, kind)
+				end
+			elseif now > entry.nextIdleVoice then
+				entry.nextIdleVoice = now + 8 + math.random() * 14
+				AudioManager.voice(model, if mood == "sleep" then "sleep" else "idle")
+			end
+			local attractAttr = model:GetAttribute("Attract")
+			if type(attractAttr) == "number" and attractAttr > 0 then
+				AudioManager.voice(model, if model:GetAttribute("Resist") == true then "angry" else "attracted")
+			end
+		end
 		-- Радужный вариант: цвет плавно переливается.
 		if entry.rainbow then
 			for index, part in entry.rainbow do
@@ -241,7 +294,39 @@ local function update(dt: number)
 	end
 end
 
+-- «Редкий рядом»: Legendary и Mythic в диких землях — звук и уведомление, один раз на существо.
+local RARE_RADIUS = 90
+local alerted: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local function checkRare()
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root == nil then
+		return
+	end
+	for model, entry in tracked do
+		if alerted[model] or model:GetAttribute("State") ~= "Wild" then
+			continue
+		end
+		local def = Species[model:GetAttribute("SpeciesId") :: string]
+		if def == nil or Rarity.get(def.rarity).order < 5 then
+			continue
+		end
+		if (entry.body.Position - root.Position).Magnitude < RARE_RADIUS then
+			alerted[model] = true
+			AudioManager.sting("rare_nearby")
+			local Hud = require(script.Parent:WaitForChild("HudController")) :: any
+			Hud:Toast("discovery", `A {def.rarity} Mellow is nearby: {def.displayName}!`)
+		end
+	end
+end
+
 function CreatureVisualController.Start(_self)
+	task.spawn(function()
+		while true do
+			task.wait(1.5)
+			checkRare()
+		end
+	end)
 	for _, instance in CollectionService:GetTagged(Tags.CREATURE) do
 		track(instance)
 	end

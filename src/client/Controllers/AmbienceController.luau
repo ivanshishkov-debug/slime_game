@@ -10,6 +10,8 @@ local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
+local AudioManager = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioManager"))
+
 local CHECK_INTERVAL = 0.5
 local BLEND = TweenInfo.new(2.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 
@@ -86,6 +88,10 @@ function AmbienceController.Start(_self)
 				if zone ~= current then
 					current = zone
 					apply(zone)
+					-- Музыка и фон локации (AudioManager: плавные переходы).
+					local audioZone = if zone == "meadow" then "mossmeadow" else zone
+					AudioManager.setMusic(audioZone)
+					AudioManager.setAmbient(audioZone)
 				end
 			end
 		end

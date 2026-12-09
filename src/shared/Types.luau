@@ -26,6 +26,7 @@ export type SpeciesDef = {
 	resist: number, -- 1..7: нужная мощность пылесоса (Logic/Suction)
 	rarity: string, -- Config/Rarity: частота появления и оформление
 	description: string?, -- описание для Mellowdex
+	habitat: string?, -- id места обитания в зоне (Zones.habitats); nil — вся зона
 	color: Color3,
 }
 
@@ -55,6 +56,13 @@ export type UpgradeDef = {
 	requires: UpgradeRequirement?,
 }
 
+export type HabitatDef = {
+	displayName: string,
+	center: Vector3, -- XZ на карте (Y не важен)
+	radius: number,
+	minRadius: number?, -- кольцо (склоны вулкана)
+}
+
 export type ZoneDef = {
 	id: string,
 	displayName: string,
@@ -63,6 +71,7 @@ export type ZoneDef = {
 	foods: { string }, -- id еды, которая появляется в зоне
 	foodBudget: number,
 	resistCap: number?, -- потолок resist в зоне (редкие варианты не требуют пылесос сильнее)
+	habitats: { [string]: HabitatDef }?, -- места обитания видов (Species.habitat): точка и радиус на карте
 }
 
 export type ChordDef = {
@@ -106,7 +115,9 @@ export type PlayerData = {
 	guideStep: number,
 	rebirths: number,
 	stats: { caught: number, sold: number, earned: number, requests: number },
-	settings: { music: number, sfx: number },
+	settings: { [string]: any }, -- Config/Settings
+	redeemedCodes: { [string]: boolean },
+	newsSeen: number,
 }
 
 return {}

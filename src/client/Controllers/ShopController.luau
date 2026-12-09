@@ -29,17 +29,20 @@ local Showcase = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("S
 local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
 local DataController = require(script.Parent.DataController)
 local AimController = require(script.Parent.AimController)
+local Widgets = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Widgets"))
+local AudioManager = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioManager"))
 
 local C = Theme.COLORS
-local TABS = { "Vacuums", "Skins", "Ranch", "Gear", "Zone", "Orders", "Prices", "Rebirth" }
+-- Разделы: модели пылесосов, скины, улучшения (ранч, снаряжение, земли), особое (капсулы, перерождение), заказы, цены.
+local TABS = { "Vacuums", "Skins", "Upgrades", "Special", "Orders", "Prices" }
+local TAB_LABELS: { [string]: string } = { Vacuums = "Vacuum Models", Skins = "Vacuum Skins", Upgrades = "Upgrades", Special = "Special Items", Orders = "Orders", Prices = "Prices" }
+local UPGRADE_ORDER: { [string]: number } = { Ranch = 1, Gear = 2, Zone = 3 }
 local TAB_COLORS: { [string]: Color3 } = {
-	Ranch = C.green,
 	Vacuums = C.blue,
 	Skins = C.purple,
-	Gear = C.pink,
-	Zone = C.purple,
+	Upgrades = C.green,
+	Special = C.yellow,
 	Orders = C.pink,
-	Rebirth = C.yellow,
 	Prices = C.yellow,
 }
 local UNLOCK_REASON = "Shop"
@@ -73,8 +76,10 @@ local function buy(def: any)
 		return
 	end
 	busy = true
-	Net.invokeServer("ShopPurchase", def.id, if def.perCorral then selectedCorral else 0)
+	local result = Net.invokeServer("ShopPurchase", def.id, if def.perCorral then selectedCorral else 0)
 	busy = false
+	local ok = result == true or (type(result) == "table" and result.ok == true)
+	AudioManager.play(if ok then "purchase" else "not_enough")
 	render()
 end
 
@@ -285,6 +290,9 @@ local function vacuumAction(action: string, id: string)
 	busy = false
 	if type(result) == "table" and not result.ok and result.reason then
 		Theme.pop(window)
+		AudioManager.play("not_enough")
+	elseif type(result) == "table" and result.ok then
+		AudioManager.play(if action == "buy" then "purchase" else "equip")
 	end
 	render()
 end
@@ -352,6 +360,11 @@ local function skinAction(action: string, id: string?)
 	busy = true
 	local result = Net.invokeServer("SkinAction", action, id)
 	busy = false
+	if type(result) == "table" and not result.ok then
+		AudioManager.play("not_enough")
+	elseif action == "equip" then
+		AudioManager.play("equip")
+	end
 	if action == "open" and type(result) == "table" and result.ok then
 		local skin = VacuumSkins.get(result.skinId)
 		local data = DataController:Get()
@@ -452,7 +465,7 @@ render = function()
 	end
 
 	clear(corralRow)
-	corralRow.Visible = activeTab == "Ranch"
+	corralRow.Visible = activeTab == "Upgrades"
 	selectedCorral = math.clamp(selectedCorral, 1, #data.ranch.corrals)
 	if corralRow.Visible then
 		Theme.label(corralRow, "Corral:", 16, { Size = UDim2.fromOffset(64, 34), LayoutOrder = 0 })
@@ -471,14 +484,15 @@ render = function()
 	list.Size = UDim2.new(1, 0, 1, if corralRow.Visible then -98 else -56)
 
 	clear(list)
-	grid.CellSize = if activeTab == "Rebirth" then UDim2.new(1, -8, 0, 210)
+	grid.CellSize = if activeTab == "Special" then UDim2.new(1, -8, 0, 210)
 		elseif activeTab == "Vacuums" then UDim2.new(0.5, -8, 0, 196)
 		elseif activeTab == "Skins" then UDim2.new(0.25, -8, 0, 196)
 		else UDim2.new(0.5, -8, 0, 118)
-	if activeTab ~= "Rebirth" then
+	if activeTab ~= "Special" then
 		rebirthArmed = false
 	end
-	if activeTab == "Rebirth" then
+	if activeTab == "Special" then
+		capsuleCard(data)
 		rebirthCard(data)
 		return
 	end
@@ -523,12 +537,11 @@ render = function()
 	end
 	local defs = {}
 	for _, def in Upgrades do
-		if def.category == activeTab then
-			table.insert(defs, def)
-		end
+		table.insert(defs, def)
 	end
 	table.sort(defs, function(a, b)
-		return a.cost < b.cost
+		local ca, cb = UPGRADE_ORDER[a.category] or 9, UPGRADE_ORDER[b.category] or 9
+		return if ca == cb then a.cost < b.cost else ca < cb
 	end)
 	for order, def in defs do
 		upgradeCard(def, data, order)
@@ -556,7 +569,7 @@ local function build()
 	tabLayout.Parent = tabRow
 	tabRow.Parent = body
 	for order, name in TABS do
-		local tab = Theme.button(tabRow, name, C.panelDark, {
+		local tab = Theme.button(tabRow, TAB_LABELS[name] or name, C.panelDark, {
 			Name = name,
 			Size = UDim2.new(1 / #TABS, -5, 1, 0),
 			LayoutOrder = order,
@@ -606,15 +619,23 @@ function ShopController.Open(_self, tab: string?)
 	if tab then
 		activeTab = tab
 	end
-	window.Visible = true
-	Theme.pop(window, 0.9)
+	if window.Visible then
+		render()
+		return
+	end
+	Widgets.openWindow(window)
 	AimController:PushCursorUnlock(UNLOCK_REASON)
+	AudioManager.pushMusic("shop")
 	render()
 end
 
 function ShopController.Close(_self)
-	window.Visible = false
+	if not window.Visible then
+		return
+	end
+	Widgets.closeWindow(window)
 	AimController:PopCursorUnlock(UNLOCK_REASON)
+	AudioManager.popMusic("shop")
 end
 
 function ShopController.Toggle(_self)

@@ -1,0 +1,57 @@
+--!strict
+--[[
+	Новости (окно News). Добавить новость — новая запись сверху с бо́льшим id; интерфейс не меняется.
+	banner — что показать вместо картинки: { kind = "creature", id } | { kind = "vacuum", id, skin } | { kind = "color", color }.
+	Пока нет онлайн-ленты, записи хранятся здесь (локально).
+]]
+
+export type NewsItem = {
+	id: number,
+	date: string, -- "YYYY-MM-DD"
+	category: string, -- "Update" | "Creatures" | "Event" | "Tips"
+	title: string,
+	summary: string,
+	body: string,
+	banner: { kind: string, id: string?, skin: string?, color: Color3? },
+}
+
+local News: { NewsItem } = {
+	{
+		id = 4,
+		date = "2026-12-09",
+		category = "Update",
+		title = "Gloomwood & Ember Reach come alive",
+		summary = "13 new Mellows, hidden habitats and a Mythic in each land.",
+		body = "Gloomwood now hosts eight species: from sleepy Duskmotes on the forest floor to the shy Veilshade that rises from the Moonpool at night. Somewhere behind a wall of crystals sleeps Aurelith, the living geode.\n\nEmber Reach has its own ecosystem too: Cinderpups on the flats, Ashlings in the ash forest, Magmallows by the lava pools and Scorchwings gliding around the volcano. Look behind the volcano for the Caldera Ledge.\n\nEach Mellow lives in its own habitat — check the Mellowdex to see where.",
+		banner = { kind = "creature", id = "aurelith" },
+	},
+	{
+		id = 3,
+		date = "2026-12-09",
+		category = "Update",
+		title = "Vacuums are here",
+		summary = "Seven vacuum models replace the wand. Stronger models catch tougher Mellows.",
+		body = "Every model has its own power, tank size, suction speed and range. Jumpy and fast Mellows need a stronger vacuum: the Aether Relic catches everything in Mossmeadow and opens the way to Gloomwood.\n\nThe aim locks onto the closest Mellow you can actually catch. Red outline means it is too strong for your vacuum.",
+		banner = { kind = "vacuum", id = "aether", skin = "golden_relic" },
+	},
+	{
+		id = 2,
+		date = "2026-12-09",
+		category = "Event",
+		title = "Skin Capsules",
+		summary = "19 vacuum skins from Common to Mythic. Duplicates give Sparks back.",
+		body = "Open capsules in the Shop to unlock skins. Any skin fits any vacuum. Browse your Skin Collection to compare looks on every model before equipping.",
+		banner = { kind = "vacuum", id = "singularity", skin = "cosmic_void" },
+	},
+	{
+		id = 1,
+		date = "2026-12-08",
+		category = "Tips",
+		title = "Moods of a Mellow",
+		summary = "Watch the little icons: scared, curious, hungry, happy, sleepy.",
+		body = "Mellows react to you and to their surroundings. Hungry ones droop and look for food, fed ones get happy and drop resources, and at night most of them fall asleep. Sneak up quietly — a scared Mellow runs away.",
+		banner = { kind = "creature", id = "mossbun" },
+	},
+}
+
+return News

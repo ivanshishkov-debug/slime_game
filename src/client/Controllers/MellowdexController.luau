@@ -18,6 +18,9 @@ local Variants = require(Config:WaitForChild("Variants"))
 local Vacuums = require(Config:WaitForChild("Vacuums"))
 
 local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
+local Preview3D = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Preview3D"))
+local Widgets = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Widgets"))
+local CreatureModels = require(Shared:WaitForChild("Visual"):WaitForChild("CreatureModels"))
 local DataController = require(script.Parent.DataController)
 local AimController = require(script.Parent.AimController)
 
@@ -36,6 +39,10 @@ local list: ScrollingFrame
 local grid: UIGridLayout
 local tabRow: Frame
 local activeTab = "Mellows"
+local detail: Frame
+local preview: Preview3D.View
+local selectedSpecies: string? = nil
+local render: () -> ()
 
 local function names(ids: { string }): string
 	local result = {}
@@ -76,6 +83,20 @@ local function card(def: any, entry: any, order: number)
 	local caught = entry ~= nil and entry.caught == true
 	local rarity = Rarity.get(def.rarity)
 	local panel = Theme.panel(list, if caught then C.card else C.panelDark, { LayoutOrder = order })
+	-- Клик — подробности справа (3D, место обитания).
+	local hit = Instance.new("TextButton")
+	hit.Text = ""
+	hit.BackgroundTransparency = 1
+	hit.Size = UDim2.fromScale(1, 1)
+	hit.ZIndex = 5
+	hit.Parent = panel
+	hit.Activated:Connect(function()
+		selectedSpecies = def.id
+		render()
+	end)
+	if selectedSpecies == def.id then
+		panel.BackgroundColor3 = Theme.darker(rarity.color, 0.6)
+	end
 	-- Редкость видна и у непойманных: рамка и плашка её цвета.
 	Theme.stroke(panel, if caught then 3 else 2, rarity.color)
 	local tag = Theme.panel(panel, rarity.color, {
@@ -208,7 +229,46 @@ local function placeCard(zoneId: string, data: any, order: number): (number, num
 	return (if open then 1 else 0), 1
 end
 
-local render: () -> ()
+local function renderDetail(def: any, entry: any)
+	for _, child in detail:GetChildren() do
+		if child:IsA("GuiObject") and child.Name ~= "Preview3D" then
+			child:Destroy()
+		end
+	end
+	local caught = entry ~= nil and entry.caught == true
+	preview:setSilhouette(not caught)
+	preview:setModel(CreatureModels.get(def.id), def.rarity)
+	Theme.label(detail, if caught then def.displayName else "???", 24, {
+		FontFace = Theme.FONT_HEAVY,
+		Position = UDim2.new(0, 0, 0.55, 6),
+		Size = UDim2.new(1, -100, 0, 28),
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	Widgets.rarityTag(detail, def.rarity, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0.55, 10), Size = UDim2.fromOffset(96, 22) })
+	local zone = Zones[def.zoneId]
+	local habitat = if def.habitat and zone and zone.habitats then zone.habitats[def.habitat] else nil
+	local where = `{if zone then zone.displayName else def.zoneId}{if habitat then " · " .. habitat.displayName else ""}{if def.nightOnly then " · night only" else ""}`
+	local lines = { `Habitat: {where}` }
+	if caught then
+		local food = Items[def.favoriteFood]
+		local resource = Items[def.resourceId]
+		table.insert(lines, def.description or "")
+		table.insert(lines, `Favorite food: {if food then food.displayName else def.favoriteFood} ({def.diet})`)
+		table.insert(lines, `Produces: {if resource then resource.displayName else def.resourceId}`)
+		table.insert(lines, `Caught: {entry.count or 1}   ·   {def.temperament}, {wildHabit(def)}`)
+	else
+		table.insert(lines, "Catch it to learn what it eats and produces.")
+	end
+	Theme.label(detail, table.concat(lines, "\n"), 14, {
+		Position = UDim2.new(0, 0, 0.55, 40),
+		Size = UDim2.new(1, 0, 0.45, -40),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextWrapped = true,
+		TextColor3 = MUTED,
+	})
+end
+
 render = function()
 	local data = DataController:Get()
 	if data == nil or not window.Visible then
@@ -224,6 +284,8 @@ render = function()
 			Theme.setButton(tab, nil, if tab.Name == activeTab then C.purple else C.panelDark)
 		end
 	end
+	detail.Visible = activeTab ~= "Places"
+	list.Size = UDim2.new(if activeTab == "Places" then 1 else 0.56, 0, 1, -44)
 	if activeTab == "Places" then
 		grid.CellSize = UDim2.new(1, -8, 0, 128)
 		local opened = 0
@@ -233,7 +295,7 @@ render = function()
 		progress.Text = `Places open {opened} / {#PLACES}`
 		return
 	end
-	grid.CellSize = UDim2.new(0.5, -8, 0, 214)
+	grid.CellSize = UDim2.new(1, -8, 0, 214)
 	local total, caughtCount = 0, 0
 	for order, def in sortedSpecies() do
 		local entry = data.mellowdex[def.id]
@@ -245,6 +307,11 @@ render = function()
 		card(def, entry, order)
 	end
 	progress.Text = `Caught {caughtCount} / {total}`
+	local species = sortedSpecies()
+	local chosen = selectedSpecies and Species[selectedSpecies] or species[1]
+	if chosen then
+		renderDetail(chosen, data.mellowdex[chosen.id])
+	end
 end
 
 local function build()
@@ -283,7 +350,7 @@ local function build()
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
 	list.Position = UDim2.fromOffset(0, 44)
-	list.Size = UDim2.new(1, 0, 1, -44)
+	list.Size = UDim2.new(0.56, 0, 1, -44)
 	list.ScrollBarThickness = 8
 	list.ScrollBarImageColor3 = C.muted
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
@@ -299,6 +366,19 @@ local function build()
 	pad.PaddingRight = UDim.new(0, 10)
 	pad.Parent = list
 	list.Parent = body
+
+	detail = Instance.new("Frame")
+	detail.Name = "Detail"
+	detail.BackgroundTransparency = 1
+	detail.AnchorPoint = Vector2.new(1, 0)
+	detail.Position = UDim2.new(1, 0, 0, 44)
+	detail.Size = UDim2.new(0.42, 0, 1, -44)
+	detail.Parent = body
+	preview = Preview3D.new(detail, { Size = UDim2.fromScale(1, 0.55) })
+	local limit = window:FindFirstChildOfClass("UISizeConstraint")
+	if limit then
+		limit.MaxSize = Vector2.new(980, 600)
+	end
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 end

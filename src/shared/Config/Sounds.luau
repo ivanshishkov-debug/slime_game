@@ -1,9 +1,10 @@
 --!strict
 --[[
-	Звуковые события (AUDIO.md). Один ID на событие + вариации высоты (pitch) — чтобы не звучало одинаково.
-	group — SoundGroup: "SFX" | "UI" | "Music" | "Ambience" (громкость из настроек игрока).
-	Сейчас часть событий использует встроенные звуки клиента (rbxasset://) с изменённой высотой —
-	это временная замена до подбора лицензированных звуков из Creator Store (список требований — AUDIO.md).
+	Звуки игры (AUDIO.md). Все ID — из лицензионных библиотек Roblox: APMOfficial (музыка и SFX APM,
+	разрешены в играх Roblox) и аккаунт Roblox (UI-звуки, SFX). Встроенные rbxasset:// — звуки клиента.
+	Для длинных клипов задан region {start, length} (PlaybackRegion) или regions — случайный из списка.
+
+	Категории (SoundGroup): Music, Ambient, Creature, SFX, UI — все под Master (настройки громкости).
 ]]
 
 export type SoundDef = {
@@ -13,31 +14,112 @@ export type SoundDef = {
 	group: string,
 	looped: boolean?,
 	rolloff: number?, -- RollOffMaxDistance для звуков в мире
+	region: { number }?, -- {start, length}, с
+	regions: { { number } }?, -- случайный отрезок
+	maxInstances: number?, -- одновременно (по умолчанию 3)
 }
 
-local WIND = "rbxasset://sounds/action_falling.ogg"
-local SWOOSH = "rbxasset://sounds/action_swim.mp3"
-local PLOP = "rbxasset://sounds/impact_water.mp3"
-local THUD = "rbxasset://sounds/action_jump_land.mp3"
-local CLICK = "rbxasset://sounds/volume_slider.ogg"
-local HOP = "rbxasset://sounds/action_jump.mp3"
+local function rbx(id: number): string
+	return `rbxassetid://{id}`
+end
+
+local CREATURES = rbx(1847371027) -- APM «Cute Little Creatures C» (63 с) — нарезка на писки
+local CREATURES_B = rbx(1847370971) -- «Cute Little Creatures B» (22 с)
 
 local Sounds: { [string]: SoundDef } = {
-	vacuum_on = { id = SWOOSH, volume = 0.35, pitch = { 1.5, 1.6 }, group = "SFX", rolloff = 60 },
-	vacuum_loop = { id = WIND, volume = 0.0, pitch = { 1.6, 1.6 }, group = "SFX", looped = true, rolloff = 60 },
-	vacuum_off = { id = SWOOSH, volume = 0.25, pitch = { 0.8, 0.85 }, group = "SFX", rolloff = 60 },
-	vacuum_strain = { id = WIND, volume = 0.0, pitch = { 0.7, 0.7 }, group = "SFX", looped = true, rolloff = 60 },
-	suck_item = { id = PLOP, volume = 0.45, pitch = { 1.7, 2.0 }, group = "SFX", rolloff = 70 },
-	suck_small = { id = PLOP, volume = 0.55, pitch = { 1.3, 1.5 }, group = "SFX", rolloff = 80 },
-	suck_big = { id = PLOP, volume = 0.65, pitch = { 0.85, 1.0 }, group = "SFX", rolloff = 90 },
-	capture_pop = { id = HOP, volume = 0.35, pitch = { 1.6, 1.8 }, group = "SFX", rolloff = 70 },
-	tank_full = { id = THUD, volume = 0.6, pitch = { 0.7, 0.75 }, group = "SFX" },
-	too_strong = { id = THUD, volume = 0.45, pitch = { 1.2, 1.3 }, group = "SFX" },
-	equip = { id = SWOOSH, volume = 0.3, pitch = { 1.9, 2.0 }, group = "SFX" },
-	ui_click = { id = CLICK, volume = 0.5, pitch = { 1.0, 1.1 }, group = "UI" },
-	ui_open = { id = SWOOSH, volume = 0.25, pitch = { 2.2, 2.3 }, group = "UI" },
-	rarity_reveal = { id = HOP, volume = 0.5, pitch = { 0.9, 0.9 }, group = "UI" },
-	rarity_high = { id = PLOP, volume = 0.6, pitch = { 0.6, 0.6 }, group = "UI" },
+	-- ===== Пылесос =====
+	vacuum_on = { id = rbx(1837465514), volume = 0.4, pitch = { 1.05, 1.1 }, group = "SFX", rolloff = 70, region = { 0, 0.9 } },
+	vacuum_loop = { id = rbx(1842359866), volume = 0, pitch = { 1.3, 1.3 }, group = "SFX", looped = true, rolloff = 60 },
+	vacuum_strain = { id = rbx(1842359866), volume = 0, pitch = { 0.7, 0.7 }, group = "SFX", looped = true, rolloff = 60 },
+	vacuum_off = { id = rbx(1841310199), volume = 0.3, pitch = { 1.2, 1.25 }, group = "SFX", rolloff = 60, region = { 0, 1.2 } },
+	suck_item = { id = rbx(15675055424), volume = 0.5, pitch = { 1.4, 1.6 }, group = "SFX", rolloff = 70 },
+	suck_small = { id = rbx(17208204604), volume = 0.6, pitch = { 1.0, 1.2 }, group = "SFX", rolloff = 80 },
+	suck_big = { id = rbx(17208204604), volume = 0.7, pitch = { 0.6, 0.72 }, group = "SFX", rolloff = 90 },
+	capture_pop = { id = rbx(15675055424), volume = 0.45, pitch = { 1.0, 1.15 }, group = "SFX", rolloff = 70 },
+	release = { id = rbx(12222152), volume = 0.45, pitch = { 1.1, 1.3 }, group = "SFX", rolloff = 70 },
+	tank_full = { id = rbx(1847237754), volume = 0.5, pitch = { 1, 1 }, group = "SFX", region = { 0, 0.9 } },
+	too_strong = { id = rbx(1846547376), volume = 0.45, pitch = { 1, 1.05 }, group = "SFX", region = { 0, 1.2 } },
+	equip = { id = rbx(15674975792), volume = 0.35, pitch = { 1.1, 1.2 }, group = "SFX" },
+	pickup = { id = rbx(17208319162), volume = 0.45, pitch = { 0.95, 1.1 }, group = "SFX" },
+	jump = { id = "rbxasset://sounds/action_jump.mp3", volume = 0.25, pitch = { 1.1, 1.25 }, group = "SFX" },
+
+	-- ===== Интерфейс =====
+	ui_hover = { id = rbx(10066931761), volume = 0.25, pitch = { 1, 1.05 }, group = "UI", maxInstances = 1 },
+	ui_click = { id = rbx(15675059323), volume = 0.5, pitch = { 1, 1.05 }, group = "UI", maxInstances = 2 },
+	ui_tab = { id = rbx(15675032796), volume = 0.45, pitch = { 1, 1.08 }, group = "UI", maxInstances = 2 },
+	ui_open = { id = rbx(15675028888), volume = 0.35, pitch = { 1.05, 1.1 }, group = "UI", maxInstances = 1 },
+	ui_close = { id = rbx(15675081158), volume = 0.35, pitch = { 1, 1.05 }, group = "UI", maxInstances = 1 },
+	ui_error = { id = rbx(1846547376), volume = 0.4, pitch = { 1.3, 1.3 }, group = "UI", region = { 0, 0.7 }, maxInstances = 1 },
+	purchase = { id = rbx(10066947742), volume = 0.55, pitch = { 1, 1 }, group = "UI" },
+	not_enough = { id = rbx(1846547376), volume = 0.4, pitch = { 1.5, 1.5 }, group = "UI", region = { 0, 0.6 } },
+	reward = { id = rbx(1839901345), volume = 0.5, pitch = { 1, 1 }, group = "UI", region = { 0, 3 } },
+	unlock = { id = rbx(1840525342), volume = 0.45, pitch = { 1, 1 }, group = "UI", region = { 0, 3.5 } },
+	code_ok = { id = rbx(1844584698), volume = 0.5, pitch = { 1, 1 }, group = "UI" },
+
+	-- ===== Получение и редкость (по уровню выразительности) =====
+	rarity_common = { id = rbx(15675055424), volume = 0.5, pitch = { 1.1, 1.1 }, group = "UI" },
+	rarity_uncommon = { id = rbx(1839901345), volume = 0.4, pitch = { 1.1, 1.1 }, group = "UI", region = { 0, 1.6 } },
+	rarity_rare = { id = rbx(1840525342), volume = 0.45, pitch = { 1, 1 }, group = "UI", region = { 0, 3 } },
+	rarity_epic = { id = rbx(1845411858), volume = 0.5, pitch = { 1, 1 }, group = "UI" },
+	rarity_legendary = { id = rbx(1836473422), volume = 0.5, pitch = { 1, 1 }, group = "UI" },
+	rarity_mythic = { id = rbx(1836473398), volume = 0.55, pitch = { 1, 1 }, group = "UI" },
+	rare_nearby = { id = rbx(9038559150), volume = 0.4, pitch = { 1, 1 }, group = "UI", region = { 0, 4 } },
+	zone_unlock = { id = rbx(9044820101), volume = 0.5, pitch = { 1, 1 }, group = "UI" },
+
+	-- ===== Голоса существ (отрезки APM «Cute Little Creatures»; высота — по размеру вида) =====
+	voice_idle = { id = CREATURES, volume = 0.45, pitch = { 0.95, 1.05 }, group = "Creature", rolloff = 55, regions = { { 2.1, 0.7 }, { 9.4, 0.6 }, { 17.8, 0.8 }, { 26.2, 0.7 } }, maxInstances = 4 },
+	voice_happy = { id = CREATURES, volume = 0.5, pitch = { 1.1, 1.2 }, group = "Creature", rolloff = 55, regions = { { 33.5, 0.9 }, { 41.2, 0.8 } }, maxInstances = 3 },
+	voice_scared = { id = CREATURES_B, volume = 0.5, pitch = { 1.25, 1.35 }, group = "Creature", rolloff = 55, regions = { { 3.2, 0.5 }, { 11.6, 0.5 } }, maxInstances = 3 },
+	voice_angry = { id = CREATURES_B, volume = 0.5, pitch = { 0.7, 0.8 }, group = "Creature", rolloff = 55, regions = { { 6.4, 0.7 }, { 15.1, 0.7 } }, maxInstances = 2 },
+	voice_eat = { id = rbx(1841185923), volume = 0.4, pitch = { 1.1, 1.3 }, group = "Creature", rolloff = 45, region = { 0, 1.1 }, maxInstances = 3 },
+	voice_attracted = { id = CREATURES_B, volume = 0.5, pitch = { 1.4, 1.5 }, group = "Creature", rolloff = 50, regions = { { 18.3, 0.6 } }, maxInstances = 2 },
+	voice_sleep = { id = CREATURES, volume = 0.3, pitch = { 0.6, 0.65 }, group = "Creature", rolloff = 35, regions = { { 48.5, 1.2 } }, maxInstances = 2 },
+	creature_hop = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.18, pitch = { 1.4, 1.8 }, group = "Creature", rolloff = 40, maxInstances = 4 },
 }
 
-return table.freeze(Sounds)
+-- ===== Музыка: плейлисты по контексту (случайный трек, без повтора подряд, плавный переход) =====
+export type Track = { id: string, volume: number }
+local function track(id: number, volume: number?): Track
+	return { id = rbx(id), volume = volume or 0.35 }
+end
+local Music: { [string]: { Track } } = {
+	menu = { track(9046598930), track(127049229667267) }, -- Watching the Garden Grow, Whimsical Walk
+	mossmeadow = { track(9042587470), track(1848349450), track(1845208804), track(130182237855242) }, -- Spring Meadow(s), Landscape Garden, Pastures Green
+	gloomwood = { track(1837211641), track(1839883317), track(9039581164, 0.3) }, -- The Enchanted Forest, Mystical Nature, Forest Light
+	ember = { track(1836031777), track(9045937895, 0.3), track(1836855069) }, -- Volcano, Volcanoes On Mars (underscore), Blue Volcano
+	shop = { track(1842071889, 0.3), track(9046599262, 0.3) }, -- Whimsical Carousel, Pizzicato Spritz
+}
+
+-- ===== Фон локаций: 2D-подложка + точечные источники в мире (3D) =====
+export type AmbientLayer = { id: string, volume: number, pitch: number? }
+export type AmbientEmitter = { id: string, volume: number, at: Vector3, range: number }
+local Ambient: { [string]: { layers: { AmbientLayer }, emitters: { AmbientEmitter } } } = {
+	mossmeadow = {
+		layers = { { id = rbx(1840482193), volume = 0.12 } }, -- APM «Rain Forest»: птицы и листва
+		emitters = {
+			{ id = rbx(1843285048), volume = 0.3, at = Vector3.new(-340, 2, 20), range = 60 }, -- ручей, верх (APM Waterfall)
+			{ id = rbx(1843285048), volume = 0.3, at = Vector3.new(-255, 2, 160), range = 60 }, -- ручей, низ
+			{ id = rbx(1843285048), volume = 0.3, at = Vector3.new(-280, 2, 264), range = 70 }, -- пруд
+		},
+	},
+	gloomwood = {
+		layers = { { id = rbx(1837463526), volume = 0.18 } }, -- APM Ethereal Drone
+		emitters = {
+			{ id = rbx(1843343924), volume = 0.35, at = Vector3.new(70, 2, -520), range = 60 }, -- Лунный пруд
+			{ id = rbx(1838853206), volume = 0.15, at = Vector3.new(-95, 6, -465), range = 50 }, -- поляна фонарей (Aquarium Celesta)
+		},
+	},
+	ember = {
+		layers = { { id = rbx(1844214992), volume = 0.14, pitch = 0.9 } }, -- APM Molten Lava
+		emitters = {
+			{ id = rbx(1844214992), volume = 0.4, at = Vector3.new(620, 2, 55), range = 70 }, -- лавовые поля
+			{ id = rbx(1844214992), volume = 0.35, at = Vector3.new(682, 60, -95), range = 110 }, -- вулкан
+		},
+	},
+}
+
+return {
+	sfx = table.freeze(Sounds),
+	music = table.freeze(Music),
+	ambient = table.freeze(Ambient),
+}

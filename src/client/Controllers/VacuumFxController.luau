@@ -28,6 +28,8 @@ local Net = require(Shared:WaitForChild("Net"))
 local Tags = require(Shared:WaitForChild("Tags"))
 
 local Sfx = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("Sfx"))
+local AudioManager = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioManager"))
+local ClientSettings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("ClientSettings"))
 local WandController = require(script.Parent.WandController)
 local DataController = require(script.Parent.DataController)
 
@@ -285,8 +287,9 @@ local function updateMine(dt: number, now: number)
 
 	-- Поток частиц и свет в насадке.
 	local flowColor = if resisting or full then RED else rig.glow
-	inflowDust.Rate = if active and not full then 70 else 0
-	inflowAir.Rate = if active and not full then 26 else 0
+	local particleScale = ClientSettings.particleScale()
+	inflowDust.Rate = if active and not full then 70 * particleScale else 0
+	inflowAir.Rate = if active and not full then 26 * particleScale else 0
 	inflowDust.Color = ColorSequence.new(flowColor)
 	mouthLight.Color = flowColor
 	mouthLight.Brightness += ((if active then 1.2 + s.progress * 2 else 0) - mouthLight.Brightness) * math.min(1, dt * 10)
@@ -318,11 +321,14 @@ local function updateMine(dt: number, now: number)
 	local bob = CFrame.new(0, math.sin(now * 2.1) * 0.025, 0) * CFrame.Angles(math.sin(now * 1.3) * 0.015, 0, 0)
 	local vibration = CFrame.identity
 	if active then
-		local amp = 0.012 + strainShake * 0.05 + (if full then 0.03 else 0)
+		local amp = (0.012 + strainShake * 0.05 + (if full then 0.03 else 0)) * (if ClientSettings.motion() then 1 else 0.15)
 		vibration = CFrame.new(random:NextNumber(-amp, amp), random:NextNumber(-amp, amp), random:NextNumber(-amp, amp))
 			* CFrame.new(0, 0.04, 0.05) * CFrame.Angles(math.rad(6), 0, 0) -- рабочая стойка: чуть приподнят
 	end
 	recoil = math.max(0, recoil - dt * 4)
+	if not ClientSettings.motion() then
+		recoil *= 0.3
+	end
 	local kick = CFrame.new(0, 0, recoil * 0.35) * CFrame.Angles(math.rad(recoil * 14), 0, 0)
 	rig.weld.C0 = equipOffset * bob * vibration * kick
 
@@ -436,7 +442,7 @@ local function flash(at: Vector3, color: Color3, big: boolean)
 	sparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) })
 	sparks.Rate = 0
 	sparks.Parent = orb
-	sparks:Emit(if big then 26 else 14)
+	sparks:Emit(math.floor((if big then 26 else 14) * ClientSettings.particleScale()))
 	task.delay(0.7, function()
 		orb:Destroy()
 	end)
@@ -465,6 +471,9 @@ local function onSuck(userId: number, id: string, from: Vector3)
 	local mouth = mouthOf(userId)
 	local source = findTarget(id)
 	local isCreature = source ~= nil and source:GetAttribute("CreatureId") ~= nil
+	if isCreature and source and source:IsA("Model") then
+		AudioManager.voice(source, "scared") -- писк в момент захвата
+	end
 	local clone: Instance? = nil
 	if source then
 		local ok, result = pcall(function()
@@ -558,13 +567,6 @@ function VacuumFxController.Start(_self)
 		end
 	end)
 
-	DataController:Observe("settings", function(settings)
-		if type(settings) == "table" then
-			Sfx.setVolume("SFX", (settings :: any).sfx or 0.8)
-			Sfx.setVolume("UI", (settings :: any).sfx or 0.8)
-			Sfx.setVolume("Music", (settings :: any).music or 0.5)
-		end
-	end)
 
 	RunService.RenderStepped:Connect(function(dt)
 		local now = os.clock()

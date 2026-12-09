@@ -22,7 +22,7 @@ local Types = require(Shared.Types)
 local Tags = require(Shared.Tags)
 local Signal = require(Shared.Util.Signal)
 
-local CreatureModels = require(script.Parent.Parent.Assets.CreatureModels)
+local CreatureModels = require(game:GetService("ReplicatedStorage").Shared.Visual.CreatureModels)
 local RuntimeFolders = require(script.Parent.Parent.Util.RuntimeFolders)
 
 export type CreatureState = "Wild" | "Penned" | "Escaped"

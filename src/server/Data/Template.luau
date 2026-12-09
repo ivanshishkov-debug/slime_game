@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Types = require(ReplicatedStorage.Shared.Types)
 local Gameplay = require(ReplicatedStorage.Shared.Config.Gameplay)
 local Migrations = require(script.Parent.Migrations)
+local Settings = require(ReplicatedStorage.Shared.Config.Settings)
 
 local bubbles: { Types.BubbleSlot } = {}
 for _ = 1, Gameplay.Wand.BASE_CAPACITY do
@@ -39,7 +40,9 @@ local template: Types.PlayerData = {
 	guideStep = 1,
 	rebirths = 0, -- перерождения (Logic/Rebirth): множитель Sparks
 	stats = { caught = 0, sold = 0, earned = 0, requests = 0 },
-	settings = { music = 0.5, sfx = 0.8 },
+	settings = Settings.defaults(),
+	redeemedCodes = {}, -- id использованных промокодов (CodeService)
+	newsSeen = 0, -- id последней прочитанной новости (Config/News)
 }
 
 return template

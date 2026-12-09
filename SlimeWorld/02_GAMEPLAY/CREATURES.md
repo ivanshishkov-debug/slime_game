@@ -70,3 +70,28 @@ Glimmerwisp (ночной, кристальный, только у фонаре�
 
 ## Требования к моделям
 Low-poly, ≤ 1.5k треугольников, 1 материал + цвет через `Color`, «глаза» — Decal/SurfaceAppearance-free для экономии. Подробно: [[3D_MODELS]], [[ANIMATIONS]].
+
+## Экосистемы Gloomwood и Ember Reach (2026-12-09)
+У каждого вида есть место обитания: `Species.habitat` указывает на участок `Zones[zone].habitats` (центр, радиус, кольцо). Появление идёт сначала с выбором вида по весу редкости, потом точки в его участке. Mythic — не больше одного дикого на вид. Mellowdex показывает обитание.
+
+| Зона | Вид | Редкость | Сила | Обитание | Ресурс |
+|---|---|---|---|---|---|
+| Gloomwood | Duskmote | Common | 3 | по всему лесу | Dusk Pollen |
+| | Sporeling | Common | 3 | Glowcap Grove | Spore Glow |
+| | Inkpuddle | Uncommon | 4 | Moonpool | Ink Pearl |
+| | Mothmallow | Uncommon | 4 | Lantern Glade | Moth Silk |
+| | Thornback | — | — | Bramble | — |
+| | Hollowhorn | Epic | 5 | Elder Roots | Hollow Feather |
+| | Veilshade | Legendary | 6 | Moonpool, только ночью | Veil Essence |
+| | Aurelith | Mythic | 6 | Crystal Hollow — кольцо кристаллов, вход с юго-запада | Star Geode |
+| Ember Reach | Cinderpup | Common | 4 | Cinder Flats | Cinder Flake |
+| | Ashling | Common | 4 | Ash Forest | Ash Dust |
+| | Magmallow | Uncommon | 5 | Lava Fields | Magma Drop |
+| | Emberkin / Boulderbub | — | — | Lava Fields / Terraces | — |
+| | Scorchwing | Epic | 7 | склоны вулкана | Scorch Plume |
+| | Pyreheart | Legendary | 7 | склоны вулкана | Pyre Core |
+| | Solflare | Mythic | 7 | Caldera Ledge — уступ за вулканом | Sun Shard |
+
+Редкие (Legendary и Mythic) в мире светятся, у Mythic ещё искры. При приближении к ним на 90 studs — звук и уведомление «A … Mellow is nearby».
+
+Проверено в Run (2026-12-09): 71 существо, 35 видов с обитанием стоят в своих участках, под карту никто не провалился.

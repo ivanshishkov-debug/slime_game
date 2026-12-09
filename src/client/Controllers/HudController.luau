@@ -25,6 +25,8 @@ local DataController = require(script.Parent.DataController)
 local WandController = require(script.Parent.WandController)
 local ShopController = require(script.Parent.ShopController)
 local MellowdexController = require(script.Parent.MellowdexController)
+local Vacuums = require(Config:WaitForChild("Vacuums"))
+local VacuumSkins = require(Config:WaitForChild("VacuumSkins"))
 
 local C = Theme.COLORS
 local SLOT_SIZE = 66
@@ -53,6 +55,15 @@ local slotButtons: { TextButton } = {}
 local lastSlotKey: { [number]: string } = {}
 local lastSparks: number? = nil
 local toastCounter = 0
+local vacuumName: TextLabel
+local vacuumMeta: TextLabel
+local tankFill: Frame
+local tankText: TextLabel
+
+-- Ленивая ссылка на окна (меню и инвентарь подгружаются после HUD).
+local function controller(name: string): any
+	return require(script.Parent:WaitForChild(name)) :: any
+end
 
 -- ===== Слоты =====
 
@@ -382,22 +393,89 @@ local function build()
 		local help = Theme.panel(gui, C.panel, {
 			AnchorPoint = Vector2.new(0, 1),
 			Position = UDim2.new(0, 10, 1, -10),
-			Size = UDim2.fromOffset(200, 128),
+			Size = UDim2.fromOffset(230, 128),
 			BackgroundTransparency = 0.3,
 		})
 		Theme.padding(help, 8)
-		Theme.label(help, "Hold LMB — catch\nRMB — release / throw\n1–8, wheel — slot\nShift — sprint · E — use\nCtrl — free cursor\nSpace in air — glide", 13, {
+		Theme.label(help, "Hold LMB — catch\nRMB — release / throw\n1–8, wheel — slot · Tab — bag\nShift — sprint · E — use\nCtrl — free cursor · M — menu\nSpace in air — glide", 13, {
 			TextColor3 = C.muted,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextYAlignment = Enum.TextYAlignment.Top,
 		})
 	end
 
+	-- Справа сверху: меню, сумка, настройки (крупные цели для тача).
+	local corner = Instance.new("Frame")
+	corner.BackgroundTransparency = 1
+	corner.AnchorPoint = Vector2.new(1, 0)
+	corner.Position = UDim2.new(1, -10, 0, 6)
+	corner.Size = UDim2.fromOffset(300, 46)
+	local cornerLayout = Instance.new("UIListLayout")
+	cornerLayout.FillDirection = Enum.FillDirection.Horizontal
+	cornerLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	cornerLayout.Padding = UDim.new(0, 8)
+	cornerLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	cornerLayout.Parent = corner
+	corner.Parent = gui
+	for order, entry in { { "Bag", C.yellow, "InventoryController", "Toggle" }, { "Menu", C.blue, "MenuController", "Toggle" } } do
+		local b = Theme.button(corner, entry[1], entry[2], { Name = entry[1], LayoutOrder = order, Size = UDim2.fromOffset(90, 46) })
+		b.Activated:Connect(function()
+			local target = controller(entry[3])
+			target[entry[4]](target)
+		end)
+	end
+
+	-- Справа снизу: активный пылесос, заполнение бака, мощность.
+	local vacuum = Theme.panel(gui, C.panel, {
+		Name = "Vacuum",
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -10, 1, -10),
+		Size = UDim2.fromOffset(220, 78),
+	})
+	vacuumName = Theme.label(vacuum, "", 16, { FontFace = Theme.FONT_HEAVY, Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -24, 0, 20), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd })
+	vacuumMeta = Theme.label(vacuum, "", 12, { Position = UDim2.fromOffset(12, 26), Size = UDim2.new(1, -24, 0, 16), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.muted })
+	local track = Theme.panel(vacuum, C.slot, { Position = UDim2.fromOffset(12, 48), Size = UDim2.new(1, -24, 0, 18) })
+	tankFill = Instance.new("Frame")
+	tankFill.BorderSizePixel = 0
+	tankFill.BackgroundColor3 = C.green
+	tankFill.Size = UDim2.fromScale(0, 1)
+	Theme.corner(tankFill, 6)
+	tankFill.Parent = track
+	tankText = Theme.label(track, "", 12, { ZIndex = 3, FontFace = Theme.FONT_HEAVY })
+
 	gui.Parent = player:WaitForChild("PlayerGui")
+end
+
+-- Уведомление из клиентского кода (например, «редкий Mellow рядом»).
+function HudController.Toast(_self, kind: string, text: string)
+	showToast(kind, text)
+end
+
+local function renderVacuum()
+	local data = DataController:Get()
+	if data == nil then
+		return
+	end
+	local def = Vacuums.get(data.vacuums.equipped)
+	vacuumName.Text = def.displayName
+	vacuumMeta.Text = `Power {def.power} · {VacuumSkins.get(data.skins.equipped).displayName}`
+	local used = 0
+	for _, slot in data.bubbles do
+		if slot.kind ~= "empty" then
+			used += 1
+		end
+	end
+	local ratio = used / math.max(#data.bubbles, 1)
+	TweenService:Create(tankFill, TweenInfo.new(0.25), { Size = UDim2.fromScale(ratio, 1) }):Play()
+	tankFill.BackgroundColor3 = if ratio >= 1 then C.red elseif ratio >= 0.75 then C.yellow else C.green
+	tankText.Text = if ratio >= 1 then "TANK FULL" else `Tank {used} / {#data.bubbles}`
 end
 
 function HudController.Start(_self)
 	build()
+	for _, key in { "vacuums", "skins", "bubbles" } do
+		DataController:Observe(key, renderVacuum)
+	end
 	DataController:Observe("sparks", function(value)
 		local amount = value or 0
 		sparksLabel.Text = tostring(amount)

@@ -24,6 +24,7 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Tags = require(ReplicatedStorage.Shared.Tags)
+local Zones = require(ReplicatedStorage.Shared.Config.Zones)
 
 export type PlotLayout = {
 	index: number,
@@ -98,6 +99,10 @@ local TERRAIN_COLORS: { [Enum.Material]: Color3 } = {
 	[M.Slate] = Color3.fromHex("4E413D"),
 	[M.CrackedLava] = Color3.fromHex("FF6A2B"),
 	[M.Sandstone] = Color3.fromHex("6A3A2C"),
+	[M.Limestone] = Color3.fromHex("7A68C9"), -- Gloomwood: светлый сиреневый мох пятнами
+	[M.Glacier] = Color3.fromHex("63D6C6"), -- берег Лунного пруда: светящийся бирюзовый мох
+	[M.Concrete] = Color3.fromHex("5F5552"), -- Ember Reach: пепел
+	[M.Asphalt] = Color3.fromHex("3E312C"), -- тропы Ember Reach
 	[M.Asphalt] = Color3.fromHex("2F2828"),
 }
 
@@ -297,6 +302,10 @@ local function noise(x: number, z: number, scale: number, seed: number): number
 end
 
 -- Высота поверхности и материал колонки; water = true — над дном пруда стоит вода (до Y = 0).
+-- Лунный пруд в Gloomwood (место обитания Inkpuddle и Veilshade, Zones.habitats.moonpool).
+local MOONPOOL = Vector3.new(70, 0, -520)
+local MOONPOOL_RADIUS = 17
+
 local function surface(x: number, z: number): (number, Enum.Material, boolean)
 	local point = Vector3.new(x, 0, z)
 	local gloom = z < -400
@@ -361,6 +370,19 @@ local function surface(x: number, z: number): (number, Enum.Material, boolean)
 			return 0, M.Sand, false
 		end
 	end
+	if gloom and inside > 0 then
+		local d = math.sqrt((x - MOONPOOL.X) ^ 2 + (z - MOONPOOL.Z) ^ 2)
+		if d < MOONPOOL_RADIUS + 12 then
+			height *= smooth((d - MOONPOOL_RADIUS) / 12)
+			if d < MOONPOOL_RADIUS then
+				local t = d / MOONPOOL_RADIUS
+				return -5 * (1 - t * t) - 0.6, M.Mud, true
+			end
+			if d < MOONPOOL_RADIUS + 3.5 then
+				return height, M.Glacier, false
+			end
+		end
+	end
 	local rocky = inside < 0 or height > (if ember then 30 else 22)
 	if rocky then
 		if ember then
@@ -372,14 +394,23 @@ local function surface(x: number, z: number): (number, Enum.Material, boolean)
 		return height, if height > 88 then M.Snow else M.Rock, false
 	end
 	if gloom then
-		return height, if path < 6 then M.Salt else M.Mud, false
+		if path < 6 then
+			return height, M.Salt, false
+		end
+		-- Пятна светлого мха на тёмной почве.
+		return height, if noise(x, z, 26, 4.4) > 0.3 then M.Limestone else M.Mud, false
 	end
 	if ember then
 		if path < 6 then
 			return height, M.Asphalt, false
 		end
 		-- Остывающая лава — пятна по шуму (не на тропе).
-		return height, if noise(x, z, 38, 9.4) > 0.28 then M.CrackedLava else M.Slate, false
+		if noise(x, z, 38, 9.4) > 0.28 then
+			return height, M.CrackedLava, false
+		end
+		-- Пепел: гуще в пепельном лесу (северо-запад долины).
+		local ashBias = if z > 40 and x < 590 then 0.25 else 0
+		return height, if noise(x, z, 30, 6.1) + ashBias > 0.22 then M.Concrete else M.Slate, false
 	end
 	if math.sqrt(x * x + z * z) < HUB_RADIUS then
 		return height, M.Cobblestone, false
@@ -404,6 +435,33 @@ local function onGround(point: Vector3): Vector3
 end
 
 -- ===== Terrain =====
+
+-- Крутизна → материал: крутые склоны — камень своего биома, средние — земля (на лугу). Вода и тропы не трогаются.
+local STEEP: { [Enum.Material]: { Enum.Material } } = {
+	[M.Grass] = { M.Ground, M.Rock },
+	[M.LeafyGrass] = { M.Ground, M.Rock },
+	[M.Mud] = { M.Mud, M.Basalt },
+	[M.Limestone] = { M.Mud, M.Basalt },
+	[M.Slate] = { M.Slate, M.Sandstone },
+	[M.Concrete] = { M.Slate, M.Sandstone },
+}
+-- Подслой: открытые бока холмов и обрывов показывают землю и камень, а не траву.
+local SUBSOIL: { [Enum.Material]: { Enum.Material } } = {
+	[M.Grass] = { M.Ground, M.Rock },
+	[M.LeafyGrass] = { M.Ground, M.Rock },
+	[M.Ground] = { M.Ground, M.Rock },
+	[M.Snow] = { M.Rock, M.Rock },
+	[M.Mud] = { M.Mud, M.Basalt },
+	[M.Limestone] = { M.Mud, M.Basalt },
+	[M.Salt] = { M.Mud, M.Basalt },
+	[M.Glacier] = { M.Mud, M.Basalt },
+	[M.Slate] = { M.Slate, M.Sandstone },
+	[M.Concrete] = { M.Slate, M.Sandstone },
+	[M.CrackedLava] = { M.Slate, M.Sandstone },
+	[M.Asphalt] = { M.Slate, M.Sandstone },
+}
+local SUBSOIL_DEPTH = 5
+local ROCK_DEPTH = 16
 
 local function buildTerrain()
 	local terrain = workspace.Terrain
@@ -433,6 +491,22 @@ local function buildTerrain()
 					top = math.max(top, h)
 				end
 			end
+			-- Уклон по соседним колонкам чанка.
+			for i = 1, cells do
+				for k = 1, cells do
+					local steep = STEEP[materials[i][k]]
+					if steep and not waters[i][k] then
+						local hx = heights[math.min(i + 1, cells)][k] - heights[math.max(i - 1, 1)][k]
+						local hz = heights[i][math.min(k + 1, cells)] - heights[i][math.max(k - 1, 1)]
+						local slope = math.max(math.abs(hx), math.abs(hz)) / (2 * VOXEL)
+						if slope > 1.15 then
+							materials[i][k] = steep[2]
+						elseif slope > 0.7 then
+							materials[i][k] = steep[1]
+						end
+					end
+				end
+			end
 			local layers = math.ceil((top - REGION_MIN.Y) / VOXEL) + 1
 			local materialGrid, occupancyGrid = {}, {}
 			for i = 1, cells do
@@ -444,7 +518,14 @@ local function buildTerrain()
 						local h = heights[i][k] - TERRAIN_LIFT
 						local fill = math.clamp((h - bottom) / VOXEL, 0, 1)
 						if fill > 0 then
-							materialRow[k] = materials[i][k]
+							local material = materials[i][k]
+							local sub = SUBSOIL[material]
+							if sub and bottom < h - ROCK_DEPTH then
+								material = sub[2]
+							elseif sub and bottom < h - SUBSOIL_DEPTH then
+								material = sub[1]
+							end
+							materialRow[k] = material
 							occupancyRow[k] = fill
 						elseif waters[i][k] and bottom + VOXEL <= 0 then
 							materialRow[k] = M.Water
@@ -1377,6 +1458,185 @@ local function buildEmber()
 	end, busy)
 end
 
+-- ===== Места обитания (Zones.habitats): у каждого вида своё узнаваемое место =====
+
+local function light(parent: Instance, color: Color3, range: number, brightness: number)
+	local l = Instance.new("PointLight")
+	l.Color = color
+	l.Range = range
+	l.Brightness = brightness
+	l.Shadows = false
+	l.Parent = parent
+end
+
+local function crystal(base: Vector3, height: number, width: number, color: Color3, tilt: number)
+	local p = deco({
+		Name = "Crystal",
+		Size = Vector3.new(width, height, width),
+		CFrame = CFrame.new(base + Vector3.new(0, height * 0.4, 0)) * CFrame.Angles(random:NextNumber(-tilt, tilt), random:NextNumber(0, math.pi), random:NextNumber(-tilt, tilt)),
+		Color = color,
+		Material = M.Neon,
+		Transparency = 0.1,
+	})
+	p.CastShadow = false
+	return p
+end
+
+local function buildGloomHabitats()
+	local zone = Zones.gloomwood.habitats :: any
+
+	-- Lantern Glade: фонари на кривых столбах, мягкий тёплый свет — сюда слетаются Mothmallow.
+	local glade = zone.lantern_glade
+	for i = 1, 7 do
+		local a = i / 7 * math.pi * 2 + random:NextNumber(-0.2, 0.2)
+		local base = onGround(glade.center + Vector3.new(math.cos(a), 0, math.sin(a)) * random:NextNumber(10, 22))
+		local pole = cylinder("LanternPole", base, 7, 0.45, Color3.fromHex("3B2A3F"), M.Wood)
+		pole.CanCollide = true
+		local lamp = blob("Lantern", base + Vector3.new(0, 7.4, 0), Vector3.new(1.6, 2, 1.6), Color3.fromHex("FFD58A"), M.Neon)
+		lamp.CastShadow = false
+		light(lamp, Color3.fromHex("FFC872"), 18, 1.3)
+		blob("LanternCap", base + Vector3.new(0, 8.5, 0), Vector3.new(2, 0.6, 2), Color3.fromHex("2C2235"))
+	end
+	sign("Lantern Glade", onGround(glade.center + Vector3.new(0, 0, 24)), world)
+
+	-- Moonpool: бирюзовые светящиеся кувшинки и камни вокруг пруда.
+	local pool = zone.moonpool
+	for _ = 1, 9 do
+		local a = random:NextNumber(0, math.pi * 2)
+		local r = random:NextNumber(3, MOONPOOL_RADIUS - 3)
+		local pad = blob("MoonLily", Vector3.new(pool.center.X + math.cos(a) * r, 0.05, pool.center.Z + math.sin(a) * r), Vector3.new(2.6, 0.2, 2.6), Color3.fromHex("3FA88F"))
+		local bloom = blob("MoonBloom", pad.Position + Vector3.new(0, 0.35, 0), Vector3.new(0.9, 0.6, 0.9), Color3.fromHex("C9F7FF"), M.Neon)
+		bloom.CastShadow = false
+	end
+	for i = 1, 8 do
+		local a = i / 8 * math.pi * 2
+		local stone = onGround(pool.center + Vector3.new(math.cos(a), 0, math.sin(a)) * (MOONPOOL_RADIUS + 5))
+		blob("PoolStone", stone + Vector3.new(0, 0.6, 0), Vector3.new(3, 1.8, 2.6), Color3.fromHex("4A3F6B"), M.Basalt)
+	end
+	local moonGlow = blob("MoonpoolGlow", Vector3.new(pool.center.X, -1.5, pool.center.Z), Vector3.new(14, 1, 14), Color3.fromHex("7FF0E0"), M.Neon)
+	moonGlow.Transparency = 0.55
+	moonGlow.CastShadow = false
+	light(moonGlow, Color3.fromHex("7FF0E0"), 30, 1.2)
+
+	-- Bramble Thicket: колючие тёмно-фиолетовые заросли — дом ворчливого Thornback.
+	local bramble = zone.bramble
+	for _ = 1, 16 do
+		local a = random:NextNumber(0, math.pi * 2)
+		local base = onGround(bramble.center + Vector3.new(math.cos(a), 0, math.sin(a)) * random:NextNumber(6, bramble.radius))
+		local clump = blob("Bramble", base + Vector3.new(0, 1.4, 0), Vector3.new(5, 3, 5) * random:NextNumber(0.8, 1.3), Color3.fromHex("3E2459"), M.LeafyGrass)
+		for k = 1, 5 do
+			local spike = deco({
+				Name = "Thorn",
+				Size = Vector3.new(0.3, 1.6, 0.3),
+				CFrame = CFrame.new(clump.Position + Vector3.new(random:NextNumber(-2, 2), random:NextNumber(0.6, 1.6), random:NextNumber(-2, 2))) * CFrame.Angles(random:NextNumber(-0.8, 0.8), 0, random:NextNumber(-0.8, 0.8)),
+				Color = if k % 2 == 0 then Color3.fromHex("D4B0FF") else Color3.fromHex("8E5BD0"),
+				Material = M.Glass,
+			})
+			spike.CastShadow = false
+		end
+	end
+
+	-- Elder Roots: огромные корни-арки, под ними прячется Hollowhorn.
+	local roots = zone.elder_roots
+	local trunk = onGround(roots.center)
+	cylinder("ElderTrunk", trunk - Vector3.new(0, 2, 0), 34, 11, Color3.fromHex("4A3326"), M.Wood).CanCollide = true
+	blob("ElderCrown", trunk + Vector3.new(0, 38, 0), Vector3.new(40, 18, 40), Color3.fromHex("6B3FA0"), M.LeafyGrass)
+	for i = 1, 6 do
+		local a = i / 6 * math.pi * 2
+		local dir = Vector3.new(math.cos(a), 0, math.sin(a))
+		local mid = onGround(trunk + dir * 11) + Vector3.new(0, 3, 0)
+		local root = deco({
+			Name = "Root",
+			Size = Vector3.new(2.4, 2.4, 16),
+			CFrame = CFrame.lookAt(mid, mid + dir) * CFrame.Angles(math.rad(-14), 0, 0),
+			Color = Color3.fromHex("4A3326"),
+			Material = M.Wood,
+		})
+		root.CanCollide = true
+	end
+	for _ = 1, 10 do
+		local a = random:NextNumber(0, math.pi * 2)
+		glowMushroom(roots.center + Vector3.new(math.cos(a), 0, math.sin(a)) * random:NextNumber(8, roots.radius))
+	end
+
+	-- Glowcap Grove: вокруг гигантского гриба — средние светящиеся грибы.
+	local grove = zone.glowcap_grove
+	for _ = 1, 14 do
+		local a = random:NextNumber(0, math.pi * 2)
+		local base = onGround(grove.center + Vector3.new(math.cos(a), 0, math.sin(a)) * random:NextNumber(18, grove.radius))
+		local height = random:NextNumber(4, 8)
+		cylinder("GroveStem", base, height, 1.2, COLORS.cream, M.SmoothPlastic).CanCollide = true
+		local cap = blob("GroveCap", base + Vector3.new(0, height, 0), Vector3.new(6, 2.4, 6) * (height / 6), pick(PALETTE.glow), M.Neon)
+		cap.CastShadow = false
+	end
+
+	-- Crystal Hollow: скрытый угол за стеной кристаллов с узким проходом — дом мифического Aurelith.
+	local hollow = zone.crystal_hollow
+	for i = 1, 22 do
+		local a = i / 22 * math.pi * 2
+		if math.abs(math.cos(a - math.rad(200))) < 0.97 then -- проход с юго-запада
+			local base = onGround(hollow.center + Vector3.new(math.cos(a), 0, math.sin(a)) * (hollow.radius + 5))
+			local c = crystal(base, random:NextNumber(9, 15), random:NextNumber(2, 3.2), if i % 3 == 0 then Color3.fromHex("FF8BEA") else Color3.fromHex("9FE7FF"), 0.25)
+			c.CanCollide = true
+			c.CanQuery = true
+		end
+	end
+	local heart = crystal(onGround(hollow.center), 6, 2.4, Color3.fromHex("FFF3B0"), 0)
+	light(heart, Color3.fromHex("FFB8F2"), 28, 1.6)
+end
+
+local function buildEmberHabitats()
+	local zone = Zones.ember.habitats :: any
+
+	-- Lava Fields: светящиеся лавовые озерца — Magmallow и Emberkin греются рядом.
+	local fields = zone.lava_fields
+	for i = 1, 7 do
+		local a = i / 7 * math.pi * 2 + random:NextNumber(-0.3, 0.3)
+		local center = fields.center + Vector3.new(math.cos(a), 0, math.sin(a)) * random:NextNumber(8, fields.radius - 8)
+		local base = onGround(center)
+		local radius = random:NextNumber(4, 7)
+		workspace.Terrain:FillCylinder(CFrame.new(base - Vector3.new(0, 1, 0)), 2, radius + 2, M.Basalt)
+		local lava = deco({
+			Name = "LavaPool",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.4, radius * 2, radius * 2),
+			CFrame = CFrame.new(base + Vector3.new(0, 0.1, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = Color3.fromHex("FF5A1F"),
+			Material = M.Neon,
+		})
+		lava.CastShadow = false
+		light(lava, Color3.fromHex("FF6A2B"), radius * 3, 1.5)
+	end
+
+	-- Basalt Terraces: шестигранные базальтовые столбы — тропы Boulderbub.
+	local terraces = zone.terraces
+	for _ = 1, 24 do
+		local a = random:NextNumber(0, math.pi * 2)
+		local base = onGround(terraces.center + Vector3.new(math.cos(a), 0, math.sin(a)) * random:NextNumber(4, terraces.radius))
+		local height = random:NextNumber(2, 9)
+		local column = cylinder("BasaltColumn", base - Vector3.new(0, 1, 0), height + 1, random:NextNumber(2.5, 4), Color3.fromHex("2E2629"), M.Basalt)
+		column.CanCollide = true
+	end
+
+	-- Cinder Flats: тлеющие трещины-жерла.
+	local flats = zone.cinder_flats
+	for _ = 1, 6 do
+		local a = random:NextNumber(0, math.pi * 2)
+		emberVent(flats.center + Vector3.new(math.cos(a), 0, math.sin(a)) * random:NextNumber(8, flats.radius))
+	end
+
+	-- Caldera Ledge: скрытый уступ за вулканом с «солнечными» камнями — Solflare.
+	local ledge = zone.caldera_ledge
+	local top = onGround(ledge.center)
+	for i = 1, 6 do
+		local a = i / 6 * math.pi * 2
+		local c = crystal(top + Vector3.new(math.cos(a), 0, math.sin(a)) * (ledge.radius + 1), random:NextNumber(3, 6), 1.4, Color3.fromHex("FFD86B"), 0.35)
+		c.CanCollide = false
+	end
+	local altar = blob("SunStone", top + Vector3.new(0, 1, 0), Vector3.new(3, 2, 3), Color3.fromHex("FFE873"), M.Neon)
+	light(altar, Color3.fromHex("FFD86B"), 26, 1.8)
+end
+
 local function buildSky()
 	-- Море до горизонта: мир — остров.
 	part({ Name = "Ocean", Size = Vector3.new(6000, 1, 6000), Position = Vector3.new(0, -10, -160), Color = Color3.fromHex("2E8FD6"), Material = M.Glass, Transparency = 0.15, CanQuery = false, CastShadow = false }, world)
@@ -1458,6 +1718,8 @@ function MapService.Init(_self)
 	buildPlots()
 	buildGloomwood()
 	buildEmber()
+	buildGloomHabitats()
+	buildEmberHabitats()
 	buildSky()
 	world.Parent = workspace
 	pcall(function()

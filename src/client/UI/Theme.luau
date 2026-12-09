@@ -5,6 +5,9 @@
 ]]
 
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local AudioManager = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioManager"))
 
 local Theme = {}
 
@@ -145,6 +148,29 @@ function Theme.button(parent: Instance, text: string, color: Color3, props: { [s
 	pad.PaddingTop = UDim.new(0, 5)
 	pad.PaddingBottom = UDim.new(0, 5)
 	pad.Parent = face
+	-- Отклик: наведение (ПК) — чуть крупнее и светлее со звуком; нажатие — сжатие; клик — звук.
+	local hover = Instance.new("UIScale")
+	hover.Parent = face
+	local glow = Instance.new("Frame")
+	glow.Name = "HoverGlow"
+	glow.BackgroundColor3 = Color3.new(1, 1, 1)
+	glow.BackgroundTransparency = 1
+	glow.BorderSizePixel = 0
+	glow.Size = UDim2.fromScale(1, 1)
+	glow.ZIndex = face.ZIndex
+	local glowCorner = Instance.new("UICorner")
+	glowCorner.CornerRadius = UDim.new(0.5, 0)
+	glowCorner.Parent = glow
+	glow.Parent = face
+	b.MouseEnter:Connect(function()
+		if b.Active then
+			TweenService:Create(hover, TweenInfo.new(0.12), { Scale = 1.05 }):Play()
+			TweenService:Create(glow, TweenInfo.new(0.12), { BackgroundTransparency = 0.85 }):Play()
+			if not UserInputService.TouchEnabled then
+				AudioManager.play("ui_hover")
+			end
+		end
+	end)
 	b.MouseButton1Down:Connect(function()
 		face.Size = UDim2.fromScale(0.95, 0.9)
 	end)
@@ -152,7 +178,14 @@ function Theme.button(parent: Instance, text: string, color: Color3, props: { [s
 		face.Size = UDim2.fromScale(1, 1)
 	end
 	b.MouseButton1Up:Connect(release)
-	b.MouseLeave:Connect(release)
+	b.MouseLeave:Connect(function()
+		release()
+		TweenService:Create(hover, TweenInfo.new(0.12), { Scale = 1 }):Play()
+		TweenService:Create(glow, TweenInfo.new(0.12), { BackgroundTransparency = 1 }):Play()
+	end)
+	b.Activated:Connect(function()
+		AudioManager.play(b:GetAttribute("Sound") :: string? or "ui_click")
+	end)
 	b.Parent = parent
 	return b
 end
@@ -206,11 +239,27 @@ end
 
 -- «Пружинка»: короткое увеличение и возврат (покупка, новый предмет).
 function Theme.pop(instance: GuiObject, scale: number?)
+	if not Theme.motion then
+		return
+	end
 	local uiScale = instance:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
 	uiScale.Parent = instance
 	uiScale.Scale = scale or 1.15
 	TweenService:Create(uiScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 end
+
+-- Пользовательский масштаб (Settings → UI Scale): умножает автоматический.
+Theme.userScale = 1
+local scalers: { () -> () } = {}
+function Theme.setUserScale(scale: number)
+	Theme.userScale = scale
+	for _, update in scalers do
+		update()
+	end
+end
+
+-- Движение интерфейса (Settings → Motion Effects): false — без «пружинок».
+Theme.motion = true
 
 -- Масштаб всего экрана: телефоны получают крупнее относительно ширины, большие мониторы — не огромный UI.
 function Theme.autoScale(gui: ScreenGui)
@@ -221,9 +270,10 @@ function Theme.autoScale(gui: ScreenGui)
 	local function update()
 		local viewport = camera.ViewportSize
 		local short = math.min(viewport.X, viewport.Y)
-		uiScale.Scale = math.clamp(short / 680, 0.7, 1.25)
+		uiScale.Scale = math.clamp(short / 680, 0.7, 1.25) * Theme.userScale
 	end
 	camera:GetPropertyChangedSignal("ViewportSize"):Connect(update)
+	table.insert(scalers, update)
 	update()
 end
 
