@@ -551,7 +551,23 @@ local GLOOM_HUE = 0.75
 -- ===== Декор =====
 
 -- Лиственное дерево: ствол-цилиндр, крона из 3–5 эллипсоидов с текстурой листвы.
+-- Деревья не кучкуются: между стволами не меньше ~11 studs (с поправкой на размер).
+local treeSpots: { Vector3 } = {}
+local function roomForTree(position: Vector3, scale: number): boolean
+	local minDistance = 11 * scale
+	for _, spot in treeSpots do
+		if (Vector3.new(spot.X - position.X, 0, spot.Z - position.Z)).Magnitude < minDistance then
+			return false
+		end
+	end
+	table.insert(treeSpots, position)
+	return true
+end
+
 local function tree(position: Vector3, palette: { Color3 }, scale: number)
+	if not roomForTree(position, scale) then
+		return
+	end
 	local gloom = palette == PALETTE.gloomLeaves
 	local name = if palette == PALETTE.autumn then "AutumnTree" elseif not gloom and random:NextNumber() < 0.2 then "BirchTree" else "OakTree"
 	if placeAsset(name, position, scale * random:NextNumber(0.85, 1.1), "trunk", if gloom then GLOOM_HUE else nil) then
@@ -572,6 +588,9 @@ end
 
 -- Высокое дерево-«свеча» (тополь): узкий вытянутый эллипсоид.
 local function poplar(position: Vector3, palette: { Color3 }, scale: number)
+	if not roomForTree(position, scale * 0.7) then
+		return
+	end
 	if placeAsset("TallPine", position, scale * random:NextNumber(0.85, 1.1), "trunk", if palette == PALETTE.gloomLeaves then GLOOM_HUE else nil) then
 		return
 	end
@@ -776,7 +795,7 @@ local function buildHub()
 	}
 
 	for _, corner in { Vector3.new(-50, 0, -50), Vector3.new(50, 0, -50), Vector3.new(-50, 0, 50), Vector3.new(50, 0, 50) } do
-		tree(corner, PALETTE.leaves, 1.1)
+		tree(corner, PALETTE.leaves, 1.5)
 	end
 	sign("To Gloomwood", Vector3.new(8, 0, -64), world)
 end
@@ -1046,14 +1065,14 @@ local function buildMeadow()
 	scatter(-WORLD_HALF + 12, WORLD_HALF - 12, -WORLD_HALF + 12, WORLD_HALF - 12, 280, function(position)
 		local roll = random:NextNumber()
 		if roll < 0.2 then
-			poplar(position, PALETTE.leaves, random:NextNumber(0.9, 1.3))
+			poplar(position, PALETTE.leaves, random:NextNumber(1.1, 1.5))
 		elseif roll < 0.3 then
-			tree(position, PALETTE.autumn, random:NextNumber(0.9, 1.3))
+			tree(position, PALETTE.autumn, random:NextNumber(1.1, 1.5))
 		else
-			tree(position, PALETTE.leaves, random:NextNumber(0.9, 1.5))
+			tree(position, PALETTE.leaves, random:NextNumber(1.1, 1.7))
 		end
 	end, function(point)
-		return wildSkip(point) or (point.Magnitude < 270 and random:NextNumber() < 0.6)
+		return wildSkip(point) or nearPlot(point, 16) or (point.Magnitude < 300 and random:NextNumber() < 0.6)
 	end)
 	scatter(-WORLD_HALF + 8, WORLD_HALF - 8, -WORLD_HALF + 8, WORLD_HALF - 8, 90, function(position)
 		bush(position, PALETTE.leaves)
@@ -1062,9 +1081,9 @@ local function buildMeadow()
 	scatter(-WORLD_HALF + 8, WORLD_HALF - 8, -WORLD_HALF + 8, WORLD_HALF - 8, 40, boulder, wildSkip)
 	-- Деревья между участками.
 	scatter(-FLAT_RADIUS, FLAT_RADIUS, -FLAT_RADIUS, FLAT_RADIUS, 60, function(position)
-		tree(position, PALETTE.leaves, random:NextNumber(0.9, 1.2))
+		tree(position, PALETTE.leaves, random:NextNumber(1.3, 1.8))
 	end, function(point)
-		return point.Magnitude < 90 or nearPlot(point, 10) or pathDistance(point) < 8 or point.Magnitude > FLAT_RADIUS or playableDistance(point.X, point.Z) < 12
+		return point.Magnitude < 90 or nearPlot(point, 16) or pathDistance(point) < 10 or point.Magnitude > FLAT_RADIUS or playableDistance(point.X, point.Z) < 12
 	end)
 	-- Ручей: мостик на тропе и мостик у излучины, камыши и камни по берегам.
 	bridge(Vector3.new(-255.4, 0, 147.4), Vector3.new(-0.866, 0, 0.5))

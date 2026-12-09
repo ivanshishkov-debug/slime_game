@@ -18,6 +18,7 @@ local Items = require(Shared.Config.Items)
 local Signal = require(Shared.Util.Signal)
 local Diet = require(Shared.Logic.Diet)
 local Hop = require(Shared.Logic.Hop)
+local Variants = require(Shared.Config.Variants)
 local Behavior = require(Shared.Logic.Behavior)
 local Players = game:GetService("Players")
 local Net = require(Shared.Net)
@@ -72,14 +73,17 @@ end
 
 local function hop(creature: CreatureService.Creature, direction: Vector3, speedFactor: number, now: number)
 	local hopDef = creature.species.hop
-	creature.root.AssemblyLinearVelocity = Hop.velocity(direction, hopDef.speed * speedFactor, hopDef.height, workspace.Gravity)
+	local variant = Variants.get(creature.variant)
+	local speedMul = if variant then variant.hopSpeed else 1
+	local rateMul = if variant then variant.hopRate else 1
+	creature.root.AssemblyLinearVelocity = Hop.velocity(direction, hopDef.speed * speedFactor * speedMul, hopDef.height, workspace.Gravity)
 	local flat = Vector3.new(direction.X, 0, direction.Z)
 	if flat.Magnitude > 1e-3 then
 		creature.align.CFrame = CFrame.lookAt(Vector3.zero, flat)
 	end
 	creature.lastHopAt = now
 	local jitter = 1 + random:NextNumber(-C.HOP_JITTER, C.HOP_JITTER)
-	creature.nextHopAt = now + hopDef.interval * jitter
+	creature.nextHopAt = now + hopDef.interval / rateMul * jitter
 end
 
 local function eat(creature: CreatureService.Creature, item: ItemService.WorldItem, now: number)
@@ -88,7 +92,7 @@ local function eat(creature: CreatureService.Creature, item: ItemService.WorldIt
 	CreatureService:SetHunger(creature, 0)
 	creature.foodTargetUid = nil
 	creature.produceAt = now + C.PRODUCE_DELAY
-	creature.produceCount = (if favorite then C.FAVORITE_FOOD_DROPS else 1) * (if creature.variant == "shimmer" then 2 else 1)
+	creature.produceCount = (if favorite then C.FAVORITE_FOOD_DROPS else 1) * (if Variants.get(creature.variant) then (Variants.get(creature.variant) :: any).produce else 1)
 end
 
 local function produce(creature: CreatureService.Creature)

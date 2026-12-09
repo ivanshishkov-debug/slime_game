@@ -21,7 +21,7 @@ local BREATH_AMPLITUDE = 0.04
 local BREATH_SPEED = 2.2
 local SMOOTHING = 12
 
-type Tracked = { body: BasePart, mesh: SpecialMesh, base: Vector3, owned: boolean, stretch: number, phase: number, eyes: { SpecialMesh }, nextBlink: number, wobble: number, lastVy: number }
+type Tracked = { body: BasePart, mesh: SpecialMesh, base: Vector3, owned: boolean, stretch: number, phase: number, eyes: { SpecialMesh }, nextBlink: number, rainbow: { BasePart }?, wobble: number, lastVy: number }
 
 local CreatureVisualController = {
 	Name = "CreatureVisualController",
@@ -55,7 +55,16 @@ local function track(instance: Instance)
 			end
 		end
 	end
+	local rainbow: { BasePart }? = nil
+	if instance:GetAttribute("Variant") == "rainbow" then
+		rainbow = { body }
+		local jelly = instance:FindFirstChild("Jelly")
+		if jelly and jelly:IsA("BasePart") then
+			table.insert(rainbow, jelly)
+		end
+	end
 	tracked[instance] = {
+		rainbow = rainbow,
 		body = body,
 		mesh = mesh,
 		base = mesh.Scale,
@@ -108,6 +117,12 @@ local function update(dt: number)
 		local jiggle = math.sin(now * 22) * entry.wobble * 0.18
 		local s = entry.stretch + math.sin(now * BREATH_SPEED + entry.phase) * BREATH_AMPLITUDE + jiggle
 		entry.mesh.Scale = entry.base * Vector3.new(1 - s * 0.5, 1 + s, 1 - s * 0.5)
+		-- Радужный вариант: цвет плавно переливается.
+		if entry.rainbow then
+			for index, part in entry.rainbow do
+				part.Color = Color3.fromHSV((now * 0.18 + entry.phase) % 1, if index == 1 then 0.55 else 0.7, if index == 1 then 1 else 0.85)
+			end
+		end
 		-- Моргание раз в 2–5 с.
 		local blinking = now > entry.nextBlink
 		if now > entry.nextBlink + 0.12 then

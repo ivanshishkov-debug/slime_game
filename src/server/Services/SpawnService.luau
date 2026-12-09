@@ -35,7 +35,7 @@ local SpawnService = {
 }
 
 local zones: { [BasePart]: ZoneRuntime } = {}
-local SHIMMER_CHANCE = 0.02 -- редкий вариант дикого Меллоу
+local Variants = require(Shared.Config.Variants)
 local random = Random.new()
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -113,7 +113,7 @@ local function spawnCreature(zone: ZoneRuntime): boolean
 	return CreatureService:Spawn(speciesId, CFrame.new(point + Vector3.new(0, 2.5, 0)) * yaw, {
 		zoneId = zone.id,
 		hunger = hunger,
-		variant = if random:NextNumber() < SHIMMER_CHANCE then "shimmer" else nil,
+		variant = Variants.roll(random:NextNumber()),
 	}) ~= nil
 end
 

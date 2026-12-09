@@ -5,11 +5,12 @@
 	  flee      — радиус, ближе которого существо убегает (пугливые);
 	  fleeSpeed — множитель скорости прыжка при бегстве;
 	  curious   — радиус, в котором существо само подходит к игроку (любопытные), но не ближе CURIOUS_STOP.
-	Вариант «shimmer» (редкий) всегда пугливый: радиус не меньше SHIMMER_FLEE.
+	Пугливые редкие варианты (shimmer, swift, rainbow — Config/Variants) всегда убегают: радиус не меньше SHIMMER_FLEE.
 	Голодное существо с найденной едой игрока не замечает — это проверяет AI до вызова react (приманка едой).
 ]]
 
 local Types = require(script.Parent.Parent.Types)
+local Variants = require(script.Parent.Parent.Config.Variants)
 
 local Behavior = {}
 
@@ -23,7 +24,9 @@ function Behavior.react(species: Types.SpeciesDef, variant: string?, distance: n
 	local wild = species.wild
 	local flee = if wild and wild.flee then wild.flee else 0
 	local fleeSpeed = if wild and wild.fleeSpeed then wild.fleeSpeed else 1.3
-	if variant == "shimmer" then
+	local def = Variants.get(variant)
+	local skittish = def ~= nil and def.skittish
+	if skittish then
 		flee = math.max(flee, Behavior.SHIMMER_FLEE)
 		fleeSpeed = math.max(fleeSpeed, Behavior.SHIMMER_SPEED)
 	end
@@ -31,7 +34,7 @@ function Behavior.react(species: Types.SpeciesDef, variant: string?, distance: n
 		return "flee", fleeSpeed
 	end
 	local curious = if wild and wild.curious then wild.curious else 0
-	if variant ~= "shimmer" and distance < curious and distance > Behavior.CURIOUS_STOP then
+	if not skittish and distance < curious and distance > Behavior.CURIOUS_STOP then
 		return "approach", 0.6
 	end
 	return nil, 1

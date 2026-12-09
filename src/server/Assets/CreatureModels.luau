@@ -11,6 +11,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Species = require(ReplicatedStorage.Shared.Config.Species)
+local Variants = require(ReplicatedStorage.Shared.Config.Variants)
 
 local CreatureModels = {}
 
@@ -28,6 +29,14 @@ local SIZES: { [string]: number } = {
 	emberkin = 2.6,
 	glimmerwisp = 2.4,
 	boulderbub = 4.2,
+	sproutling = 2.4,
+	petalpuff = 2.8,
+	honeyblob = 3.2,
+	buzzlet = 2.3,
+	pebblet = 2.4,
+	mushmallow = 2.9,
+	dandelune = 2.4,
+	hopskip = 2.8,
 }
 
 local function piece(model: Model, body: BasePart, name: string, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material?, transparency: number?): Part
@@ -129,7 +138,8 @@ local function build(speciesId: string): Model
 	shell.CastShadow = true
 	shell.Reflectance = 0.08
 	-- Желе: полупрозрачная глянцевая оболочка поверх плотного ядра (глубина цвета, как у мармелада).
-	if speciesId == "mossbun" or speciesId == "thornback" or speciesId == "emberkin" then
+	local clear = { fizzpip = true, puddlepuff = true, glimmerwisp = true, boulderbub = true, dandelune = true }
+	if not clear[speciesId] then
 		shell.Material = Enum.Material.Glass
 		shell.Transparency = 0.18
 		orb(model, body, "Jelly", Vector3.new(0.84, SHELL_HEIGHT * 0.8, 0.84) * size, CFrame.new(0, -SHELL_DROP * size - 0.04 * size, 0.02 * size), def.color:Lerp(Color3.new(0, 0, 0), 0.12))
@@ -218,21 +228,143 @@ local function build(speciesId: string): Model
 			local x, y = side * 0.19, 0.08
 			orb(model, body, "Lid", Vector3.new(0.17, 0.09, 0.08) * size, CFrame.new(x * size, y * size, surfaceZ(size, x, y) + 0.015 * size), def.color:Lerp(Color3.new(0, 0, 0), 0.25))
 		end
+	elseif speciesId == "sproutling" then
+		-- Росток: стебелёк с двумя листиками, веснушки.
+		piece(model, body, "Stem", Vector3.new(0.06, 0.28, 0.06) * size, CFrame.new(0, top + 0.1 * size, 0.02 * size), Color3.fromHex("5E9E3A"))
+		for _, side in { -1, 1 } do
+			orb(model, body, "Leaf", Vector3.new(0.3, 0.07, 0.16) * size, CFrame.new(side * 0.14 * size, top + 0.24 * size, 0.02 * size) * CFrame.Angles(0, 0, math.rad(side * 25)), Color3.fromHex("6CC64C"), Enum.Material.SmoothPlastic)
+		end
+		face(model, body, size)
+		for index, x in { -0.3, -0.26, 0.26, 0.3 } do
+			local y = -0.02 + (index % 2) * 0.03
+			orb(model, body, "Freckle", Vector3.new(0.03, 0.03, 0.02) * size, CFrame.new(x * size, y * size, surfaceZ(size, x, y) + 0.008 * size), Color3.fromHex("7BA34A"))
+		end
+	elseif speciesId == "petalpuff" then
+		-- Цветочная корона: шесть лепестков вокруг жёлтой серединки.
+		for i = 1, 6 do
+			local a = i / 6 * math.pi * 2
+			orb(model, body, "Petal", Vector3.new(0.3, 0.07, 0.16) * size, CFrame.new(math.cos(a) * 0.17 * size, top + 0.02 * size, math.sin(a) * 0.17 * size) * CFrame.Angles(0, -a, math.rad(18)), if i % 2 == 0 then Color3.fromHex("FF7FB0") else Color3.fromHex("FFD1E3"))
+		end
+		orb(model, body, "FlowerHeart", Vector3.new(0.16, 0.09, 0.16) * size, CFrame.new(0, top + 0.05 * size, 0), Color3.fromHex("FFD23F"))
+		face(model, body, size)
+	elseif speciesId == "honeyblob" then
+		-- Медовый: янтарное тело, капли мёда стекают с макушки, соты на боку.
+		shell.Color = Color3.fromHex("FFB52E")
+		for index, offset in { Vector3.new(-0.2, 0, 0.1), Vector3.new(0.18, -0.03, 0.05), Vector3.new(0.02, 0.02, 0.25) } do
+			orb(model, body, `Drip{index}`, Vector3.new(0.12, 0.22, 0.12) * size, CFrame.new(offset.X * size, top - 0.08 * size + offset.Y * size, offset.Z * size), Color3.fromHex("FF9A1F"), Enum.Material.Glass, 0.1)
+		end
+		orb(model, body, "HoneyCap", Vector3.new(0.6, 0.14, 0.6) * size, CFrame.new(0, top - 0.03 * size, 0.04 * size), Color3.fromHex("FF9A1F"), Enum.Material.Glass, 0.1)
+		face(model, body, size)
+	elseif speciesId == "buzzlet" then
+		-- Жужжалка: полоски, крылышки, усики с огоньками.
+		for _, y in { 0.3, -0.3 } do
+			local d = math.sqrt(math.max(1 - (y / (SHELL_HEIGHT / 2)) ^ 2, 0)) + 0.03
+			orb(model, body, "Stripe", Vector3.new(d, 0.09, d) * size, CFrame.new(0, (-SHELL_DROP + y) * size, 0), INK)
+		end
+		for _, side in { -1, 1 } do
+			orb(model, body, "Wing", Vector3.new(0.34, 0.5, 0.05) * size, CFrame.new(side * 0.24 * size, top + 0.05 * size, 0.3 * size) * CFrame.Angles(math.rad(-20), math.rad(side * 30), math.rad(side * -30)), Color3.fromHex("E6F7FF"), Enum.Material.Glass, 0.35)
+			piece(model, body, "Antenna", Vector3.new(0.04, 0.26, 0.04) * size, CFrame.new(side * 0.1 * size, top + 0.1 * size, -0.08 * size) * CFrame.Angles(math.rad(-15), 0, math.rad(side * -20)), INK)
+			orb(model, body, "AntennaTip", Vector3.one * 0.08 * size, CFrame.new(side * 0.15 * size, top + 0.23 * size, -0.12 * size), Color3.fromHex("FFE14D"), Enum.Material.Neon)
+		end
+		face(model, body, size)
+	elseif speciesId == "pebblet" then
+		-- Галечка: гладкие речные камешки на спине.
+		for index, offset in { Vector3.new(-0.12, 0, 0.12), Vector3.new(0.14, -0.03, 0.16), Vector3.new(0, 0.02, 0.3), Vector3.new(0.02, 0.03, -0.02) } do
+			orb(model, body, `Pebble{index}`, Vector3.new(0.22, 0.09, 0.18) * size, CFrame.new(offset.X * size, top + offset.Y * size - 0.03 * size, offset.Z * size) * CFrame.Angles(0, index, 0), if index % 2 == 0 then Color3.fromHex("C9D3DC") else Color3.fromHex("7D8C99"), Enum.Material.Slate)
+		end
+		face(model, body, size, 0.02)
+	elseif speciesId == "mushmallow" then
+		-- Грибок: широкая красная шляпка в белый горошек.
+		local capY = top + 0.02 * size
+		orb(model, body, "Cap", Vector3.new(1.12, 0.42, 1.12) * size, CFrame.new(0, capY, 0.02 * size), Color3.fromHex("E8543F"))
+		for i = 1, 7 do
+			local a = i / 7 * math.pi * 2
+			local r = if i == 7 then 0 else 0.3
+			orb(model, body, "CapDot", Vector3.new(0.13, 0.05, 0.13) * size, CFrame.new(math.cos(a) * r * size, capY + (if i == 7 then 0.2 else 0.15) * size, math.sin(a) * r * size) * CFrame.Angles(math.cos(a) * r * -0.9, 0, math.sin(a) * r * 0.9), WHITE)
+		end
+		face(model, body, size, -0.02)
+	elseif speciesId == "dandelune" then
+		-- Одуванчик: лёгкое тело и пушистая головка семян.
+		shell.Material = Enum.Material.Glass
+		shell.Transparency = 0.3
+		piece(model, body, "Stem", Vector3.new(0.05, 0.16, 0.05) * size, CFrame.new(0, top + 0.06 * size, 0), Color3.fromHex("8FCF6A"))
+		for i = 1, 14 do
+			local a = i * 2.4
+			local h = (i / 14) * 2 - 1
+			local r = math.sqrt(1 - h * h) * 0.22
+			orb(model, body, "Fluff", Vector3.one * 0.13 * size, CFrame.new(math.cos(a) * r * size, top + (0.24 + h * 0.18) * size, math.sin(a) * r * size), WHITE, Enum.Material.Neon, 0.3)
+		end
+		face(model, body, size)
+	elseif speciesId == "hopskip" then
+		-- Прыгунок-лягушонок: глаза-бугорки на макушке, широкая улыбка, листик кувшинки.
+		for _, side in { -1, 1 } do
+			local bump = CFrame.new(side * 0.17 * size, top - 0.02 * size, -0.12 * size)
+			orb(model, body, "EyeBump", Vector3.new(0.26, 0.22, 0.24) * size, bump, def.color)
+			orb(model, body, "Eye", Vector3.new(0.14, 0.16, 0.08) * size, bump * CFrame.new(0, 0.02 * size, -0.1 * size), INK)
+			orb(model, body, "Shine", Vector3.new(0.05, 0.05, 0.03) * size, bump * CFrame.new(-side * 0.02 * size, 0.06 * size, -0.14 * size), WHITE, Enum.Material.Neon)
+			orb(model, body, "Blush", Vector3.new(0.12, 0.06, 0.04) * size, CFrame.new(side * 0.3 * size, -0.05 * size, surfaceZ(size, side * 0.3, -0.05) + 0.01 * size), BLUSH, nil, 0.25)
+		end
+		for i = -2, 2 do
+			local mx, my = i * 0.05, 0.0 + math.abs(i) * 0.018
+			orb(model, body, "Mouth", Vector3.new(0.06, 0.03, 0.05) * size, CFrame.new(mx * size, my * size, surfaceZ(size, mx, my) + 0.012 * size) * CFrame.Angles(0, 0, math.rad(i * -18)), INK)
+		end
+		orb(model, body, "LilyPad", Vector3.new(0.42, 0.04, 0.42) * size, CFrame.new(0.04 * size, top + 0.02 * size, 0.16 * size), Color3.fromHex("3E9E5A"))
+		for index, offset in { Vector3.new(0.3, 0.05, 0.2), Vector3.new(-0.32, -0.08, 0.15), Vector3.new(0.12, -0.2, 0.34) } do
+			local dir = offset.Unit
+			orb(model, body, `Spot{index}`, Vector3.new(0.12, 0.1, 0.04) * size, CFrame.new(dir.X * 0.49 * size, (dir.Y * SHELL_HEIGHT / 2 - SHELL_DROP) * size, dir.Z * 0.49 * size) * CFrame.lookAt(Vector3.zero, dir).Rotation, Color3.fromHex("2F8F55"))
+		end
 	end
 
 	return model
 end
 
--- Редкий вариант «shimmer»: светлее, глянцевее, золотые искры и свечение.
+-- Редкие варианты (Config/Variants): shimmer — золотой блеск; giant — крупнее; swift — мельче, с ветерком; rainbow — переливается.
 local SHIMMER_GOLD = Color3.fromHex("FFE27A")
 function CreatureModels.applyVariant(model: Model, variant: string)
-	if variant ~= "shimmer" then
-		return
-	end
 	local shell = model:FindFirstChild("Shell") :: BasePart?
 	local body = model.PrimaryPart
 	if shell == nil or body == nil then
 		return
+	end
+	local def = Variants.get(variant)
+	if def and def.scale ~= 1 then
+		model:ScaleTo(model:GetScale() * def.scale)
+	end
+	if variant == "swift" then
+		-- Шустрый: голубые «ветерки» за спиной.
+		local wind = Instance.new("ParticleEmitter")
+		wind.Name = "SwiftWind"
+		wind.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		wind.Color = ColorSequence.new(Color3.fromHex("BFEFFF"))
+		wind.LightEmission = 0.6
+		wind.Rate = 14
+		wind.Lifetime = NumberRange.new(0.3, 0.5)
+		wind.Speed = NumberRange.new(0, 0.5)
+		wind.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0) })
+		wind.Parent = shell
+		return
+	elseif variant == "rainbow" then
+		-- Радужный: цвет переливается на клиенте (CreatureVisualController), здесь — искры всех цветов.
+		shell.Reflectance = 0.25
+		local sparkles = Instance.new("ParticleEmitter")
+		sparkles.Name = "RainbowSparkles"
+		sparkles.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		sparkles.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("FF5A5A")),
+			ColorSequenceKeypoint.new(0.33, Color3.fromHex("FFE14D")),
+			ColorSequenceKeypoint.new(0.66, Color3.fromHex("5AD7FF")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("C77DFF")),
+		})
+		sparkles.LightEmission = 1
+		sparkles.Rate = 12
+		sparkles.Lifetime = NumberRange.new(0.8, 1.4)
+		sparkles.Speed = NumberRange.new(0.5, 1.5)
+		sparkles.SpreadAngle = Vector2.new(180, 180)
+		sparkles.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 0) })
+		sparkles.Parent = shell
+		return
+	elseif variant ~= "shimmer" then
+		return -- giant: только размер
 	end
 	shell.Color = shell.Color:Lerp(SHIMMER_GOLD, 0.35)
 	shell.Reflectance = 0.3

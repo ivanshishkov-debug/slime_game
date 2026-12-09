@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Gameplay = require(Shared.Config.Gameplay)
 local Species = require(Shared.Config.Species)
+local Variants = require(Shared.Config.Variants)
 local Net = require(Shared.Net)
 local Guard = require(Shared.Util.Guard)
 local Signal = require(Shared.Util.Signal)
@@ -133,11 +134,11 @@ local function onCapture(player: Player, targetId: string)
 			end)
 			notify(player, "discovery", `New Mellow discovered: {Species[speciesId].displayName}!`)
 		end
-		if variant == "shimmer" and not (entry and entry.shimmer) then
+		if variant ~= nil and not (entry and entry.shimmer) then
 			DataService:Update(player, { "mellowdex", speciesId }, function()
 				return { seen = true, caught = true, shimmer = true }
 			end)
-			notify(player, "discovery", `Rare Shimmer {Species[speciesId].displayName}!`)
+			notify(player, "discovery", `Rare {if Variants.get(variant) then (Variants.get(variant) :: any).displayName else "Shimmer"} {Species[speciesId].displayName}!`)
 		end
 		DataService:Update(player, { "stats", "caught" }, function(old: number)
 			return old + 1

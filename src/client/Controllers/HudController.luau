@@ -17,6 +17,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Species = require(Config:WaitForChild("Species"))
 local Items = require(Config:WaitForChild("Items"))
+local Variants = require(Config:WaitForChild("Variants"))
 local Net = require(Shared:WaitForChild("Net"))
 
 local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
@@ -91,12 +92,13 @@ local function fillSlot(button: TextButton, slot: any)
 			eye.ZIndex = 3
 			eye.Parent = cube
 		end
-		if slot.variant == "shimmer" then
+		local rare = Variants.get(slot.variant)
+		if rare then
 			-- Золотой ромбик-отметка (символ ✦ отсутствует в шрифте).
 			local gem = Instance.new("Frame")
 			gem.Name = "Shimmer"
 			gem.BorderSizePixel = 0
-			gem.BackgroundColor3 = Color3.fromHex("FFE27A")
+			gem.BackgroundColor3 = rare.color
 			gem.AnchorPoint = Vector2.new(0.5, 0.5)
 			gem.Position = UDim2.new(1, -9, 0, 9)
 			gem.Size = UDim2.fromOffset(9, 9)

@@ -20,6 +20,14 @@ local Items: { [string]: Types.ItemDef } = {
 	lumen_drop = { id = "lumen_drop", displayName = "Lumen Drop", kind = "Resource", basePrice = 30, color = Color3.fromHex("CFF6FF") },
 	ember_opal = { id = "ember_opal", displayName = "Ember Opal", kind = "Resource", basePrice = 40, color = Color3.fromHex("FF6A2B") },
 	magma_pebble = { id = "magma_pebble", displayName = "Magma Pebble", kind = "Resource", basePrice = 34, color = Color3.fromHex("8C5A44") },
+	sprout_seed = { id = "sprout_seed", displayName = "Sprout Seed", kind = "Resource", basePrice = 7, color = Color3.fromHex("A6E36B") },
+	petal_dust = { id = "petal_dust", displayName = "Petal Dust", kind = "Resource", basePrice = 10, color = Color3.fromHex("FFB3D1") },
+	river_stone = { id = "river_stone", displayName = "River Stone", kind = "Resource", basePrice = 9, color = Color3.fromHex("9FB4C7") },
+	spore_cap = { id = "spore_cap", displayName = "Spore Cap", kind = "Resource", basePrice = 13, color = Color3.fromHex("E8543F") },
+	honey_drop = { id = "honey_drop", displayName = "Honey Drop", kind = "Resource", basePrice = 14, color = Color3.fromHex("FFC23D") },
+	buzz_nectar = { id = "buzz_nectar", displayName = "Buzz Nectar", kind = "Resource", basePrice = 15, color = Color3.fromHex("FFE14D") },
+	seed_fluff = { id = "seed_fluff", displayName = "Seed Fluff", kind = "Resource", basePrice = 16, color = Color3.fromHex("F4F7FF") },
+	lily_gem = { id = "lily_gem", displayName = "Lily Gem", kind = "Resource", basePrice = 17, color = Color3.fromHex("4FC27A") },
 
 	-- Chord Gems
 	sprout_spark_chord = { id = "sprout_spark_chord", displayName = "Sprout Spark Chord", kind = "ChordGem", basePrice = 55, color = Color3.fromHex("FFD166") },

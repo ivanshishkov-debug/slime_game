@@ -9,7 +9,7 @@ local Zones: { [string]: Types.ZoneDef } = {
 	mossmeadow = {
 		id = "mossmeadow",
 		displayName = "Mossmeadow",
-		creatureBudget = 30,
+		creatureBudget = 42, -- 12 видов
 		foodBudget = 40,
 		foods = { "rootbulb", "sunberry", "glowmite" },
 	},
