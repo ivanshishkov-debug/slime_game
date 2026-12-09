@@ -108,7 +108,7 @@ end
 local function build(speciesId: string): Model
 	local def = Species[speciesId]
 	assert(def, `unknown species {speciesId}`)
-	local size = SIZES[speciesId] or 3
+	local size = (SIZES[speciesId] or 3) * 1.25 -- крупнее, чтобы не терялись в объёмной траве
 
 	local model = Instance.new("Model")
 	model.Name = def.displayName

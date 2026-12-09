@@ -56,13 +56,39 @@ local function randomGroundPoint(volume: BasePart): Vector3?
 	-- Атрибут ExcludeRadius: внутри этого радиуса от центра зоны (ранчо, хаб) дикие не появляются.
 	local excludeRadius = volume:GetAttribute("ExcludeRadius")
 	local local_ = Vector3.zero
-	for _ = 1, 12 do
-		local_ = Vector3.new(random:NextNumber(-0.5, 0.5) * size.X, size.Y / 2, random:NextNumber(-0.5, 0.5) * size.Z)
-		if type(excludeRadius) ~= "number" or Vector3.new(local_.X, 0, local_.Z).Magnitude >= excludeRadius then
+	local function allowed(candidate: Vector3): boolean
+		if type(excludeRadius) == "number" and Vector3.new(candidate.X, 0, candidate.Z).Magnitude < excludeRadius then
+			return false
+		end
+		-- Участки игроков и прочие NoSpawn-объёмы.
+		local world_ = volume.CFrame:PointToWorldSpace(candidate)
+		for _, block in CollectionService:GetTagged(Tags.NO_SPAWN) do
+			if block:IsA("BasePart") then
+				local p = block.CFrame:PointToObjectSpace(world_)
+				if math.abs(p.X) < block.Size.X / 2 and math.abs(p.Z) < block.Size.Z / 2 then
+					return false
+				end
+			end
+		end
+		return true
+	end
+	local found = false
+	-- Атрибут NearRadius: половина появлений — в этом радиусе от центра зоны (рядом с базой игроков).
+	local nearRadius = volume:GetAttribute("NearRadius")
+	for _ = 1, 16 do
+		if type(nearRadius) == "number" and random:NextNumber() < 0.5 then
+			local angle = random:NextNumber(0, math.pi * 2)
+			local r = random:NextNumber(if type(excludeRadius) == "number" then excludeRadius else 0, nearRadius)
+			local_ = Vector3.new(math.cos(angle) * r, size.Y / 2, math.sin(angle) * r)
+		else
+			local_ = Vector3.new(random:NextNumber(-0.5, 0.5) * size.X, size.Y / 2, random:NextNumber(-0.5, 0.5) * size.Z)
+		end
+		if allowed(local_) then
+			found = true
 			break
 		end
 	end
-	if type(excludeRadius) == "number" and Vector3.new(local_.X, 0, local_.Z).Magnitude < excludeRadius then
+	if not found then
 		return nil
 	end
 	local top = volume.CFrame:PointToWorldSpace(local_)
@@ -81,8 +107,8 @@ local function randomGroundPoint(volume: BasePart): Vector3?
 	end
 	rayParams.FilterDescendantsInstances = exclude
 	local result = workspace:Raycast(top, Vector3.new(0, -(size.Y + 20), 0), rayParams)
-	-- Не в воде (пруд, ручей): луч упирается в поверхность воды — такую точку отбрасываем.
-	if result == nil or result.Material == Enum.Material.Water then
+	-- Только на рельеф (не на «море» под картой, пока Terrain ещё не готов к лучам) и не в воду (пруд, ручей).
+	if result == nil or result.Instance ~= workspace.Terrain or result.Material == Enum.Material.Water then
 		return nil
 	end
 	return result.Position
@@ -196,6 +222,14 @@ function SpawnService.Start(_self)
 	end)
 
 	task.spawn(function()
+		-- Ждём, пока свежезаписанный Terrain начнёт ловить лучи (иначе существа появлялись бы под землёй).
+		local probe = RaycastParams.new()
+		probe.FilterType = Enum.RaycastFilterType.Include
+		probe.FilterDescendantsInstances = { workspace.Terrain }
+		local waited = 0
+		while waited < 30 and workspace:Raycast(Vector3.new(0, 80, 0), Vector3.new(0, -120, 0), probe) == nil do
+			waited += task.wait(0.5)
+		end
 		while true do
 			task.wait(S.CHECK_INTERVAL)
 			local now = os.clock()

@@ -7,4 +7,5 @@ return table.freeze({
 	ITEM = "Item",
 	ZONE_VOLUME = "ZoneVolume", -- невидимый Part зоны с атрибутом ZoneId
 	GATE = "Gate", -- барьер зоны; атрибут RequiresUpgrade — у кого есть улучшение, у того барьер проходим (клиент)
+	NO_SPAWN = "NoSpawn", -- невидимый Part: внутри дикие существа и еда не появляются (участки игроков)
 })

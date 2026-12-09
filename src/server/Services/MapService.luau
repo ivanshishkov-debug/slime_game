@@ -387,7 +387,8 @@ local function surface(x: number, z: number): (number, Enum.Material, boolean)
 	if path < 4.5 then
 		return height, M.Ground, false
 	end
-	if nearPlot(point, 1) then
+	-- У базы (хаб, участки, луг между ними) — короткая трава: дикие слаймы хорошо видны. Объёмная трава — дальше, в дикой части.
+	if nearPlot(point, 1) or math.sqrt(x * x + z * z) < FLAT_RADIUS + noise(x, z, 40, 2.2) * 25 then
 		return height, M.LeafyGrass, false
 	end
 	return height, M.Grass, false
@@ -1059,7 +1060,16 @@ local function buildMeadow()
 	for _, sign_ in { -1, 1 } do
 		wall(Vector3.new(sign_ * (GATE_HALF + side), 100, -385), Vector3.new(WORLD_HALF - GATE_HALF, 200, 2))
 	end
-	zoneVolume("mossmeadow", Vector3.zero, WORLD_HALF * 2 - 24, WORLD_HALF * 2 - 24, WILD_EXCLUDE_RADIUS)
+	-- Дикие слаймы живут по всему лугу: от края площади хаба до гор, вокруг участков (сами участки — NoSpawn).
+	zoneVolume("mossmeadow", Vector3.zero, WORLD_HALF * 2 - 24, WORLD_HALF * 2 - 24, HUB_RADIUS + 12)
+	local meadowVolume = world:FindFirstChild("Zone_mossmeadow")
+	if meadowVolume then
+		meadowVolume:SetAttribute("NearRadius", FLAT_RADIUS)
+	end
+	for _, plotCenter in plotCenters do
+		local block = part({ Name = "NoSpawnPlot", Size = Vector3.new((PLOT_HALF + 10) * 2, 80, (PLOT_HALF + 10) * 2), Position = plotCenter + Vector3.new(0, 40, 0), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false }, world)
+		CollectionService:AddTag(block, Tags.NO_SPAWN)
+	end
 
 	-- Лес плотнее к краям, тополя и осенние деревья для разнообразия.
 	scatter(-WORLD_HALF + 12, WORLD_HALF - 12, -WORLD_HALF + 12, WORLD_HALF - 12, 280, function(position)
