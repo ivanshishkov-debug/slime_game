@@ -540,20 +540,13 @@ local function buildHub()
 	spawn.CanCollide = false
 	spawn.Neutral = true
 	spawn.Duration = 0
+	for _, child in spawn:GetChildren() do
+		if child:IsA("Decal") then
+			child:Destroy() -- значок спавна виден даже у прозрачной части
+		end
+	end
 	spawn.Parent = world
 
-	-- Великий Фонарь: каменный постамент, деревянный столб, светящийся шар под крышей.
-	cylinder("LanternBase", Vector3.new(0, -0.5, 0), 2.5, 12, COLORS.stone, M.Slate, world)
-	cylinder("LanternBase", Vector3.new(0, 2, 0), 1, 8, COLORS.stone, M.Slate, world)
-	cylinder("LanternPole", Vector3.new(0, 3, 0), 26, 2.2, COLORS.woodDark, M.Wood, world)
-	local lamp = blob("Lantern", Vector3.new(0, 31, 0), Vector3.one * 6, COLORS.lantern, M.Neon)
-	deco({ Name = "LanternRoof", Size = Vector3.new(9, 1, 9), Position = Vector3.new(0, 35, 0), Color = COLORS.red, Material = M.WoodPlanks })
-	blob("LanternRoofTop", Vector3.new(0, 36, 0), Vector3.new(6, 2.5, 6), COLORS.red, M.SmoothPlastic)
-	local light = Instance.new("PointLight")
-	light.Range = 50
-	light.Brightness = 1.5
-	light.Color = COLORS.lantern
-	light.Parent = lamp
 	for i = 1, 8 do
 		local angle = i / 8 * math.pi * 2
 		flowers(Vector3.new(math.cos(angle) * 10, 0, math.sin(angle) * 10))
