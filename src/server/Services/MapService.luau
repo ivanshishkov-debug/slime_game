@@ -19,6 +19,7 @@
 ]]
 
 local CollectionService = game:GetService("CollectionService")
+local ServerStorage = game:GetService("ServerStorage")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -409,10 +410,72 @@ local function wall(position: Vector3, size: Vector3)
 	part({ Name = "BoundaryWall", Size = size, Position = position, Transparency = 1, CanQuery = false }, world)
 end
 
+-- ===== Модели природы (Creator Store, пак «Nature stylized Pack», SlimeWorld/04_ASSETS/ASSET_REGISTRY.md) =====
+-- Лежат в ServerStorage.NatureAssets (сохранены в месте, не в Rojo). Если папки нет — работает старый декор из эллипсоидов.
+local NATURE = ServerStorage:FindFirstChild("NatureAssets")
+
+-- Перекраска листвы в оттенок hue (Gloomwood). Листва — MeshPart «Foliage»/«Canopy» с текстурой:
+-- Color не красит текстуру, поэтому текстура снимается и листве даётся ровный цвет.
+local function tintLeaves(model: Model, hue: number)
+	for _, d in model:GetDescendants() do
+		if d:IsA("MeshPart") and (d.Name == "Foliage" or d.Name == "Canopy") then
+			d.TextureID = ""
+			d.Color = Color3.fromHSV(hue + random:NextNumber(-0.03, 0.02), 0.58, random:NextNumber(0.58, 0.74))
+		end
+	end
+end
+
+-- Ставит модель name основанием на землю в position. collide: "none" | "trunk" | "all".
+local function placeAsset(name: string, position: Vector3, scale: number, collide: string, hue: number?): Model?
+	local source = NATURE and NATURE:FindFirstChild(name)
+	if source == nil or not source:IsA("Model") then
+		return nil
+	end
+	local model = source:Clone()
+	if scale ~= 1 then
+		model:ScaleTo(model:GetScale() * scale)
+	end
+	local base = onGround(position)
+	model:PivotTo(CFrame.new(base) * CFrame.Angles(0, random:NextNumber(0, math.pi * 2), 0))
+	local box, size = model:GetBoundingBox()
+	model:PivotTo(model:GetPivot() + Vector3.new(0, base.Y - (box.Position.Y - size.Y / 2) - 0.3, 0))
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = collide == "all"
+			d.CanQuery = false
+			d.CanTouch = false
+		end
+	end
+	if hue then
+		tintLeaves(model, hue)
+	end
+	if collide == "trunk" then
+		local trunk = Instance.new("Part")
+		trunk.Name = "TrunkCollider"
+		trunk.Shape = Enum.PartType.Cylinder
+		trunk.Size = Vector3.new(size.Y * 0.45, math.max(size.X * 0.12, 1.2), math.max(size.X * 0.12, 1.2))
+		trunk.CFrame = CFrame.new(base + Vector3.new(0, size.Y * 0.22, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		trunk.Anchored = true
+		trunk.Transparency = 1
+		trunk.CanQuery = false
+		trunk.Parent = model
+	end
+	model.Parent = decor
+	return model
+end
+
+local GLOOM_HUE = 0.75
+
 -- ===== Декор =====
 
 -- Лиственное дерево: ствол-цилиндр, крона из 3–5 эллипсоидов с текстурой листвы.
 local function tree(position: Vector3, palette: { Color3 }, scale: number)
+	local gloom = palette == PALETTE.gloomLeaves
+	local name = if palette == PALETTE.autumn then "AutumnTree" elseif not gloom and random:NextNumber() < 0.2 then "BirchTree" else "OakTree"
+	if placeAsset(name, position, scale * random:NextNumber(0.85, 1.1), "trunk", if gloom then GLOOM_HUE else nil) then
+		return
+	end
 	local base = onGround(position)
 	local trunkHeight = 7 * scale
 	cylinder("Trunk", base - Vector3.new(0, 0.5, 0), trunkHeight + 0.5, 1.6 * scale, pick(PALETTE.trunk), M.Wood).CanCollide = true
@@ -428,12 +491,19 @@ end
 
 -- Высокое дерево-«свеча» (тополь): узкий вытянутый эллипсоид.
 local function poplar(position: Vector3, palette: { Color3 }, scale: number)
+	if placeAsset("TallPine", position, scale * random:NextNumber(0.85, 1.1), "trunk", if palette == PALETTE.gloomLeaves then GLOOM_HUE else nil) then
+		return
+	end
 	local base = onGround(position)
 	cylinder("Trunk", base - Vector3.new(0, 0.5, 0), 4 * scale, 1.2 * scale, pick(PALETTE.trunk), M.Wood).CanCollide = true
 	blob("Leaves", base + Vector3.new(0, 10 * scale, 0), Vector3.new(6, 16, 6) * scale, pick(palette), M.LeafyGrass)
 end
 
 local function bush(position: Vector3, palette: { Color3 })
+	local kinds = { "Bush", "Bush", "BerryBush", "FloweringBush" }
+	if placeAsset(pick(kinds), position, random:NextNumber(0.8, 1.2), "none", if palette == PALETTE.gloomLeaves then GLOOM_HUE else nil) then
+		return
+	end
 	local base = onGround(position)
 	local size = random:NextNumber(2.6, 4.2)
 	local color = pick(palette)
@@ -453,6 +523,9 @@ end
 
 -- Валун: шар Terrain, наполовину в земле.
 local function boulder(position: Vector3, material: Enum.Material?)
+	if material == nil and placeAsset(pick({ "MossyBoulder", "MediumRock", "SmallRocks" }), position, random:NextNumber(1, 2.2), "all") then
+		return
+	end
 	local base = onGround(position)
 	local radius = random:NextNumber(2.5, 6)
 	workspace.Terrain:FillBall(base + Vector3.new(0, radius * 0.25, 0), radius, material or M.Rock)
