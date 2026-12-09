@@ -417,17 +417,22 @@ local PROPS = ServerStorage:FindFirstChild("PropAssets") -- постройки �
 
 -- Перекраска листвы в оттенок hue (Gloomwood). Листва — MeshPart «Foliage»/«Canopy» с текстурой:
 -- Color не красит текстуру, поэтому текстура снимается и листве даётся ровный цвет.
-local function tintLeaves(model: Model, hue: number)
+-- tone: число (оттенок, насыщенность/яркость как у Gloomwood) или { h, s, v }.
+local function tintLeaves(model: Model, tone: any)
+	local h, s, v = tone, 0.58, 0.66
+	if type(tone) == "table" then
+		h, s, v = tone[1], tone[2], tone[3]
+	end
 	for _, d in model:GetDescendants() do
 		if d:IsA("MeshPart") and (d.Name == "Foliage" or d.Name == "Canopy") then
 			d.TextureID = ""
-			d.Color = Color3.fromHSV(hue + random:NextNumber(-0.03, 0.02), 0.58, random:NextNumber(0.58, 0.74))
+			d.Color = Color3.fromHSV((h + random:NextNumber(-0.03, 0.02)) % 1, s, math.clamp(v + random:NextNumber(-0.08, 0.08), 0, 1))
 		end
 	end
 end
 
 -- Ставит модель name основанием на землю в position. collide: "none" | "trunk" | "all".
-local function placeAsset(name: string, position: Vector3, scale: number, collide: string, hue: number?, yaw: number?): Model?
+local function placeAsset(name: string, position: Vector3, scale: number, collide: string, hue: any, yaw: number?): Model?
 	local source = (NATURE and NATURE:FindFirstChild(name)) or (PROPS and PROPS:FindFirstChild(name))
 	if source == nil or not source:IsA("Model") then
 		return nil
@@ -958,6 +963,14 @@ end
 
 -- Обугленное дерево: тёмный ствол, редкая пепельно-рыжая крона.
 local function ashTree(position: Vector3, scale: number)
+	-- Модели пака A: рыжие осенние деревья, багровые дубы, обугленные ели.
+	local roll = random:NextNumber()
+	local placed = if roll < 0.45 then placeAsset("AutumnTree", position, scale, "trunk", { 0.055, 0.85, 0.92 })
+		elseif roll < 0.72 then placeAsset("OakTree", position, scale, "trunk", { 0.01, 0.78, 0.62 })
+		else placeAsset("TallPine", position, scale, "trunk", { 0.04, 0.5, 0.42 })
+	if placed then
+		return
+	end
 	local base = onGround(position)
 	local trunkHeight = 8 * scale
 	cylinder("Trunk", base - Vector3.new(0, 0.5, 0), trunkHeight + 0.5, 1.3 * scale, Color3.fromHex("2B2220"), M.Wood).CanCollide = true
@@ -1040,10 +1053,17 @@ local function buildEmber()
 		return math.abs(point.Z) < 10 or playableDistance(point.X, point.Z) < 10
 	end
 	local margin = 10
-	scatter(EMBER_MIN.X + margin, EMBER_MAX.X - margin, EMBER_MIN.Z + margin, EMBER_MAX.Z - margin, 30, function(position)
+	scatter(EMBER_MIN.X + margin, EMBER_MAX.X - margin, EMBER_MIN.Z + margin, EMBER_MAX.Z - margin, 38, function(position)
 		ashTree(position, random:NextNumber(0.9, 1.4))
 	end, busy)
 	scatter(EMBER_MIN.X + margin, EMBER_MAX.X - margin, EMBER_MIN.Z + margin, EMBER_MAX.Z - margin, 22, emberVent, busy)
+	-- Сухие кусты, пни и брёвна.
+	scatter(EMBER_MIN.X + margin, EMBER_MAX.X - margin, EMBER_MIN.Z + margin, EMBER_MAX.Z - margin, 45, function(position)
+		placeAsset("DryBush", position, random:NextNumber(1, 1.7), "none")
+	end, busy)
+	scatter(EMBER_MIN.X + margin, EMBER_MAX.X - margin, EMBER_MIN.Z + margin, EMBER_MAX.Z - margin, 14, function(position)
+		placeAsset(pick({ "Stump", "Log" }), position, random:NextNumber(1.2, 1.8), "all")
+	end, busy)
 	scatter(EMBER_MIN.X + margin, EMBER_MAX.X - margin, EMBER_MIN.Z + margin, EMBER_MAX.Z - margin, 26, function(position)
 		boulder(position, M.Sandstone)
 	end, busy)
