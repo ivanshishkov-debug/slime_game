@@ -38,3 +38,6 @@
 | 3 | Village & Tycoon Props Expansion | дозорная вышка, бочки, ковёр, гирлянда фонариков, указатели, лестница | `previews/build3_village_props.jpg` |
 | 4 | Fountain Spawnpoints / Fountain (park) / Low poly farm / Barn (by Batlicia) | 2 фонтана, 2 простых амбара (в двух было 2 и 6 скриптов — удалены) | `previews/build4_fountains_barns.jpg` |
 Лежат во временной `workspace.AssetPreview`.
+
+## Реквизит построек — ВЫБРАНО (2026-12-09): `ServerStorage.PropAssets` (30 моделей)
+Из паков 1–3 и фонтана (park): Windpump, Well, FarmStand, ProduceCart, PumpkinDisplay, AppleCrate, MilkChurns, Doghouse, RockingChair, FlowerArch, Sunflowers, HayBale, Trough, HangingLantern, Beehives, HoneyStand, PottingBench, FarmFence, Crate, MarketStand, Pumpkin, WateringCan, StringLights, StoneBench, Barrels, CratePile, ShopSign, Bucket, Cart, Fountain. Скрипты удалены, все части Anchored. Амбар участка — собран кодом (`MapService.barn`), не из пака. Восстановление: Toolbox (Price: Free) → вставить пак → удалить скрипты → скопировать модели с этими именами в `ServerStorage.PropAssets`.
