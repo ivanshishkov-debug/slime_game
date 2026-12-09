@@ -19,10 +19,12 @@
 ## Кандидаты из Creator Store (2026-12-09, бесплатные, скрипты удаляются при загрузке)
 | Вариант | Asset ID | Пак | Что внутри | Статус |
 |---|---|---|---|---|
-| A | 109637424937405 | Nature stylized Pack | мягкие «пухлые» деревья (лиственные, ели, осенние, берёза), заснеженные версии, пальмы, кактусы, кусты, камни, гора | превью `previews/pack2_soft_puffy.jpg` |
+| A | 109637424937405 | Nature stylized Pack | мягкие «пухлые» деревья (лиственные, ели, осенние, берёза), заснеженные версии, пальмы, кактусы, кусты, камни, гора | **ВЫБРАН** (2026-12-09). 22 модели в `ServerStorage.NatureAssets`: OakTree, AutumnTree, BirchTree, TallPine, Bush, BerryBush, FloweringBush, DryBush, DesertBush, GrassTuft, MossyBoulder, MediumRock, SmallRocks, Log, Stump, Sunflower, SteppingStones, WaterLily, Cactus, SecondCactus, CoconutPalm, FanPalm |
 | B | 96193157220829 | Stylized Colorful Tree Pack – 30 | лиственные деревья с текстурой листьев, много цветов (зелёные, синие, фиолетовые, красные) | превью `previews/pack1_leafy.jpg` |
 | C | 96229262258050 | Low Poly Stylized Nature Pack | угловатый low-poly: деревья, ели, кусты, камни, водопад, островки | превью `previews/pack6_lowpoly.jpg` |
 | — | 127417777485561 | Yasu's Stylized Tree Pack | содержал 8 скриптов — отклонён | — |
 | — | 108483796735743, 125453768808979 | — | слабые модели | отклонены |
 
 Как загружено: Edit-режим, Command Bar, `game:GetObjects("rbxassetid://ID")`, удаление всех LuaSourceContainer. Превью лежат в `workspace.AssetPreview` (временная папка, удалить после выбора).
+
+**Важно:** `ServerStorage.NatureAssets` хранится в самом месте Studio (Rojo его не трогает). Если папка пропадёт — карта вернётся к старому декору из эллипсоидов; восстановить: Command Bar в Edit, `game:GetObjects("rbxassetid://109637424937405")`, удалить скрипты, скопировать модели из списка выше в `ServerStorage.NatureAssets`. Листва — MeshPart `Foliage`/`Canopy` с текстурой (Color её не красит), для перекраски текстура снимается.
