@@ -202,3 +202,4 @@
 - `AmbientParticlesController`: частицы на ParticleEmitter вокруг игрока — пух днём на лугу, светлячки ночью, споры в Gloomwood, искры в Ember Reach.
 - Слизни: пыль при приземлении (ParticleEmitter, один общий источник).
 - Studio: окно Daily само не открывается; в DevCamera — вид «рядом с игроком» (первый по P), N — ночь, M — день.
+- Персонаж: `Config/CharacterAnims` — 10 официальных наборов Roblox (Cartoony, Bubbly, Toy, Stylish, Rthro, Levitation, Superhero, Ninja, Mage, Astronaut) + стандартный; `CharacterAnimController` ставит выбранный (`PACK`, сейчас "default"), в Studio клавиша B перебирает наборы вживую.
