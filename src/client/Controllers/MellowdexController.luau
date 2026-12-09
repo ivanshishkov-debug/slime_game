@@ -95,7 +95,7 @@ local function card(def: any, entry: any, order: number)
 		render()
 	end)
 	if selectedSpecies == def.id then
-		panel.BackgroundColor3 = Theme.darker(rarity.color, 0.6)
+		panel.BackgroundColor3 = Theme.tint(rarity.color, 0.55)
 	end
 	-- Редкость видна и у непойманных: рамка и плашка её цвета.
 	Theme.stroke(panel, if caught then 3 else 2, rarity.color)

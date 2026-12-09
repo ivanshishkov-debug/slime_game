@@ -99,6 +99,7 @@ end
 local Music: { [string]: { Track } } = {
 	menu = { track(9046598930), track(127049229667267) }, -- Watching the Garden Grow, Whimsical Walk
 	mossmeadow = { track(9042587470), track(1848349450), track(1845208804), track(130182237855242), track(116727326488399, 0.4) }, -- Spring Meadow(s), Landscape Garden, Pastures Green
+	mossmeadow_night = { track(15675069601, 0.35) }, -- ночь на лугу (19:00–6:00): Roblox_UI_Loop_Calm_Music (Roblox), из ui-v3-jelly
 	gloomwood = { track(1837211641), track(1839883317), track(9039581164, 0.3), track(131046029665764, 0.4) }, -- The Enchanted Forest, Mystical Nature, Forest Light
 	ember = { track(1836031777), track(9045937895, 0.3), track(1836855069), track(100585407454746, 0.3) }, -- Volcano, Volcanoes On Mars (underscore), Blue Volcano
 	shop = { track(1842071889, 0.3), track(9046599262, 0.3) }, -- Whimsical Carousel, Pizzicato Spritz
@@ -114,6 +115,7 @@ local Ambient: { [string]: { layers: { AmbientLayer }, emitters: { AmbientEmitte
 			{ id = rbx(1843285048), volume = 0.3, at = Vector3.new(-340, 2, 20), range = 60 }, -- ручей, верх (APM Waterfall)
 			{ id = rbx(1843285048), volume = 0.3, at = Vector3.new(-255, 2, 160), range = 60 }, -- ручей, низ
 			{ id = rbx(1843285048), volume = 0.3, at = Vector3.new(-280, 2, 264), range = 70 }, -- пруд
+			{ id = rbx(1843285048), volume = 0.22, at = Vector3.new(0, 3, 0), range = 40 }, -- фонтан в центре хаба
 		},
 	},
 	gloomwood = {

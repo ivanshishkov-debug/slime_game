@@ -32,7 +32,7 @@ local busy = false
 
 local function setStatus(text: string, color: Color3)
 	status.Text = text
-	status.TextColor3 = color
+	status.TextColor3 = Theme.deep(color)
 	boxStroke.Color = color
 	boxStroke.Transparency = 0
 end
@@ -97,7 +97,7 @@ local function build()
 	box.ClearTextOnFocus = false
 	box.FontFace = Theme.FONT_HEAVY
 	box.TextSize = 24
-	box.TextColor3 = C.white
+	box.TextColor3 = C.ink
 	box.Parent = field
 	box.FocusLost:Connect(function(enter)
 		if enter then

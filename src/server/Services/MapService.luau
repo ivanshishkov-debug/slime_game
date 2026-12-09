@@ -573,6 +573,10 @@ local function tintLeaves(model: Model, tone: any)
 end
 
 -- Ставит модель name основанием на землю в position. collide: "none" | "trunk" | "all".
+-- Модели, которые ставим на землю по самой широкой детали (основанию), а не по самой нижней:
+-- у фонтана центральная тумба уходит на 2 стада ниже чаши — по ней фонтан «парил».
+local GROUND_BY_BASE: { [string]: boolean } = { Fountain = true }
+
 local function placeAsset(name: string, position: Vector3, scale: number, collide: string, hue: any, yaw: number?): Model?
 	local source = (NATURE and NATURE:FindFirstChild(name)) or (PROPS and PROPS:FindFirstChild(name))
 	if source == nil or not source:IsA("Model") then
@@ -588,13 +592,22 @@ local function placeAsset(name: string, position: Vector3, scale: number, collid
 	local keep = if sourceRotation.UpVector.Y < 0.9 then sourceRotation else CFrame.identity
 	model:PivotTo(CFrame.new(base) * CFrame.Angles(0, yaw or random:NextNumber(0, math.pi * 2), 0) * keep)
 	-- Ставим на землю по самой нижней видимой части (рамка модели у повёрнутых частей врёт).
+	local widest, widestBottom = 0, math.huge
 	local lowest = math.huge
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") and d.Transparency < 0.95 then
 			local r, s = d.CFrame, d.Size
 			local halfY = (math.abs(r.XVector.Y) * s.X + math.abs(r.YVector.Y) * s.Y + math.abs(r.ZVector.Y) * s.Z) / 2
 			lowest = math.min(lowest, d.Position.Y - halfY)
+			local footprint = (math.abs(r.XVector.X) * s.X + math.abs(r.YVector.X) * s.Y + math.abs(r.ZVector.X) * s.Z)
+				* (math.abs(r.XVector.Z) * s.X + math.abs(r.YVector.Z) * s.Y + math.abs(r.ZVector.Z) * s.Z)
+			if footprint > widest then
+				widest, widestBottom = footprint, d.Position.Y - halfY
+			end
 		end
+	end
+	if GROUND_BY_BASE[name] and widestBottom < math.huge then
+		lowest = widestBottom
 	end
 	if lowest == math.huge then
 		local box, size = model:GetBoundingBox()

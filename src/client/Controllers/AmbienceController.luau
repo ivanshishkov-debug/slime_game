@@ -12,6 +12,7 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
 local AudioManager = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioManager"))
+local Sounds = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Sounds"))
 
 local CHECK_INTERVAL = 0.5
 local BLEND = TweenInfo.new(2.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
@@ -86,14 +87,17 @@ function AmbienceController.Start(_self)
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root then
 				local zone = zoneAt(root.Position)
+				local audioZone = if zone == "meadow" then "mossmeadow" else zone
 				if zone ~= current then
 					current = zone
 					apply(zone)
-					-- Музыка и фон локации (AudioManager: плавные переходы).
-					local audioZone = if zone == "meadow" then "mossmeadow" else zone
-					AudioManager.setMusic(audioZone)
 					AudioManager.setAmbient(audioZone)
 				end
+				-- Музыка: по зоне, ночью — ночной плейлист, если он есть (AudioManager сам делает плавный переход).
+				local clock = Lighting.ClockTime
+				local night = clock >= 19 or clock < 6
+				local musicContext = if night and Sounds.music[audioZone .. "_night"] then audioZone .. "_night" else audioZone
+				AudioManager.setMusic(musicContext)
 			end
 		end
 	end)

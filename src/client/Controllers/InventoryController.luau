@@ -61,7 +61,7 @@ local function entryCard(order: number, title: string, count: number, rarity: st
 	local card = Instance.new("TextButton")
 	card.Text = ""
 	card.AutoButtonColor = false
-	card.BackgroundColor3 = if active then Theme.darker(def.color, 0.55) else C.card
+	card.BackgroundColor3 = if active then Theme.tint(def.color, 0.55) else C.card
 	card.BorderSizePixel = 0
 	card.LayoutOrder = order
 	Theme.corner(card, 12)

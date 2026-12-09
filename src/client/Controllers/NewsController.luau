@@ -93,7 +93,7 @@ local function textBlock(title: string, meta: string?, metaColor: Color3?, body:
 			Position = UDim2.new(0, 0, 0.46, 40),
 			Size = UDim2.new(1, 0, 0, 18),
 			TextXAlignment = Enum.TextXAlignment.Left,
-			TextColor3 = metaColor or C.muted,
+			TextColor3 = if metaColor then Theme.deep(metaColor) else C.muted,
 		})
 	end
 	local scroll = Instance.new("ScrollingFrame")
@@ -157,14 +157,14 @@ local function render()
 		local card = Instance.new("TextButton")
 		card.Text = ""
 		card.AutoButtonColor = false
-		card.BackgroundColor3 = if index == selected then Theme.darker(CATEGORY_COLOR[item.category] or C.blue, 0.6) else C.card
+		card.BackgroundColor3 = if index == selected then Theme.tint(CATEGORY_COLOR[item.category] or C.blue, 0.55) else C.card
 		card.BorderSizePixel = 0
 		card.LayoutOrder = index
 		card.Size = UDim2.new(1, -8, 0, 84)
 		Theme.corner(card, 12)
 		Theme.stroke(card, if index == selected then 2 else 1, CATEGORY_COLOR[item.category] or C.blue)
 		card.Parent = list
-		Theme.label(card, `{item.category} · {item.date}{if isNew then "  ● NEW" else ""}`, 12, { Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 14), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = CATEGORY_COLOR[item.category] or C.blue })
+		Theme.label(card, `{item.category} · {item.date}{if isNew then "  ● NEW" else ""}`, 12, { Position = UDim2.fromOffset(12, 8), Size = UDim2.new(1, -24, 0, 14), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Theme.deep(CATEGORY_COLOR[item.category] or C.blue) })
 		Theme.label(card, item.title, 16, { Position = UDim2.fromOffset(12, 24), Size = UDim2.new(1, -24, 0, 20), TextXAlignment = Enum.TextXAlignment.Left, FontFace = Theme.FONT_HEAVY, TextTruncate = Enum.TextTruncate.AtEnd })
 		Theme.label(card, item.summary, 13, { Position = UDim2.fromOffset(12, 46), Size = UDim2.new(1, -24, 0, 32), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextColor3 = C.muted })
 		card.Activated:Connect(function()

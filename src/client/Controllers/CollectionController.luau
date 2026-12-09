@@ -75,7 +75,7 @@ local function card(order: number, name: string, rarity: string, state: string, 
 	local button = Instance.new("TextButton")
 	button.Text = ""
 	button.AutoButtonColor = false
-	button.BackgroundColor3 = if selected then Theme.darker(def.color, 0.55) else C.card
+	button.BackgroundColor3 = if selected then Theme.tint(def.color, 0.55) else C.card
 	button.BorderSizePixel = 0
 	button.LayoutOrder = order
 	Theme.corner(button, 14)
@@ -90,7 +90,7 @@ local function card(order: number, name: string, rarity: string, state: string, 
 		Size = UDim2.new(1, -12, 0, 18),
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	})
-	local stateColor = if state == "Equipped" then C.green elseif state == "Owned" then C.blue else C.gray
+	local stateColor = if state == "Equipped" then Theme.deep(C.green) elseif state == "Owned" then Theme.deep(C.blue) else C.muted
 	Theme.label(button, state, 12, {
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, 6, 1, -4),
