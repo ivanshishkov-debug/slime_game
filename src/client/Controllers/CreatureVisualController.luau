@@ -38,6 +38,7 @@ local MOOD_ICONS: { [string]: { text: string, color: Color3 } } = {
 	hungry = { text = "...", color = Color3.fromHex("FFFFFF") },
 }
 local ICON_DISTANCE = 70
+local DUST_DISTANCE = 60
 
 type Tracked = { body: BasePart, mesh: SpecialMesh, base: Vector3, owned: boolean, stretch: number, phase: number, eyes: { SpecialMesh }, nextBlink: number, rainbow: { BasePart }?, wobble: number, lastVy: number, icon: BillboardGui?, iconLabel: TextLabel?, iconMood: string?, voicedMood: string?, nextIdleVoice: number }
 
@@ -120,6 +121,43 @@ local function track(instance: Instance)
 		wobble = 0,
 		lastVy = 0,
 	}
+end
+
+-- Пыль при приземлении: один общий ParticleEmitter, переносится в точку и выпускает облачко.
+local dustSource: Part? = nil
+local dustEmitter: ParticleEmitter? = nil
+local function dust(position: Vector3, strength: number)
+	if dustSource == nil then
+		local source = Instance.new("Part")
+		source.Name = "CreatureDust"
+		source.Anchored = true
+		source.CanCollide = false
+		source.CanQuery = false
+		source.CanTouch = false
+		source.Transparency = 1
+		source.Size = Vector3.new(1.5, 0.2, 1.5)
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		e.Rate = 0
+		e.Color = ColorSequence.new(Color3.fromHex("EADBC0"))
+		e.LightInfluence = 0.8
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1.6) })
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
+		e.Lifetime = NumberRange.new(0.45, 0.75)
+		e.Speed = NumberRange.new(2.5, 4.5)
+		e.SpreadAngle = Vector2.new(85, 85)
+		e.Drag = 5
+		e.Acceleration = Vector3.new(0, 1, 0)
+		e.RotSpeed = NumberRange.new(-60, 60)
+		e.Rotation = NumberRange.new(0, 360)
+		e.Parent = source
+		source.Parent = workspace
+		dustSource, dustEmitter = source, e
+	end
+	local source = dustSource :: Part
+	local emitter = dustEmitter :: ParticleEmitter
+	source.CFrame = CFrame.new(position)
+	emitter:Emit(3 + math.floor(strength * 5))
 end
 
 local function untrack(instance: Instance)
@@ -213,6 +251,9 @@ local function update(dt: number)
 			entry.wobble = math.min(1, -entry.lastVy / 30)
 			if (body.Position - origin).Magnitude < VOICE_RADIUS * 0.6 then
 				AudioManager.voice(model, "hop")
+			end
+			if entry.wobble > 0.25 and (body.Position - origin).Magnitude < DUST_DISTANCE then
+				dust(body.Position - Vector3.new(0, body.Size.Y * entry.base.Y * 0.45, 0), entry.wobble)
 			end
 		end
 		entry.lastVy = vy

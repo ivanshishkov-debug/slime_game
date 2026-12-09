@@ -1,9 +1,9 @@
 --!strict
 --[[
 	DevCameraController — только Studio: обзорные камеры и отладочные клавиши (для визуальной проверки без Command Bar).
-	  P — следующая обзорная камера (участок, загон крупно, хаб, дикий Меллоу, Gloomwood, вид сверху)
+	  P — следующая обзорная камера (рядом с игроком, участок, загон крупно, хаб, дикий Меллоу, Gloomwood, вид сверху)
 	  O — обычная камера
-	  L — +1000 Sparks · K — все существа голодные · J — 5 Rootbulb перед игроком
+	  L — +1000 Sparks · K — все существа голодные · J — 5 Rootbulb перед игроком · N — ночь · M — день
 	Камеру можно задать и вручную: workspace:SetAttribute("DevCamera", "x y z tx ty tz") (на клиенте), "off" — выключить.
 ]]
 
@@ -50,7 +50,17 @@ local function nearestWild(): Vector3
 	return best
 end
 
+local function playerPosition(): Vector3
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return if root then root.Position else plotCenter()
+end
+
 local PRESETS: { () -> CFrame } = {
+	function()
+		local c = playerPosition()
+		return CFrame.lookAt(c + Vector3.new(16, 6, 16), c + Vector3.new(0, 2, 0))
+	end,
 	function()
 		local c = plotCenter()
 		return CFrame.lookAt(c + Vector3.new(55, 60, 55), c)
@@ -120,6 +130,10 @@ function DevCameraController.Start(_self)
 			dev("hungry")
 		elseif key == Enum.KeyCode.J then
 			dev("food rootbulb 5")
+		elseif key == Enum.KeyCode.N then
+			dev("time 22")
+		elseif key == Enum.KeyCode.U then -- день (M занята главным меню)
+			dev("time 14")
 		end
 	end)
 

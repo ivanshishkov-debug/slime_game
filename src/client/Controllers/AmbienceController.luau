@@ -4,6 +4,7 @@
 	плавно меняются, когда игрок входит в Gloomwood (сиреневый туман) или Ember Reach (тёплое марево).
 	Границы зон повторяют раскладку MapService (MAP_DESIGN.md): Gloomwood — z < −400, Ember Reach — x > 404, |z| < 300.
 	Меняются только свойства эффектов, созданных сервером (MapService.buildSky), и только у этого клиента.
+	API: AmbienceController:GetZone() -> "meadow" | "gloomwood" | "ember" | "" (до первой проверки).
 ]]
 
 local Lighting = game:GetService("Lighting")
@@ -96,6 +97,10 @@ function AmbienceController.Start(_self)
 			end
 		end
 	end)
+end
+
+function AmbienceController.GetZone(_self): string
+	return current
 end
 
 return AmbienceController

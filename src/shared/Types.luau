@@ -118,6 +118,7 @@ export type PlayerData = {
 	settings: { [string]: any }, -- Config/Settings
 	redeemedCodes: { [string]: boolean },
 	newsSeen: number,
+	daily: { lastClaimDay: number, streak: number, questDay: number, quests: { { id: string, base: number, claimed: boolean } } },
 }
 
 return {}

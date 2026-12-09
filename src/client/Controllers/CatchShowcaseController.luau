@@ -94,7 +94,7 @@ local function toast(text: string, color: Color3)
 		Size = UDim2.fromOffset(300, 40),
 	})
 	Theme.stroke(frame, 3, color)
-	Theme.label(frame, text, 18, { Size = UDim2.fromScale(1, 1), TextColor3 = color })
+	Theme.label(frame, text, 18, { Size = UDim2.fromScale(1, 1), TextColor3 = Theme.deep(color), FontFace = Theme.FONT_BODY_HEAVY })
 	Theme.pop(frame)
 	task.delay(1.6, function()
 		local fade = TweenService:Create(frame, TweenInfo.new(0.3), { Position = UDim2.new(0.5, 0, 0, 120), BackgroundTransparency = 1 })

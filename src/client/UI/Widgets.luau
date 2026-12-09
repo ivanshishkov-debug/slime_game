@@ -25,8 +25,7 @@ local C = Theme.COLORS
 local Widgets = {}
 
 function Widgets.openWindow(window: GuiObject)
-	window.Visible = true
-	AudioManager.play("ui_open")
+	window.Visible = true -- звук открытия — в Theme.window (по Visible)
 	if Theme.motion then
 		local scale = window:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
 		scale.Parent = window
@@ -36,7 +35,6 @@ function Widgets.openWindow(window: GuiObject)
 end
 
 function Widgets.closeWindow(window: GuiObject, onDone: (() -> ())?)
-	AudioManager.play("ui_close")
 	local scale = window:FindFirstChildOfClass("UIScale")
 	if Theme.motion and scale then
 		local tween = TweenService:Create(scale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.94 })

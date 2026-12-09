@@ -11,6 +11,8 @@
 	  Stop    — мотор затихает, корпус возвращается;
 	  Full    — контейнер полон: красная пульсация, глухой «бум»;
 	  TooStrong — цель не поддаётся: луч красный, мотор надрывается (низкий тон), корпус трясёт.
+	Ощущение (CameraFxController): дрожь камеры при работе (сильнее на «тяжёлой» цели), толчок FOV при поимке;
+	  поток искр от цели в насадку; выстрел (ПКМ с полным слотом) — сильная отдача, облачко из насадки, хлопок.
 	Захват (FxEvent "suck", у всех клиентов): копия цели летит по дуге в насадку, уменьшаясь и вращаясь;
 	  вспышка в насадке, звук по типу (предмет / малое / крупное существо), отдача корпуса у своего.
 	Анимации скинов (Skin anim: hue / pulse / flicker) и вращающиеся детали (Spin) — у всех пылесосов поблизости.
@@ -31,6 +33,8 @@ local Sfx = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("Sfx
 local AudioManager = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioManager"))
 local ClientSettings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("ClientSettings"))
 local WandController = require(script.Parent.WandController)
+local CameraFxController = require(script.Parent.CameraFxController)
+local InputController = require(script.Parent.InputController)
 local DataController = require(script.Parent.DataController)
 
 local VacuumFxController = {
@@ -116,6 +120,45 @@ funnelCore.Width0 = 0.25
 funnelCore.Width1 = 0.9
 funnelCore.Segments = 12
 
+-- Поток от цели к насадке: искры рождаются у цели и летят прямо в насадку.
+local streamSparks = Instance.new("ParticleEmitter")
+streamSparks.Name = "StreamSparks"
+streamSparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+streamSparks.EmissionDirection = Enum.NormalId.Front
+streamSparks.Rate = 0
+streamSparks.LightEmission = 1
+streamSparks.SpreadAngle = Vector2.new(6, 6)
+streamSparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.32), NumberSequenceKeypoint.new(0.7, 0.2), NumberSequenceKeypoint.new(1, 0.05) })
+streamSparks.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.1), NumberSequenceKeypoint.new(1, 0.4) })
+streamSparks.Parent = beamTargetAttachment
+
+-- Выстрел: облачко воздуха вперёд из насадки.
+local shootPuff = Instance.new("ParticleEmitter")
+shootPuff.Name = "ShootPuff"
+shootPuff.Texture = "rbxasset://textures/particles/smoke_main.dds"
+shootPuff.EmissionDirection = Enum.NormalId.Front
+shootPuff.Rate = 0
+shootPuff.Speed = NumberRange.new(10, 16)
+shootPuff.Drag = 6
+shootPuff.Lifetime = NumberRange.new(0.3, 0.5)
+shootPuff.SpreadAngle = Vector2.new(18, 18)
+shootPuff.LightEmission = 0.4
+shootPuff.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 2.4) })
+shootPuff.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
+local shootSparks = shootPuff:Clone()
+shootSparks.Name = "ShootSparks"
+shootSparks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+shootSparks.LightEmission = 1
+shootSparks.Drag = 3
+shootSparks.Speed = NumberRange.new(12, 20)
+shootSparks.SpreadAngle = Vector2.new(25, 25)
+shootSparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) })
+shootSparks.Transparency = NumberSequence.new(0.1)
+local shootAttachment = Instance.new("Attachment")
+shootAttachment.Name = "ShootFx"
+shootPuff.Parent = shootAttachment
+shootSparks.Parent = shootAttachment
+
 local engine: Sound? = nil
 local strain: Sound? = nil
 local wasActive = false
@@ -171,6 +214,10 @@ local function attachMine(tool: Tool)
 	mine = rig
 	inflowAttachment.CFrame = rig.mouth.CFrame * CFrame.new(0, 0, -2.4)
 	inflowAttachment.Parent = rig.mouth.Parent
+	shootAttachment.CFrame = rig.mouth.CFrame
+	shootAttachment.Parent = rig.mouth.Parent
+	streamSparks.Color = ColorSequence.new(rig.glow)
+	shootSparks.Color = ColorSequence.new(rig.glow)
 	inflowDust.Color = ColorSequence.new(rig.glow)
 	mouthLight.Color = rig.glow
 	mouthLight.Parent = rig.mouth
@@ -246,6 +293,7 @@ local lastTarget: Instance? = nil
 local function updateMine(dt: number, now: number)
 	local rig = mine
 	if rig == nil then
+		CameraFxController:SetRumble(0)
 		return
 	end
 	local s = WandController:GetSuction()
@@ -284,6 +332,8 @@ local function updateMine(dt: number, now: number)
 		strain.Volume += ((if resisting then 0.35 else 0) - strain.Volume) * math.min(1, dt * 6)
 	end
 	strainShake += ((if resisting then 1 else 0) - strainShake) * math.min(1, dt * 6)
+	-- Камера: мелкая дрожь, пока мотор работает; растёт по ходу захвата, сильно — когда цель упирается.
+	CameraFxController:SetRumble(if active then 0.25 + s.progress * 0.45 + strainShake * 0.8 else 0)
 
 	-- Поток частиц и свет в насадке.
 	local flowColor = if resisting or full then RED else rig.glow
@@ -306,10 +356,25 @@ local function updateMine(dt: number, now: number)
 		funnelCore.Transparency = NumberSequence.new(0.2 + (1 - s.progress) * 0.5, 0.6)
 		funnel.Parent = rig.mouth.Parent
 		funnelCore.Parent = rig.mouth.Parent
+		-- Искры летят от цели прямо в насадку: скорость = расстояние / время жизни.
+		local from = targetPart.Position
+		local to = rig.mouth.WorldPosition
+		local distance = (to - from).Magnitude
+		if distance > 0.5 then
+			beamTargetAttachment.WorldCFrame = CFrame.lookAt(from, to)
+			local life = 0.35
+			streamSparks.Lifetime = NumberRange.new(life * 0.9, life)
+			streamSparks.Speed = NumberRange.new(distance / life)
+			streamSparks.Color = ColorSequence.new(flowColor)
+			streamSparks.Rate = 35 + s.progress * 45
+		else
+			streamSparks.Rate = 0
+		end
 	else
 		funnel.Parent = nil
 		funnelCore.Parent = nil
 		beamTargetAttachment.Parent = nil
+		streamSparks.Rate = 0
 	end
 
 	-- Корпус: доставание, покачивание, вибрация, отдача.
@@ -541,15 +606,41 @@ local function onSuck(userId: number, id: string, from: Vector3)
 			Sfx.play("capture_pop", soundParent)
 			if userId == player.UserId then
 				recoil = math.max(recoil, if big then 1 else 0.6)
+				CameraFxController:Punch(if big then 4 else 2.5, if big then 0.7 else 0.4)
 			end
 		end
 	end)
+end
+
+-- Выстрел своего пылесоса (ПКМ, в активном слоте что-то есть): отдача, облачко, хлопок, толчок камеры.
+local function onShoot()
+	local rig = mine
+	local data = DataController:Get()
+	if rig == nil or data == nil then
+		return
+	end
+	local slot = data.bubbles[WandController:GetActiveSlot()]
+	if slot == nil or slot.kind == "empty" then
+		return
+	end
+	recoil = math.max(recoil, 1.4)
+	shootPuff:Emit(10)
+	shootSparks:Emit(14)
+	Sfx.play("shoot", rig.mouth.Parent)
+	Sfx.play("shoot_pop", rig.mouth.Parent)
+	CameraFxController:Punch(5, 0.8)
 end
 
 function VacuumFxController.Start(_self)
 	fxFolder = Instance.new("Folder")
 	fxFolder.Name = "VacuumFx"
 	fxFolder.Parent = workspace
+
+	InputController.ActionBegan:Connect(function(action)
+		if action == "Release" then
+			onShoot()
+		end
+	end)
 
 	player.CharacterAdded:Connect(watchCharacter)
 	if player.Character then

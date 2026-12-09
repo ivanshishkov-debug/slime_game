@@ -26,6 +26,12 @@ end
 local CREATURES = rbx(1847371027) -- APM «Cute Little Creatures C» (63 с) — нарезка на писки
 local CREATURES_B = rbx(1847370971) -- «Cute Little Creatures B» (22 с)
 
+-- Creator Store: официальные звуки Roblox (автор Roblox) и лицензированная музыка (автор DistrokidOfficial) —
+-- публичные, разрешены в любом опыте. Подбор — AUDIO.md.
+local function asset(id: number): string
+	return `rbxassetid://{id}`
+end
+
 local Sounds: { [string]: SoundDef } = {
 	-- ===== Пылесос =====
 	vacuum_on = { id = rbx(1837465514), volume = 0.4, pitch = { 1.05, 1.1 }, group = "SFX", rolloff = 70, region = { 0, 0.9 } },
@@ -75,6 +81,14 @@ local Sounds: { [string]: SoundDef } = {
 	voice_attracted = { id = CREATURES_B, volume = 0.5, pitch = { 1.4, 1.5 }, group = "Creature", rolloff = 50, regions = { { 18.3, 0.6 } }, maxInstances = 2 },
 	voice_sleep = { id = CREATURES, volume = 0.3, pitch = { 0.6, 0.65 }, group = "Creature", rolloff = 35, regions = { { 48.5, 1.2 } }, maxInstances = 2 },
 	creature_hop = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.18, pitch = { 1.4, 1.8 }, group = "Creature", rolloff = 40, maxInstances = 4 },
+
+	-- ===== Из ui-v3-jelly (выстрел пылесоса, монеты, уведомления) =====
+	shoot = { id = "rbxasset://sounds/action_swim.mp3", volume = 0.55, pitch = { 1.05, 1.15 }, group = "SFX", rolloff = 70 },
+	shoot_pop = { id = "rbxasset://sounds/impact_water.mp3", volume = 0.5, pitch = { 0.7, 0.8 }, group = "SFX", rolloff = 70 },
+	coin = { id = asset(127645268874265), volume = 0.45, pitch = { 1.0, 1.1 }, group = "UI" }, -- CoinTransfer_01 (Roblox)
+	notify = { id = asset(17208361335), volume = 0.3, pitch = { 1.0, 1.0 }, group = "UI", maxInstances = 2 }, -- Notification High (Roblox)
+	warning = { id = asset(17208372272), volume = 0.35, pitch = { 1.0, 1.0 }, group = "UI", maxInstances = 2 }, -- Notification Low (Roblox)
+	first_catch = { id = asset(15675043410), volume = 0.55, pitch = { 1.0, 1.0 }, group = "UI" }, -- Tonal Stinger (Roblox)
 }
 
 -- ===== Музыка: плейлисты по контексту (случайный трек, без повтора подряд, плавный переход) =====
@@ -84,9 +98,9 @@ local function track(id: number, volume: number?): Track
 end
 local Music: { [string]: { Track } } = {
 	menu = { track(9046598930), track(127049229667267) }, -- Watching the Garden Grow, Whimsical Walk
-	mossmeadow = { track(9042587470), track(1848349450), track(1845208804), track(130182237855242) }, -- Spring Meadow(s), Landscape Garden, Pastures Green
-	gloomwood = { track(1837211641), track(1839883317), track(9039581164, 0.3) }, -- The Enchanted Forest, Mystical Nature, Forest Light
-	ember = { track(1836031777), track(9045937895, 0.3), track(1836855069) }, -- Volcano, Volcanoes On Mars (underscore), Blue Volcano
+	mossmeadow = { track(9042587470), track(1848349450), track(1845208804), track(130182237855242), track(116727326488399, 0.4) }, -- Spring Meadow(s), Landscape Garden, Pastures Green
+	gloomwood = { track(1837211641), track(1839883317), track(9039581164, 0.3), track(131046029665764, 0.4) }, -- The Enchanted Forest, Mystical Nature, Forest Light
+	ember = { track(1836031777), track(9045937895, 0.3), track(1836855069), track(100585407454746, 0.3) }, -- Volcano, Volcanoes On Mars (underscore), Blue Volcano
 	shop = { track(1842071889, 0.3), track(9046599262, 0.3) }, -- Whimsical Carousel, Pizzicato Spritz
 }
 

@@ -153,7 +153,7 @@ local function orderCard(request: any, index: number, data: any)
 		Position = UDim2.fromOffset(64, 34),
 		Size = UDim2.new(1, -72, 0, 18),
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = if ready then C.green else C.muted,
+		TextColor3 = if ready then Theme.deep(C.green) else C.muted,
 	})
 	Theme.label(card, `+{request.reward}`, 20, {
 		FontFace = Theme.FONT_HEAVY,
@@ -161,7 +161,7 @@ local function orderCard(request: any, index: number, data: any)
 		Position = UDim2.new(0, 12, 1, -10),
 		Size = UDim2.fromOffset(90, 30),
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = C.yellow,
+		TextColor3 = Theme.deep(C.yellow),
 	})
 	local button = Theme.button(card, if ready then "Deliver" else "Need more", if ready then C.green else C.gray, {
 		AnchorPoint = Vector2.new(1, 1),
@@ -300,7 +300,7 @@ end
 local function vacuumCard(def: any, data: any, order: number)
 	local owned = data.vacuums.owned[def.id] == true
 	local equipped = data.vacuums.equipped == def.id
-	local card = Theme.panel(list, if equipped then Theme.darker(C.blue, 0.55) else C.card, { LayoutOrder = order })
+	local card = Theme.panel(list, if equipped then Theme.tint(C.blue) else C.card, { LayoutOrder = order })
 	if equipped then
 		Theme.stroke(card, 3, C.blue)
 	end
@@ -381,7 +381,7 @@ local function skinAction(action: string, id: string?)
 end
 
 local function capsuleCard(data: any)
-	local card = Theme.panel(list, Theme.darker(C.purple, 0.5), { LayoutOrder = 0 })
+	local card = Theme.panel(list, Theme.tint(C.purple), { LayoutOrder = 0 })
 	Theme.stroke(card, 3, C.purple)
 	Theme.label(card, "Skin Capsule", 20, { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 24) })
 	local y = 36
@@ -393,7 +393,7 @@ local function capsuleCard(data: any)
 				Position = UDim2.fromOffset(12, y),
 				Size = UDim2.new(1, -24, 0, 16),
 				TextXAlignment = Enum.TextXAlignment.Left,
-				TextColor3 = r.color,
+				TextColor3 = Theme.deep(r.color),
 			})
 			y += 17
 		end
@@ -438,7 +438,7 @@ local function skinCard(skin: any, data: any, order: number)
 	Theme.label(card, rarity.displayName, 12, {
 		Position = UDim2.fromOffset(6, 136),
 		Size = UDim2.new(1, -12, 0, 14),
-		TextColor3 = rarity.color,
+		TextColor3 = Theme.deep(rarity.color),
 	})
 	local caption = if equipped then "Equipped" elseif owned then "Equip" else "Capsule"
 	local button = Theme.button(card, caption, if equipped then C.panelDark elseif owned then C.blue else C.gray, {
@@ -555,7 +555,7 @@ local function build()
 	gui.DisplayOrder = 10
 	Theme.autoScale(gui)
 	local body: Frame
-	window, body = Theme.window(gui, "Market", C.green, function()
+	window, body = Theme.window(gui, "Market", C.pink, function()
 		ShopController:Close()
 	end)
 

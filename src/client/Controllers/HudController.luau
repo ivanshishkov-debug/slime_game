@@ -1,10 +1,11 @@
 --!strict
 --[[
-	HudController — основной HUD (яркий блочный стиль, UI/Theme):
-	  • сверху: Sparks с монеткой, кнопки Shop и Mellowdex, строка цели;
-	  • снизу: слоты пузырей — иконки-кубики (у существ глазки), счётчик стака, активный слот приподнят;
-	  • тосты: стопка до 3 сверху, цвет по типу (discovery/sale/purchase/warning/info);
-	  • ПК: подсказка управления слева внизу.
+	HudController — основной HUD (UI v3 «Jelly Pop», UI/Theme):
+	  • сверху по центру: Sparks с монеткой (при изменении — пружинка и всплывающее «+N»), под ним карточка цели;
+	  • слева: колонка квадратных кнопок с иконками — Home / Shop / Sell (телепорты), Market и Mellowdex (окна);
+	  • снизу: слоты пузырей — кремовые «желе»-ячейки, номер в кружке, счётчик стака, активный слот жёлтый и приподнят;
+	  • тосты: стопка до 3 по центру под целью, цветной кружок-иконка по типу (discovery/sale/purchase/warning/info);
+	  • ПК: подсказка управления (справа внизу) — видна первые секунды, потом сворачивается в кнопку «? Controls» (клавиша H).
 	Слоты кликабельны (тач/мышь при свободном курсоре) — выбирают активный слот.
 ]]
 
@@ -21,24 +22,35 @@ local Variants = require(Config:WaitForChild("Variants"))
 local Net = require(Shared:WaitForChild("Net"))
 
 local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
+local Sfx = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("Sfx"))
 local DataController = require(script.Parent.DataController)
 local WandController = require(script.Parent.WandController)
 local ShopController = require(script.Parent.ShopController)
 local MellowdexController = require(script.Parent.MellowdexController)
 local Vacuums = require(Config:WaitForChild("Vacuums"))
 local VacuumSkins = require(Config:WaitForChild("VacuumSkins"))
+local DailyController = require(script.Parent.DailyController)
+local SettingsController = require(script.Parent.SettingsController)
 
 local C = Theme.COLORS
-local SLOT_SIZE = 66
-local SLOT_GAP = 8
+local SLOT_SIZE = 70
+local SLOT_GAP = 10
 local MAX_TOASTS = 3
 local TOAST_SECONDS = 3.5
+local HELP_SECONDS = 25
 local TOAST_COLORS: { [string]: Color3 } = {
 	discovery = C.purple,
 	sale = C.green,
 	purchase = C.yellow,
 	warning = C.red,
 	info = C.blue,
+}
+local TOAST_ICONS: { [string]: string } = {
+	discovery = "✨",
+	sale = "💰",
+	purchase = "🛍️",
+	warning = "⚠️",
+	info = "💬",
 }
 
 local HudController = {
@@ -90,9 +102,9 @@ local function fillSlot(button: TextButton, slot: any)
 		local def = Items[slot.itemId]
 		color, name = if def then def.color else C.gray, if def then def.displayName else "?"
 	end
-	local cube = Theme.cube(content, color, 34)
+	local cube = Theme.cube(content, color, 38)
 	cube.AnchorPoint = Vector2.new(0.5, 0)
-	cube.Position = UDim2.new(0.5, 0, 0, 4)
+	cube.Position = UDim2.new(0.5, 0, 0, 5)
 	if slot.kind == "creature" then
 		for _, x in { 0.32, 0.6 } do
 			local eye = Instance.new("Frame")
@@ -119,21 +131,25 @@ local function fillSlot(button: TextButton, slot: any)
 			gem.Parent = content
 		end
 	else
-		Theme.outlinedLabel(content, `×{slot.count}`, 15, {
+		-- Бейдж-счётчик в правом верхнем углу.
+		local badge = Theme.panel(content, C.pink, {
 			Name = "Count",
 			AnchorPoint = Vector2.new(1, 0),
-			Position = UDim2.new(1, -3, 0, 1),
-			Size = UDim2.fromOffset(34, 18),
-			TextXAlignment = Enum.TextXAlignment.Right,
-			ZIndex = 4,
+			Position = UDim2.new(1, 6, 0, -6),
+			Size = UDim2.fromOffset(30, 22),
+			ZIndex = 6,
 		})
+		local badgeRound = badge:FindFirstChildOfClass("UICorner") :: UICorner
+		badgeRound.CornerRadius = UDim.new(0.5, 0)
+		Theme.outlinedLabel(badge, `×{slot.count}`, 14, { ZIndex = 7 })
 	end
-	Theme.label(content, name, 11, {
+	Theme.label(content, name, 12, {
 		Name = "Name",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -2),
-		Size = UDim2.new(1, -4, 0, 14),
+		Position = UDim2.new(0.5, 0, 1, -3),
+		Size = UDim2.new(1, -6, 0, 14),
 		TextScaled = true,
+		FontFace = Theme.FONT_BODY_HEAVY,
 	})
 end
 
@@ -149,19 +165,27 @@ local function renderSlots()
 		button.BackgroundColor3 = C.slot
 		button.Size = UDim2.fromOffset(SLOT_SIZE, SLOT_SIZE)
 		button.LayoutOrder = index
-		Theme.corner(button, 12)
-		Theme.stroke(button).Name = "Stroke"
+		Theme.corner(button, 18)
+		Theme.stroke(button, 3).Name = "Stroke"
 		local content = Instance.new("Frame")
 		content.Name = "Content"
 		content.BackgroundTransparency = 1
 		content.Size = UDim2.fromScale(1, 1)
 		content.Parent = button
-		Theme.outlinedLabel(button, tostring(index), 13, {
-			Name = "Number",
-			Position = UDim2.fromOffset(4, 2),
-			Size = UDim2.fromOffset(14, 14),
-			ZIndex = 5,
-		})
+		-- Номер клавиши — тёмный кружок в левом верхнем углу.
+		local number = Instance.new("Frame")
+		number.Name = "Number"
+		number.BackgroundColor3 = C.ink
+		number.BorderSizePixel = 0
+		number.AnchorPoint = Vector2.new(0.5, 0.5)
+		number.Position = UDim2.fromOffset(6, 6)
+		number.Size = UDim2.fromOffset(22, 22)
+		number.ZIndex = 5
+		local numberRound = Instance.new("UICorner")
+		numberRound.CornerRadius = UDim.new(0.5, 0)
+		numberRound.Parent = number
+		Theme.label(number, tostring(index), 14, { TextColor3 = C.white, FontFace = Theme.FONT_HEAVY, ZIndex = 6 })
+		number.Parent = button
 		button.Activated:Connect(function()
 			WandController:SetActiveSlot(index)
 		end)
@@ -182,12 +206,17 @@ local function renderSlots()
 		end
 		local isActive = index == active
 		local stroke = button:FindFirstChild("Stroke") :: UIStroke
-		stroke.Color = if isActive then C.yellow else C.white
-		stroke.Transparency = if isActive then 0 else 0.86
-		stroke.Thickness = if isActive then 2 else 1
-		button.BackgroundTransparency = if isActive then 0.1 else 0.3
+		stroke.Thickness = if isActive then 4 else 3
+		button.BackgroundTransparency = if isActive then 0 else 0.08
 		button.BackgroundColor3 = if isActive then C.slotActive else C.slot
-		button.Size = if isActive then UDim2.fromOffset(SLOT_SIZE + 6, SLOT_SIZE + 6) else UDim2.fromOffset(SLOT_SIZE, SLOT_SIZE)
+		local size = if isActive then SLOT_SIZE + 10 else SLOT_SIZE
+		if button.Size.X.Offset ~= size then
+			TweenService:Create(
+				button,
+				TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+				{ Size = UDim2.fromOffset(size, size) }
+			):Play()
+		end
 		button.Visible = index <= data.wandCapacity
 	end
 end
@@ -196,27 +225,41 @@ end
 
 local function showToast(kind: string, text: string)
 	toastCounter += 1
+	if kind == "warning" then
+		Sfx.play("warning")
+	elseif kind ~= "sale" then -- у продажи свой звон монет (счётчик Sparks)
+		Sfx.play("notify")
+	end
+	local accentColor = TOAST_COLORS[kind] or C.blue
 	local toast = Theme.panel(toastStack, nil, {
-		Size = UDim2.fromOffset(0, 38),
+		Size = UDim2.fromOffset(0, 46),
 		AutomaticSize = Enum.AutomaticSize.X,
 		LayoutOrder = -toastCounter, -- новые сверху
 	})
-	-- Цветная полоска слева — тип сообщения.
-	local accent = Instance.new("Frame")
-	accent.Name = "Accent"
-	accent.BorderSizePixel = 0
-	accent.BackgroundColor3 = TOAST_COLORS[kind] or C.blue
-	accent.Position = UDim2.new(0, -12, 0.5, 0)
-	accent.AnchorPoint = Vector2.new(0, 0.5)
-	accent.Size = UDim2.new(0, 4, 1, -12)
-	Theme.corner(accent, 2)
-	accent.Parent = toast
+	local toastRound = toast:FindFirstChildOfClass("UICorner") :: UICorner
+	toastRound.CornerRadius = UDim.new(0.5, 0)
+	local row = Instance.new("UIListLayout")
+	row.FillDirection = Enum.FillDirection.Horizontal
+	row.VerticalAlignment = Enum.VerticalAlignment.Center
+	row.Padding = UDim.new(0, 10)
+	row.SortOrder = Enum.SortOrder.LayoutOrder
+	row.Parent = toast
 	local padding = Instance.new("UIPadding")
-	padding.PaddingLeft = UDim.new(0, 18)
-	padding.PaddingRight = UDim.new(0, 14)
+	padding.PaddingLeft = UDim.new(0, 6)
+	padding.PaddingRight = UDim.new(0, 18)
 	padding.Parent = toast
-	Theme.outlinedLabel(toast, text, 18, { Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X })
-	Theme.pop(toast, 1.2)
+	-- Цветной кружок с иконкой — тип сообщения.
+	local badge = Theme.panel(toast, accentColor, { Size = UDim2.fromOffset(34, 34), LayoutOrder = 1 })
+	local badgeRound = badge:FindFirstChildOfClass("UICorner") :: UICorner
+	badgeRound.CornerRadius = UDim.new(0.5, 0)
+	Theme.label(badge, TOAST_ICONS[kind] or "💬", 18)
+	Theme.label(toast, text, 18, {
+		Size = UDim2.fromScale(0, 1),
+		AutomaticSize = Enum.AutomaticSize.X,
+		FontFace = Theme.FONT_BODY_HEAVY,
+		LayoutOrder = 2,
+	})
+	Theme.pop(toast, 0.7)
 
 	local toasts = {}
 	for _, child in toastStack:GetChildren() do
@@ -233,7 +276,9 @@ local function showToast(kind: string, text: string)
 
 	task.delay(TOAST_SECONDS, function()
 		if toast.Parent then
-			local tween = TweenService:Create(toast, TweenInfo.new(0.25), { BackgroundTransparency = 1 })
+			local uiScale = toast:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
+			uiScale.Parent = toast
+			local tween = TweenService:Create(uiScale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.In), { Scale = 0 })
 			tween:Play()
 			tween.Completed:Wait()
 			toast:Destroy()
@@ -276,109 +321,199 @@ local function build()
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	Theme.autoScale(gui)
 
-	local top = Instance.new("Frame")
-	top.BackgroundTransparency = 1
-	top.AnchorPoint = Vector2.new(0.5, 0)
-	top.Position = UDim2.new(0.5, 0, 0, 6)
-	top.Size = UDim2.fromOffset(440, 50)
-	top.Parent = gui
-	local topLayout = Instance.new("UIListLayout")
-	topLayout.FillDirection = Enum.FillDirection.Horizontal
-	topLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	topLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	topLayout.Padding = UDim.new(0, 8)
-	topLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	topLayout.Parent = top
+	-- ===== Верх: Sparks =====
+	local sparks = Theme.panel(gui, C.panel, {
+		Name = "Sparks",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 8),
+		Size = UDim2.fromOffset(0, 48),
+		AutomaticSize = Enum.AutomaticSize.X,
+	})
+	local sparksRound = sparks:FindFirstChildOfClass("UICorner") :: UICorner
+	sparksRound.CornerRadius = UDim.new(0.5, 0)
+	local sparksStroke = sparks:FindFirstChildOfClass("UIStroke") :: UIStroke
+	sparksStroke.Thickness = 3
+	local sparksRow = Instance.new("UIListLayout")
+	sparksRow.FillDirection = Enum.FillDirection.Horizontal
+	sparksRow.VerticalAlignment = Enum.VerticalAlignment.Center
+	sparksRow.Padding = UDim.new(0, 8)
+	sparksRow.SortOrder = Enum.SortOrder.LayoutOrder
+	sparksRow.Parent = sparks
+	local sparksPad = Instance.new("UIPadding")
+	sparksPad.PaddingLeft = UDim.new(0, 6)
+	sparksPad.PaddingRight = UDim.new(0, 22)
+	sparksPad.Parent = sparks
 
-	local sparks = Theme.panel(top, C.panel, { Size = UDim2.fromOffset(160, 44), LayoutOrder = 1 })
 	local coin = Instance.new("Frame")
+	coin.Name = "Coin"
 	coin.BackgroundColor3 = C.yellow
 	coin.BorderSizePixel = 0
-	coin.AnchorPoint = Vector2.new(0.5, 0.5)
-	coin.Position = UDim2.new(0, 24, 0.5, 0)
-	coin.Size = UDim2.fromOffset(22, 22)
+	coin.Size = UDim2.fromOffset(36, 36)
+	coin.LayoutOrder = 1
 	local coinRound = Instance.new("UICorner")
 	coinRound.CornerRadius = UDim.new(0.5, 0)
 	coinRound.Parent = coin
 	local coinShade = Instance.new("UIGradient")
 	coinShade.Rotation = 90
-	coinShade.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromHex("D9A21E"))
+	coinShade.Color = ColorSequence.new(Color3.fromHex("FFF1B8"), Color3.fromHex("F2A91A"))
 	coinShade.Parent = coin
+	Theme.stroke(coin, 3)
+	Theme.outlinedLabel(coin, "S", 20, { TextColor3 = Color3.fromHex("FFF6D6") })
 	coin.Parent = sparks
-	sparksLabel = Theme.label(sparks, "0", 24, {
+	sparksLabel = Theme.label(sparks, "0", 28, {
 		FontFace = Theme.FONT_HEAVY,
-		Position = UDim2.fromOffset(42, 0),
-		Size = UDim2.new(1, -50, 1, 0),
+		Size = UDim2.fromOffset(0, 40),
+		AutomaticSize = Enum.AutomaticSize.X,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		LayoutOrder = 2,
 	})
+	local min = Instance.new("UISizeConstraint")
+	min.MinSize = Vector2.new(24, 0)
+	min.Parent = sparksLabel
 
-	local shopButton = Theme.button(top, "Market", C.green, { Size = UDim2.fromOffset(100, 46), LayoutOrder = 2 })
-	shopButton.Activated:Connect(function()
-		MellowdexController:Close()
-		ShopController:Toggle()
-	end)
-	local dexButton = Theme.button(top, "Mellowdex", C.purple, { Size = UDim2.fromOffset(130, 46), LayoutOrder = 3 })
-	dexButton.Activated:Connect(function()
-		ShopController:Close()
-		MellowdexController:Toggle()
-	end)
-
-	-- Быстрые телепорты (левый край): домой, к магазину, к станции продажи. Кулдаун — на сервере (TravelService).
-	local travel = Instance.new("Frame")
-	travel.Name = "Travel"
-	travel.BackgroundTransparency = 1
-	travel.AnchorPoint = Vector2.new(0, 0.5)
-	travel.Position = UDim2.new(0, 10, 0.5, 0)
-	travel.Size = UDim2.fromOffset(96, 160)
-	travel.Parent = gui
-	local travelLayout = Instance.new("UIListLayout")
-	travelLayout.Padding = UDim.new(0, 8)
-	travelLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	travelLayout.Parent = travel
-	for order, entry in { { "home", "Home", C.blue }, { "shop", "Shop", C.green }, { "sell", "Sell", C.yellow } } do
-		local button = Theme.button(travel, entry[2], entry[3], { Name = entry[1], Size = UDim2.fromOffset(96, 44), LayoutOrder = order })
-		button.Activated:Connect(function()
-			ShopController:Close()
-			MellowdexController:Close()
-			Net.fireServer("Travel", entry[1])
-		end)
-	end
-
-	local objectivePanel = Theme.panel(gui, nil, {
+	-- ===== Цель: карточка под Sparks =====
+	local objectivePanel = Theme.panel(gui, C.panel, {
 		Name = "Objective",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 62),
-		Size = UDim2.fromOffset(0, 30),
+		Position = UDim2.new(0.5, 0, 0, 66),
+		Size = UDim2.fromOffset(0, 36),
 		AutomaticSize = Enum.AutomaticSize.X,
 	})
 	local objectiveRound = objectivePanel:FindFirstChildOfClass("UICorner") :: UICorner
 	objectiveRound.CornerRadius = UDim.new(0.5, 0)
+	local objectiveRow = Instance.new("UIListLayout")
+	objectiveRow.FillDirection = Enum.FillDirection.Horizontal
+	objectiveRow.VerticalAlignment = Enum.VerticalAlignment.Center
+	objectiveRow.Padding = UDim.new(0, 8)
+	objectiveRow.SortOrder = Enum.SortOrder.LayoutOrder
+	objectiveRow.Parent = objectivePanel
 	local objectivePad = Instance.new("UIPadding")
-	objectivePad.PaddingLeft = UDim.new(0, 16)
+	objectivePad.PaddingLeft = UDim.new(0, 4)
 	objectivePad.PaddingRight = UDim.new(0, 16)
 	objectivePad.Parent = objectivePanel
+	local goal = Theme.panel(objectivePanel, C.pink, { Size = UDim2.fromOffset(28, 28), LayoutOrder = 1 })
+	local goalRound = goal:FindFirstChildOfClass("UICorner") :: UICorner
+	goalRound.CornerRadius = UDim.new(0.5, 0)
+	Theme.label(goal, "🎯", 15)
 	objectiveLabel = Theme.label(objectivePanel, "", 16, {
-		Size = UDim2.fromScale(0, 1),
+		Size = UDim2.fromOffset(0, 28),
 		AutomaticSize = Enum.AutomaticSize.X,
+		FontFace = Theme.FONT_BODY_HEAVY,
+		LayoutOrder = 2,
 	})
 
+	-- ===== Левое меню: телепорты + окна =====
+	local menu = Instance.new("Frame")
+	menu.Name = "Menu"
+	menu.BackgroundTransparency = 1
+	menu.AnchorPoint = Vector2.new(0, 0.5)
+	menu.Position = UDim2.new(0, 12, 0.5, 10)
+	menu.Size = UDim2.fromOffset(150, 312)
+	menu.Parent = gui
+	local grid = Instance.new("UIGridLayout")
+	grid.CellSize = UDim2.fromOffset(70, 70)
+	grid.CellPadding = UDim2.fromOffset(8, 8)
+	grid.FillDirectionMaxCells = 2
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Parent = menu
+
+	local function closeWindows()
+		ShopController:Close()
+		MellowdexController:Close()
+		DailyController:Close()
+		SettingsController:Close()
+	end
+	local function travelTo(target: string)
+		closeWindows()
+		Net.fireServer("Travel", target)
+	end
+	local entries = {
+		{ name = "home", icon = "🏠", text = "Home", color = C.blue, action = function()
+			travelTo("home")
+		end },
+		{ name = "shop", icon = "🛒", text = "Shop", color = C.green, action = function()
+			travelTo("shop")
+		end },
+		{ name = "sell", icon = "💰", text = "Sell", color = C.yellow, action = function()
+			travelTo("sell")
+		end },
+		{ name = "market", icon = "🧺", text = "Market", color = C.pink, action = function()
+			local open = ShopController:IsOpen()
+			closeWindows()
+			if not open then
+				ShopController:Open()
+			end
+		end },
+		{ name = "dex", icon = "📖", text = "Dex", color = C.purple, action = function()
+			local open = MellowdexController:IsOpen()
+			closeWindows()
+			if not open then
+				MellowdexController:Open()
+			end
+		end },
+		{ name = "daily", icon = "📅", text = "Daily", color = C.yellow, action = function()
+			local open = DailyController:IsOpen()
+			closeWindows()
+			if not open then
+				DailyController:Open()
+			end
+		end },
+		{ name = "settings", icon = "⚙️", text = "Settings", color = C.panelDark, action = function()
+			local open = SettingsController:IsOpen()
+			closeWindows()
+			if not open then
+				SettingsController:Open()
+			end
+		end },
+	}
+	for order, entry in entries do
+		local button = Theme.iconButton(menu, entry.icon, entry.text, entry.color, { Name = entry.name, LayoutOrder = order })
+		button.Activated:Connect(entry.action)
+		if entry.name == "daily" then
+			-- Красная метка с числом наград, которые можно забрать.
+			local dot = Theme.panel(button, C.red, {
+				Name = "Badge",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(1, -4, 0, 4),
+				Size = UDim2.fromOffset(24, 24),
+				ZIndex = 10,
+				Visible = false,
+			})
+			local dotRound = dot:FindFirstChildOfClass("UICorner") :: UICorner
+			dotRound.CornerRadius = UDim.new(0.5, 0)
+			local count = Theme.outlinedLabel(dot, "", 14, { ZIndex = 11 })
+			local function showPending(n: number)
+				dot.Visible = n > 0
+				count.Text = tostring(n)
+				if n > 0 then
+					Theme.pop(dot, 1.4)
+				end
+			end
+			DailyController.PendingChanged:Connect(showPending)
+			showPending(DailyController:PendingCount())
+		end
+	end
+
+	-- ===== Тосты: по центру под карточкой цели =====
 	toastStack = Instance.new("Frame")
+	toastStack.Name = "Toasts"
 	toastStack.BackgroundTransparency = 1
 	toastStack.AnchorPoint = Vector2.new(0.5, 0)
-	toastStack.Position = UDim2.new(0.5, 0, 0, 92)
-	toastStack.Size = UDim2.fromOffset(600, 140)
+	toastStack.Position = UDim2.new(0.5, 0, 0, 112)
+	toastStack.Size = UDim2.fromOffset(640, 170)
 	local toastLayout = Instance.new("UIListLayout")
 	toastLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	toastLayout.Padding = UDim.new(0, 6)
+	toastLayout.Padding = UDim.new(0, 8)
 	toastLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	toastLayout.Parent = toastStack
 	toastStack.Parent = gui
 
+	-- ===== Слоты =====
 	slotRow = Instance.new("Frame")
 	slotRow.Name = "Slots"
 	slotRow.AnchorPoint = Vector2.new(0.5, 1)
-	slotRow.Position = UDim2.new(0.5, 0, 1, -12)
-	slotRow.Size = UDim2.fromOffset((SLOT_SIZE + SLOT_GAP) * 8, SLOT_SIZE + 6)
+	slotRow.Position = UDim2.new(0.5, 0, 1, -14)
+	slotRow.Size = UDim2.fromOffset((SLOT_SIZE + SLOT_GAP) * 8 + 10, SLOT_SIZE + 12)
 	slotRow.BackgroundTransparency = 1
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
@@ -389,19 +524,52 @@ local function build()
 	layout.Parent = slotRow
 	slotRow.Parent = gui
 
+	-- ===== Подсказка управления (ПК, справа внизу — слева меню): видна первые секунды, потом — кнопка «? Controls» / клавиша H =====
 	if UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled then
 		local help = Theme.panel(gui, C.panel, {
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.new(0, 10, 1, -10),
-			Size = UDim2.fromOffset(230, 128),
-			BackgroundTransparency = 0.3,
+			Name = "Help",
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -12, 1, -12),
+			Size = UDim2.fromOffset(214, 150),
 		})
-		Theme.padding(help, 8)
+		Theme.padding(help, 10)
+		Theme.label(help, "Controls", 16, {
+			FontFace = Theme.FONT_HEAVY,
+			Size = UDim2.new(1, 0, 0, 20),
+			TextXAlignment = Enum.TextXAlignment.Left,
+		})
 		Theme.label(help, "Hold LMB — catch\nRMB — release / throw\n1–8, wheel — slot · Tab — bag\nShift — sprint · E — use\nCtrl — free cursor · M — menu\nSpace in air — glide", 13, {
+			Position = UDim2.fromOffset(0, 22),
+			Size = UDim2.new(1, 0, 1, -22),
 			TextColor3 = C.muted,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextYAlignment = Enum.TextYAlignment.Top,
 		})
+		local toggle = Theme.button(gui, "? Controls (H)", C.panelDark, {
+			Name = "HelpToggle",
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -12, 1, -12),
+			Size = UDim2.fromOffset(150, 40),
+			Visible = false,
+		})
+		local function setHelp(open: boolean)
+			help.Visible = open
+			toggle.Visible = not open
+			if open then
+				Theme.pop(help, 0.85)
+			end
+		end
+		toggle.Activated:Connect(function()
+			setHelp(true)
+		end)
+		UserInputService.InputBegan:Connect(function(input, processed)
+			if not processed and input.KeyCode == Enum.KeyCode.H then
+				setHelp(not help.Visible)
+			end
+		end)
+		task.delay(HELP_SECONDS, function()
+			setHelp(false)
+		end)
 	end
 
 	-- Справа сверху: меню, сумка, настройки (крупные цели для тача).
@@ -480,7 +648,18 @@ function HudController.Start(_self)
 		local amount = value or 0
 		sparksLabel.Text = tostring(amount)
 		if lastSparks and amount ~= lastSparks then
-			Theme.pop(sparksLabel.Parent :: GuiObject, if amount > lastSparks then 1.15 else 0.92)
+			local sparksPanel = sparksLabel.Parent :: GuiObject
+			Theme.pop(sparksPanel, if amount > lastSparks then 1.15 else 0.92)
+			local delta = amount - lastSparks
+			if delta > 0 then
+				Sfx.play("coin")
+			end
+			Theme.floatText(
+				gui,
+				if delta > 0 then `+{delta}` else tostring(delta),
+				if delta > 0 then C.yellow else C.red,
+				UDim2.new(0.5, 0, 0, 72)
+			)
 		end
 		lastSparks = amount
 	end)
@@ -489,6 +668,15 @@ function HudController.Start(_self)
 	for _, key in { "stats", "ranch" } do
 		DataController:Observe(key, renderObjective)
 	end
+	-- Самый первый улов — праздничный звук (сервер же начисляет бонус и шлёт тост).
+	local lastCaught: number? = nil
+	DataController:Observe("stats", function(stats)
+		local caught = type(stats) == "table" and (stats :: any).caught or 0
+		if lastCaught == 0 and caught == 1 then
+			Sfx.play("first_catch")
+		end
+		lastCaught = caught
+	end)
 	WandController.ActiveSlotChanged:Connect(renderSlots)
 	Net.onClientEvent("Notify", function(kind: string, text: string)
 		showToast(kind, text)

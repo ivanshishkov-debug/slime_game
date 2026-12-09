@@ -32,11 +32,10 @@ return function(t)
 			codesOk = false
 		end
 		for _, reward in def.rewards do
-			if reward.kind == "skin" and VacuumSkins.byId[reward.id :: string] == nil then
-				codesOk = false
-			elseif reward.kind == "food" and Items[reward.id :: string] == nil then
-				codesOk = false
-			elseif reward.kind == "sparks" and (reward.amount or 0) <= 0 then
+			local badSkin = reward.kind == "skin" and VacuumSkins.byId[reward.id :: string] == nil
+			local badFood = reward.kind == "food" and Items[reward.id :: string] == nil
+			local badSparks = reward.kind == "sparks" and (reward.amount or 0) <= 0
+			if badSkin or badFood or badSparks then
 				codesOk = false
 			end
 		end

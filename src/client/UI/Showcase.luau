@@ -161,7 +161,7 @@ local function present(spec: Spec)
 	Theme.label(card, "click to close", 12, {
 		Position = UDim2.fromOffset(0, 428),
 		Size = UDim2.new(1, 0, 0, 18),
-		TextColor3 = C.gray,
+		TextColor3 = C.muted,
 	})
 
 	-- Конфетти цвета редкости.
