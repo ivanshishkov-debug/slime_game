@@ -22,6 +22,12 @@ local THUD = "rbxasset://sounds/action_jump_land.mp3"
 local CLICK = "rbxasset://sounds/volume_slider.ogg"
 local HOP = "rbxasset://sounds/action_jump.mp3"
 
+-- Creator Store: официальные звуки Roblox (автор Roblox) и лицензированная музыка (автор DistrokidOfficial) —
+-- публичные, разрешены в любом опыте. Подбор — AUDIO.md.
+local function asset(id: number): string
+	return `rbxassetid://{id}`
+end
+
 local Sounds: { [string]: SoundDef } = {
 	vacuum_on = { id = SWOOSH, volume = 0.35, pitch = { 1.5, 1.6 }, group = "SFX", rolloff = 60 },
 	vacuum_loop = { id = WIND, volume = 0.0, pitch = { 1.6, 1.6 }, group = "SFX", looped = true, rolloff = 60 },
@@ -34,10 +40,22 @@ local Sounds: { [string]: SoundDef } = {
 	tank_full = { id = THUD, volume = 0.6, pitch = { 0.7, 0.75 }, group = "SFX" },
 	too_strong = { id = THUD, volume = 0.45, pitch = { 1.2, 1.3 }, group = "SFX" },
 	equip = { id = SWOOSH, volume = 0.3, pitch = { 1.9, 2.0 }, group = "SFX" },
-	ui_click = { id = CLICK, volume = 0.5, pitch = { 1.0, 1.1 }, group = "UI" },
-	ui_open = { id = SWOOSH, volume = 0.25, pitch = { 2.2, 2.3 }, group = "UI" },
+	ui_click = { id = asset(15675032796), volume = 0.5, pitch = { 0.97, 1.05 }, group = "UI" }, -- Roblox_UI_Small_Click
+	ui_hover = { id = CLICK, volume = 0.15, pitch = { 1.4, 1.5 }, group = "UI" },
+	ui_open = { id = asset(15674975792), volume = 0.35, pitch = { 1.1, 1.15 }, group = "UI" }, -- Roblox_UI_Whoosh_03
+	ui_close = { id = asset(15675081158), volume = 0.35, pitch = { 1.0, 1.0 }, group = "UI" }, -- Roblox_UI_Cute_Goodbye
+	coin = { id = asset(127645268874265), volume = 0.45, pitch = { 1.0, 1.1 }, group = "UI" }, -- CoinTransfer_01
+	notify = { id = asset(17208361335), volume = 0.3, pitch = { 1.0, 1.0 }, group = "UI" }, -- Roblox GUI - Notification High
+	warning = { id = asset(17208372272), volume = 0.35, pitch = { 1.0, 1.0 }, group = "UI" }, -- Roblox GUI - Notification Low
+	first_catch = { id = asset(15675043410), volume = 0.55, pitch = { 1.0, 1.0 }, group = "UI" }, -- Roblox_UI_Tonal_Stinger
 	rarity_reveal = { id = HOP, volume = 0.5, pitch = { 0.9, 0.9 }, group = "UI" },
 	rarity_high = { id = PLOP, volume = 0.6, pitch = { 0.6, 0.6 }, group = "UI" },
+
+	-- Музыка (MusicController): по зоне, ночью — своя. Громкость группы Music — data.settings.music.
+	music_meadow = { id = asset(116727326488399), volume = 0.4, pitch = { 1, 1 }, group = "Music", looped = true }, -- Cozy Acoustic Uke Session
+	music_gloomwood = { id = asset(131046029665764), volume = 0.4, pitch = { 1, 1 }, group = "Music", looped = true }, -- Mysterious forest
+	music_ember = { id = asset(100585407454746), volume = 0.3, pitch = { 1, 1 }, group = "Music", looped = true }, -- Lava-Level
+	music_night = { id = asset(15675069601), volume = 0.4, pitch = { 1, 1 }, group = "Music", looped = true }, -- Roblox_UI_Loop_Calm_Music
 }
 
 return table.freeze(Sounds)

@@ -24,3 +24,22 @@
 | rarity_reveal / rarity_high | фанфара: короткая / эпическая (Epic+) |
 
 Известная ошибка в Output: `rbxassetid://4282172813 not approved` — старый звук, не из этой системы.
+
+## Интерфейс и музыка из Creator Store (2026-12-09)
+Подобраны через поиск Creator Store (только проверенные авторы). Звуки — автора **Roblox**, музыка — **DistrokidOfficial** (лицензированная, разрешена в любом опыте).
+
+| Событие | Asset ID | Название |
+|---|---|---|
+| ui_click | 15675032796 | Roblox_UI_Small_Click |
+| ui_open | 15674975792 | Roblox_UI_Whoosh_03 |
+| ui_close | 15675081158 | Roblox_UI_Cute_Goodbye |
+| coin (рост Sparks) | 127645268874265 | CoinTransfer_01 |
+| notify (тосты) | 17208361335 | Roblox GUI - Notification High |
+| warning (тост-предупреждение) | 17208372272 | Roblox GUI - Notification Low |
+| first_catch (первый улов) | 15675043410 | Roblox_UI_Tonal_Stinger |
+| music_meadow (хаб и луг, день) | 116727326488399 | Cozy Acoustic Uke Session |
+| music_night (хаб и луг, ночь 19:00–6:00) | 15675069601 | Roblox_UI_Loop_Calm_Music |
+| music_gloomwood | 131046029665764 | Mysterious forest |
+| music_ember | 100585407454746 | Lava-Level |
+
+ui_hover — пока встроенный щелчок, тихо. Музыку ведёт `MusicController` (зона из `AmbienceController:GetZone()`, плавная смена 2.5 с), громкость — `settings.music`.

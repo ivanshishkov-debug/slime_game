@@ -22,6 +22,7 @@ local Variants = require(Config:WaitForChild("Variants"))
 local Net = require(Shared:WaitForChild("Net"))
 
 local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
+local Sfx = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("Sfx"))
 local DataController = require(script.Parent.DataController)
 local WandController = require(script.Parent.WandController)
 local ShopController = require(script.Parent.ShopController)
@@ -211,6 +212,11 @@ end
 
 local function showToast(kind: string, text: string)
 	toastCounter += 1
+	if kind == "warning" then
+		Sfx.play("warning")
+	elseif kind ~= "sale" then -- у продажи свой звон монет (счётчик Sparks)
+		Sfx.play("notify")
+	end
 	local accentColor = TOAST_COLORS[kind] or C.blue
 	local toast = Theme.panel(toastStack, nil, {
 		Size = UDim2.fromOffset(0, 46),
@@ -517,6 +523,9 @@ function HudController.Start(_self)
 			local sparksPanel = sparksLabel.Parent :: GuiObject
 			Theme.pop(sparksPanel, if amount > lastSparks then 1.15 else 0.92)
 			local delta = amount - lastSparks
+			if delta > 0 then
+				Sfx.play("coin")
+			end
 			Theme.floatText(
 				gui,
 				if delta > 0 then `+{delta}` else tostring(delta),
@@ -531,6 +540,15 @@ function HudController.Start(_self)
 	for _, key in { "stats", "ranch" } do
 		DataController:Observe(key, renderObjective)
 	end
+	-- Самый первый улов — праздничный звук (сервер же начисляет бонус и шлёт тост).
+	local lastCaught: number? = nil
+	DataController:Observe("stats", function(stats)
+		local caught = type(stats) == "table" and (stats :: any).caught or 0
+		if lastCaught == 0 and caught == 1 then
+			Sfx.play("first_catch")
+		end
+		lastCaught = caught
+	end)
 	WandController.ActiveSlotChanged:Connect(renderSlots)
 	Net.onClientEvent("Notify", function(kind: string, text: string)
 		showToast(kind, text)

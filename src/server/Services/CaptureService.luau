@@ -29,6 +29,7 @@ local ItemService = require(script.Parent.ItemService)
 local W = Gameplay.Wand
 local MAX_ID_LENGTH = 16
 local MAX_SLOTS = 8
+local FIRST_CATCH_BONUS = 25 -- награда за самого первого пойманного Меллоу (онбординг)
 
 local CaptureService = {
 	Name = "CaptureService",
@@ -162,9 +163,16 @@ local function onCapture(player: Player, targetId: string)
 		end)
 		-- Окно поимки на клиенте (CatchShowcaseController): новый вид, высокая редкость или редкий вариант.
 		Net.fireClient("Caught", player, speciesId, variant, isNew, newRare, creature.id)
+		local firstEver = data.stats.caught == 0
 		DataService:Update(player, { "stats", "caught" }, function(old: number)
 			return old + 1
 		end)
+		if firstEver then
+			DataService:Update(player, { "sparks" }, function(old: number)
+				return old + FIRST_CATCH_BONUS
+			end)
+			notify(player, "discovery", `First Mellow caught! +{FIRST_CATCH_BONUS} Sparks`)
+		end
 		CaptureService.CreatureCaptured:Fire(player, speciesId)
 		return
 	end

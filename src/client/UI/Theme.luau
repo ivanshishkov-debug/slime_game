@@ -8,6 +8,8 @@
 
 local TweenService = game:GetService("TweenService")
 
+local Sfx = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("Sfx"))
+
 local Theme = {}
 
 Theme.FONT = Enum.Font.FredokaOne -- запасной (старые места)
@@ -223,6 +225,10 @@ function Theme.button(parent: Instance, text: string, color: Color3, props: { [s
 	b.MouseLeave:Connect(release)
 	b.MouseEnter:Connect(function()
 		TweenService:Create(face, TweenInfo.new(0.12), { Position = UDim2.fromOffset(0, -2) }):Play()
+		Sfx.play("ui_hover")
+	end)
+	b.Activated:Connect(function()
+		Sfx.play("ui_click")
 	end)
 	b.Parent = parent
 	return b
@@ -369,6 +375,9 @@ function Theme.window(parent: Instance, title: string, accent: Color3, onClose: 
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(760, 540)
 	limit.Parent = window
+	window:GetPropertyChangedSignal("Visible"):Connect(function()
+		Sfx.play(if window.Visible then "ui_open" else "ui_close")
+	end)
 
 	local header = Instance.new("Frame")
 	header.Name = "Header"
