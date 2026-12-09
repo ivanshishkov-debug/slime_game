@@ -1,7 +1,7 @@
 --!strict
 --[[
 	PlayerService — жизненный цикл персонажа:
-	  • выдаёт и экипирует Bubble Wand при каждом спавне;
+	  • (пылесос выдаёт VacuumService);
 	  • мягкая анти-спидхак проверка: горизонтальная скорость > SPRINT_SPEED × SPEED_TOLERANCE
 	    несколько замеров подряд → запись в лог (без кика в MVP).
 	Атрибут персонажа `SpeedExempt` = true временно отключает проверку (телепорты, восходящие потоки).
@@ -11,7 +11,6 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Gameplay = require(ReplicatedStorage.Shared.Config.Gameplay)
-local WandTool = require(script.Parent.Parent.Assets.WandTool)
 
 local P = Gameplay.Player
 local MAX_SPEED = P.SPRINT_SPEED * P.SPEED_TOLERANCE
@@ -22,26 +21,10 @@ local PlayerService = {
 	Name = "PlayerService",
 }
 
-local wandTemplate: Tool? = nil
 local trackers: { [Player]: Tracker } = {}
 
-local function giveWand(player: Player, character: Model)
-	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
-	local backpack = player:WaitForChild("Backpack", 10)
-	if humanoid == nil or backpack == nil or wandTemplate == nil then
-		return
-	end
-	if character:FindFirstChild(WandTool.NAME) or backpack:FindFirstChild(WandTool.NAME) then
-		return
-	end
-	local wand = (wandTemplate :: Tool):Clone()
-	wand.Parent = backpack
-	humanoid:EquipTool(wand)
-end
-
-local function onCharacter(player: Player, character: Model)
+local function onCharacter(player: Player, _character: Model)
 	trackers[player] = { lastPosition = nil, strikes = 0, lastLog = -math.huge }
-	task.spawn(giveWand, player, character)
 end
 
 local function onPlayer(player: Player)
@@ -84,10 +67,6 @@ local function checkSpeeds(dt: number)
 			tracker.strikes = 0
 		end
 	end
-end
-
-function PlayerService.Init(_self)
-	wandTemplate = WandTool.build()
 end
 
 function PlayerService.Start(_self)

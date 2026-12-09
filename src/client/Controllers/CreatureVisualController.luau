@@ -116,6 +116,18 @@ local function update(dt: number)
 		entry.wobble = math.max(0, entry.wobble - dt * 1.6)
 		local jiggle = math.sin(now * 22) * entry.wobble * 0.18
 		local s = entry.stretch + math.sin(now * BREATH_SPEED + entry.phase) * BREATH_AMPLITUDE + jiggle
+		-- Пылесос тянет (атрибуты Attract 0..1 и Resist ставит VacuumFxController): тело вытягивается и дрожит,
+		-- «сильная» цель упирается — сплющивается и мелко трясётся.
+		local attract = model:GetAttribute("Attract")
+		if type(attract) == "number" and attract > 0 then
+			local resist = model:GetAttribute("Resist") == true
+			local tremble = math.sin(now * (if resist then 55 else 38) + entry.phase) * (if resist then 0.08 else 0.05) * attract
+			if resist then
+				s = -0.12 + tremble
+			else
+				s = attract * 0.35 + tremble
+			end
+		end
 		entry.mesh.Scale = entry.base * Vector3.new(1 - s * 0.5, 1 + s, 1 - s * 0.5)
 		-- Радужный вариант: цвет плавно переливается.
 		if entry.rainbow then

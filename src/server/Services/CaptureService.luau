@@ -15,8 +15,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Gameplay = require(Shared.Config.Gameplay)
-local Species = require(Shared.Config.Species)
-local Variants = require(Shared.Config.Variants)
+local Vacuums = require(Shared.Config.Vacuums)
+local Suction = require(Shared.Logic.Suction)
 local Net = require(Shared.Net)
 local Guard = require(Shared.Util.Guard)
 local Signal = require(Shared.Util.Signal)
@@ -71,10 +71,15 @@ local function getRoot(player: Player): BasePart?
 	return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
 
-local function wandRange(data: any): number
-	local upgraded = data.upgrades and data.upgrades.wand_range ~= nil
-	return (if upgraded then W.RANGE * W.RANGE_UPGRADE_MULTIPLIER else W.RANGE) + W.RANGE_TOLERANCE
+local function vacuumOf(data: any): Vacuums.VacuumDef
+	return Vacuums.get(data.vacuums and data.vacuums.equipped)
 end
+
+local function wandRange(data: any): number
+	return vacuumOf(data).range + W.RANGE_TOLERANCE
+end
+
+local lastTooStrong: { [Player]: number } = {}
 
 local function syncAttribute(player: Player)
 	local data = DataService:Get(player)
@@ -97,7 +102,9 @@ local function onCapture(player: Player, targetId: string)
 		return
 	end
 	local now = os.clock()
-	if now - (lastCapture[player] or -math.huge) < W.CAPTURE_COOLDOWN then
+	local vacuum = vacuumOf(data)
+	-- Не чаще, чем позволяет скорость всасывания модели (с запасом на сетевой разброс).
+	if now - (lastCapture[player] or -math.huge) < math.max(W.CAPTURE_COOLDOWN, vacuum.hold * 0.6) then
 		return
 	end
 	local range = wandRange(data)
@@ -108,6 +115,16 @@ local function onCapture(player: Player, targetId: string)
 			return
 		end
 		if (creature.root.Position - root.Position).Magnitude > range then
+			return
+		end
+		-- Сила пылесоса против сопротивления (свои существа из загона берутся всегда).
+		if creature.state ~= "Penned" and not Suction.canCatch(vacuum.power, creature.speciesId, creature.variant) then
+			if now - (lastTooStrong[player] or -math.huge) > 2 then
+				lastTooStrong[player] = now
+				local need = Suction.resist(creature.speciesId, creature.variant)
+				local needed = Vacuums.list[math.min(need, #Vacuums.list)]
+				notify(player, "warning", `Too strong! {creature.species.displayName} needs {needed.displayName} (power {need})`)
+			end
 			return
 		end
 		local newBubbles = Bubbles.withInserted(data.bubbles, data.wandCapacity, {
@@ -123,23 +140,23 @@ local function onCapture(player: Player, targetId: string)
 		lastCapture[player] = now
 		local speciesId = creature.speciesId
 		local variant = creature.variant
-		Net.fireAllClients("FxEvent", "capture", creature.root.Position, creature.species.color)
+		Net.fireAllClients("FxEvent", "suck", player.UserId, creature.id, creature.root.Position)
 		CreatureService:Despawn(creature.id)
 		store(player, newBubbles)
 
 		local entry = data.mellowdex[speciesId]
-		if entry == nil or not entry.caught then
-			DataService:Update(player, { "mellowdex", speciesId }, function()
-				return { seen = true, caught = true }
-			end)
-			notify(player, "discovery", `New Mellow discovered: {Species[speciesId].displayName}!`)
-		end
-		if variant ~= nil and not (entry and entry.shimmer) then
-			DataService:Update(player, { "mellowdex", speciesId }, function()
-				return { seen = true, caught = true, shimmer = true }
-			end)
-			notify(player, "discovery", `Rare {if Variants.get(variant) then (Variants.get(variant) :: any).displayName else "Shimmer"} {Species[speciesId].displayName}!`)
-		end
+		local isNew = entry == nil or not entry.caught
+		local newRare = variant ~= nil and not (entry and entry.shimmer)
+		DataService:Update(player, { "mellowdex", speciesId }, function(old: any)
+			return {
+				seen = true,
+				caught = true,
+				shimmer = (old and old.shimmer) or variant ~= nil or nil,
+				count = ((old and old.count) or 0) + 1,
+			}
+		end)
+		-- Окно поимки на клиенте (CatchShowcaseController): новый вид, высокая редкость или редкий вариант.
+		Net.fireClient("Caught", player, speciesId, variant, isNew, newRare, creature.id)
 		DataService:Update(player, { "stats", "caught" }, function(old: number)
 			return old + 1
 		end)
@@ -161,7 +178,7 @@ local function onCapture(player: Player, targetId: string)
 			return
 		end
 		lastCapture[player] = now
-		Net.fireAllClients("FxEvent", "capture", item.part.Position, item.part.Color)
+		Net.fireAllClients("FxEvent", "suck", player.UserId, item.uid, item.part.Position)
 		ItemService:Despawn(item.uid)
 		store(player, newBubbles)
 	end

@@ -35,18 +35,6 @@ local function applyEffect(player: Player, def: any, corralIndex: number)
 			return list
 		end)
 		RanchService:AddCorral(player)
-	elseif Shop.CAPACITY_FOR[id] then
-		local capacity = Shop.CAPACITY_FOR[id]
-		DataService:Update(player, { "bubbles" }, function(old: { any })
-			local list = table.clone(old)
-			for slot = #list + 1, capacity do
-				list[slot] = { kind = "empty" }
-			end
-			return list
-		end)
-		DataService:Update(player, { "wandCapacity" }, function()
-			return capacity
-		end)
 	elseif def.unlocksZone then
 		DataService:Update(player, { "unlockedZones", def.unlocksZone }, function()
 			return true
@@ -59,7 +47,7 @@ local function applyEffect(player: Player, def: any, corralIndex: number)
 		RanchService:RebuildCorral(player, corralIndex)
 		return
 	end
-	-- Общий флаг владения (wand_range, stamina_plus, puffer_pack читаются клиентом и сервером отсюда).
+	-- Общий флаг владения (stamina_plus, puffer_pack читаются клиентом и сервером отсюда).
 	DataService:Update(player, { "upgrades", id }, function()
 		return 1
 	end)

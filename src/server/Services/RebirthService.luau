@@ -15,6 +15,7 @@ local Template = require(script.Parent.Parent.Data.Template)
 
 local DataService = require(script.Parent.DataService)
 local RanchService = require(script.Parent.RanchService)
+local VacuumService = require(script.Parent.VacuumService)
 local RequestService = require(script.Parent.RequestService)
 
 local RebirthService = {
@@ -46,6 +47,7 @@ local function onRequest(player: Player): any
 		player.Character:SetAttribute("Bubbles", Bubbles.encode(fresh.bubbles))
 	end
 	RanchService:Rebuild(player)
+	VacuumService:Refresh(player) -- пылесосы сбрасываются к стартовому, скины остаются
 	RequestService:Refill(player)
 	busy[player] = nil
 	Net.fireClient("Notify", player, "discovery", `Rebirth {fresh.rebirths}! Sparks bonus x{Rebirth.multiplier(fresh.rebirths)}`)

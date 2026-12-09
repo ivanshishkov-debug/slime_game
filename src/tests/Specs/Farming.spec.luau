@@ -19,6 +19,7 @@ local function newData(): any
 	return {
 		sparks = 0,
 		wandCapacity = 4,
+		vacuums = { owned = { breeze = true }, equipped = "breeze" },
 		upgrades = {},
 		unlockedZones = { mossmeadow = true },
 		mellowdex = {},
@@ -77,11 +78,18 @@ return function(t)
 	data.ranch.corrals[1].feeder = true
 	local _, ownedReason = Shop.check(data, "auto_feeder", 1)
 	t.check("feeder owned", ownedReason == "Already owned")
-	t.check("capacity 8 needs 6", not (Shop.check(data, "wand_capacity_8", 0)))
 	data.wandCapacity = 6
-	t.check("capacity 6 owned", not (Shop.check(data, "wand_capacity_6", 0)) and (Shop.check(data, "wand_capacity_8", 0)))
 	t.check("gate needs species", not (Shop.check(data, "gate_gloomwood", 0)))
 	data.mellowdex = { mossbun = { caught = true }, fizzpip = { caught = true }, puddlepuff = { caught = true } }
-	t.check("gate after 3 species", (Shop.check(data, "gate_gloomwood", 0)))
+	local _, needVacuum = Shop.check(data, "gate_gloomwood", 0)
+	t.check("gate needs the 5th vacuum", needVacuum ~= nil and string.find(needVacuum, "Aether") ~= nil, needVacuum)
+	data.vacuums.owned.aether = true
+	t.check("gate after 3 species and Aether", (Shop.check(data, "gate_gloomwood", 0)))
+
+	-- Vacuums
+	t.check("vacuum: skip a tier refused", not (Shop.checkVacuum(data, "cyclone")))
+	t.check("vacuum: next tier ok", (Shop.checkVacuum(data, "gust")))
+	t.check("vacuum: starter already owned", not (Shop.checkVacuum(data, "breeze")))
+	t.check("vacuum: zone tier needs zone", not (Shop.checkVacuum({ sparks = 1e9, vacuums = { owned = { aether = true } }, unlockedZones = {} }, "nova")))
 	t.check("unknown item", not (Shop.check(data, "nope", 0)))
 end

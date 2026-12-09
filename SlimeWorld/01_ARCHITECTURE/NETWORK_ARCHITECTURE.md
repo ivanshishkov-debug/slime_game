@@ -14,6 +14,9 @@
 | `WandCapture` | RemoteEvent | C→S | `targetId: string` (`^[ci]%d+$`) | 8/с | цель существует, свободный/стековый слот, дистанция ≤ дальность палочки + 4, кулдаун 0.2 с, цель не в чужом загоне, предмет не защищён |
 | `WandRelease` | RemoteEvent | C→S | `slot: number, aimDir: Vector3` (‖aimDir‖ ≤ 2) | 8/с | слот 1..8 занят, aimDir нормализуется, точка выпуска от сервера |
 | `ShopPurchase` | RemoteFunction | C→S | `itemId: string` | 2/с | существует, условия, баланс → `{ok, reason}` |
+| `VacuumAction` | RemoteFunction | C→S | `action: "buy"|"equip", vacuumId` | 2/с | модель есть; buy — Shop.checkVacuum; equip — куплена и лишние пузыри пусты → `{ok, reason}` |
+| `SkinAction` | RemoteFunction | C→S | `action: "equip"|"open", skinId?` | 2/с | equip — скин открыт; open — 750 Sparks → `{ok, skinId, duplicate, refund}` |
+| `Caught` | RemoteEvent | S→C | `speciesId, variant?, isNew, newRare, creatureId` | — | окно поимки у поймавшего |
 | `DataInit` | RemoteEvent | S→C | полный снимок данных игрока | — | только владельцу |
 | `DataDelta` | RemoteEvent | S→C | `path: {string}, value: any` | — | только владельцу |
 | `MarketPrices` | RemoteEvent | S→All | `{[resId]: price}` | каждые 10 с | — |

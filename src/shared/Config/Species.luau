@@ -8,6 +8,8 @@ local BASE_HUNGER_PER_SECOND = 100 / 120 -- от сытости до 100 за 12
 local Species: { [string]: Types.SpeciesDef } = {
 	mossbun = {
 		id = "mossbun",
+		resist = 1, -- нужная сила пылесоса (Config/Vacuums.power)
+		rarity = "Common",
 		displayName = "Mossbun",
 		zoneId = "mossmeadow",
 		diet = "Veggie",
@@ -25,6 +27,8 @@ local Species: { [string]: Types.SpeciesDef } = {
 	},
 	fizzpip = {
 		id = "fizzpip",
+		resist = 3, -- нужная сила пылесоса (Config/Vacuums.power)
+		rarity = "Rare",
 		displayName = "Fizzpip",
 		zoneId = "mossmeadow",
 		diet = "Fruit",
@@ -42,6 +46,8 @@ local Species: { [string]: Types.SpeciesDef } = {
 	},
 	puddlepuff = {
 		id = "puddlepuff",
+		resist = 2, -- нужная сила пылесоса (Config/Vacuums.power)
+		rarity = "Uncommon",
 		displayName = "Puddlepuff",
 		zoneId = "mossmeadow",
 		diet = "Critter",
@@ -59,6 +65,8 @@ local Species: { [string]: Types.SpeciesDef } = {
 	},
 	thornback = {
 		id = "thornback",
+		resist = 6, -- нужная сила пылесоса (Config/Vacuums.power)
+		rarity = "Rare",
 		displayName = "Thornback",
 		zoneId = "gloomwood",
 		diet = "Omnivore",
@@ -76,6 +84,8 @@ local Species: { [string]: Types.SpeciesDef } = {
 	},
 	glimmerwisp = {
 		id = "glimmerwisp",
+		resist = 5, -- нужная сила пылесоса (Config/Vacuums.power)
+		rarity = "Legendary",
 		displayName = "Glimmerwisp",
 		zoneId = "mossmeadow",
 		diet = "Critter",
@@ -94,6 +104,8 @@ local Species: { [string]: Types.SpeciesDef } = {
 	},
 	emberkin = {
 		id = "emberkin",
+		resist = 7, -- нужная сила пылесоса (Config/Vacuums.power)
+		rarity = "Epic",
 		displayName = "Emberkin",
 		zoneId = "ember",
 		diet = "Critter",
@@ -111,6 +123,8 @@ local Species: { [string]: Types.SpeciesDef } = {
 	},
 	boulderbub = {
 		id = "boulderbub",
+		resist = 6, -- нужная сила пылесоса (Config/Vacuums.power)
+		rarity = "Rare",
 		displayName = "Boulderbub",
 		zoneId = "ember",
 		diet = "Fruit",
@@ -129,6 +143,8 @@ local Species: { [string]: Types.SpeciesDef } = {
 	-- ===== Mossmeadow: новые виды (2026-12-09) =====
 	sproutling = {
 		id = "sproutling",
+		resist = 1, -- нужная сила пылесоса (Config/Vacuums.power)
+		rarity = "Common",
 		displayName = "Sproutling",
 		zoneId = "mossmeadow",
 		diet = "Veggie",
@@ -146,6 +162,8 @@ local Species: { [string]: Types.SpeciesDef } = {
 	},
 	petalpuff = {
 		id = "petalpuff",
+		resist = 2, -- нужная сила пылесоса (Config/Vacuums.power)
+		rarity = "Uncommon",
 		displayName = "Petalpuff",
 		zoneId = "mossmeadow",
 		diet = "Veggie",
@@ -163,6 +181,8 @@ local Species: { [string]: Types.SpeciesDef } = {
 	},
 	honeyblob = {
 		id = "honeyblob",
+		resist = 2, -- нужная сила пылесоса (Config/Vacuums.power)
+		rarity = "Uncommon",
 		displayName = "Honeyblob",
 		zoneId = "mossmeadow",
 		diet = "Fruit",
@@ -180,6 +200,8 @@ local Species: { [string]: Types.SpeciesDef } = {
 	},
 	buzzlet = {
 		id = "buzzlet",
+		resist = 5, -- нужная сила пылесоса (Config/Vacuums.power)
+		rarity = "Epic",
 		displayName = "Buzzlet",
 		zoneId = "mossmeadow",
 		diet = "Critter",
@@ -197,6 +219,8 @@ local Species: { [string]: Types.SpeciesDef } = {
 	},
 	pebblet = {
 		id = "pebblet",
+		resist = 1, -- нужная сила пылесоса (Config/Vacuums.power)
+		rarity = "Common",
 		displayName = "Pebblet",
 		zoneId = "mossmeadow",
 		diet = "Veggie",
@@ -213,6 +237,8 @@ local Species: { [string]: Types.SpeciesDef } = {
 	},
 	mushmallow = {
 		id = "mushmallow",
+		resist = 3, -- нужная сила пылесоса (Config/Vacuums.power)
+		rarity = "Rare",
 		displayName = "Mushmallow",
 		zoneId = "mossmeadow",
 		diet = "Veggie",
@@ -230,6 +256,8 @@ local Species: { [string]: Types.SpeciesDef } = {
 	},
 	dandelune = {
 		id = "dandelune",
+		resist = 4, -- нужная сила пылесоса (Config/Vacuums.power)
+		rarity = "Epic",
 		displayName = "Dandelune",
 		zoneId = "mossmeadow",
 		diet = "Fruit",
@@ -247,6 +275,8 @@ local Species: { [string]: Types.SpeciesDef } = {
 	},
 	hopskip = {
 		id = "hopskip",
+		resist = 4, -- нужная сила пылесоса (Config/Vacuums.power)
+		rarity = "Rare",
 		displayName = "Hopskip",
 		zoneId = "mossmeadow",
 		diet = "Critter",

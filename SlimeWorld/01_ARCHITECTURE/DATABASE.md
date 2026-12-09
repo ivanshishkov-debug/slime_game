@@ -35,6 +35,14 @@ export type CorralData = {
 }
 ```
 
+## Схема v2 (2026-12-09)
+- `vacuums = { owned: { [id]: true }, equipped: string }` — старт `breeze`.
+- `skins = { owned: { [id]: true }, equipped: string, opened: number }` — старт `graphite`.
+- `mellowdex[id].count` — сколько раз пойман.
+- Убраны улучшения `wand_capacity_6`, `wand_capacity_8`, `wand_range`. `wandCapacity` теперь всегда равен вместимости модели.
+- Миграция 1→2: вместимость ≥ 6 → выдаётся Gust Hauler (и надет), ≥ 8 → ещё Cyclone Pro; скины по умолчанию.
+- Перерождение сохраняет `skins`, пылесосы сбрасываются.
+
 ## Миграции
 `DataService` содержит таблицу `MIGRATIONS[n] = function(data) ... end`; при загрузке последовательно применяются до текущей `schemaVersion`. ProfileStore `Reconcile()` добавляет недостающие поля из шаблона.
 

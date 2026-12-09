@@ -23,6 +23,8 @@ export type SpeciesDef = {
 	hop: { height: number, interval: number, speed: number },
 	wild: { flee: number?, fleeSpeed: number?, curious: number? }?, -- поведение в дикой природе (Logic/Behavior)
 	nightOnly: boolean?, -- дикие появляются только ночью и тают на рассвете
+	resist: number, -- 1..7: нужная мощность пылесоса (Logic/Suction)
+	rarity: string, -- Config/Rarity: частота появления и оформление
 	color: Color3,
 }
 
@@ -38,6 +40,7 @@ export type ItemDef = {
 export type UpgradeRequirement = {
 	upgrades: { string }?, -- нужны купленные улучшения
 	caughtSpecies: number?, -- минимум пойманных видов в Mellowdex
+	vacuum: string?, -- нужна модель пылесоса (Config/Vacuums), чтобы ловить существ новой зоны
 }
 
 export type UpgradeDef = {
@@ -58,6 +61,7 @@ export type ZoneDef = {
 	creatureBudget: number,
 	foods: { string }, -- id еды, которая появляется в зоне
 	foodBudget: number,
+	resistCap: number?, -- потолок resist в зоне (редкие варианты не требуют пылесос сильнее)
 }
 
 export type ChordDef = {
@@ -90,10 +94,12 @@ export type PlayerData = {
 	sparks: number,
 	bubbles: { BubbleSlot },
 	wandCapacity: number,
+	vacuums: { owned: { [string]: boolean }, equipped: string }, -- модели пылесосов (Config/Vacuums)
+	skins: { owned: { [string]: boolean }, equipped: string, opened: number }, -- косметика (Config/VacuumSkins), сохраняется при перерождении
 	upgrades: { [string]: number },
 	unlockedZones: { [string]: boolean },
 	ranch: { corrals: { CorralData } },
-	mellowdex: { [string]: { seen: boolean, caught: boolean, shimmer: boolean? } },
+	mellowdex: { [string]: { seen: boolean, caught: boolean, shimmer: boolean?, count: number? } },
 	requests: { { itemId: string, count: number, reward: number } },
 	lanterns: { [string]: boolean },
 	guideStep: number,

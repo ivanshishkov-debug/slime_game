@@ -1,6 +1,6 @@
 --!strict
 --[[
-	ShopController — окно рынка (UI/Theme): вкладки Ranch / Wand / Gear / Zone / Prices.
+	ShopController — окно рынка (UI/Theme): вкладки Vacuums / Skins / Ranch / Gear / Zone / Prices.
 	Улучшения — карточки (иконка, название, описание, цена, кнопка Buy / Owned / причина). Для улучшений загона —
 	выбор загона. Prices — текущие цены продажи ресурсов (продают на Sell Station в хабе).
 	Открывается кнопкой Shop в HUD или промптом рынка в хабе (ShopPrompt). Пока открыто — курсор свободен.
@@ -19,16 +19,23 @@ local Net = require(Shared:WaitForChild("Net"))
 local Requests = require(Shared:WaitForChild("Logic"):WaitForChild("Requests"))
 local Rebirth = require(Shared:WaitForChild("Logic"):WaitForChild("Rebirth"))
 local Shop = require(Shared:WaitForChild("Logic"):WaitForChild("Shop"))
+local Capsule = require(Shared:WaitForChild("Logic"):WaitForChild("Capsule"))
+local Vacuums = require(Config:WaitForChild("Vacuums"))
+local VacuumSkins = require(Config:WaitForChild("VacuumSkins"))
+local Rarity = require(Config:WaitForChild("Rarity"))
+local VacuumModels = require(Shared:WaitForChild("Visual"):WaitForChild("VacuumModels"))
+local Showcase = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Showcase"))
 
 local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
 local DataController = require(script.Parent.DataController)
 local AimController = require(script.Parent.AimController)
 
 local C = Theme.COLORS
-local TABS = { "Ranch", "Wand", "Gear", "Zone", "Orders", "Prices", "Rebirth" }
+local TABS = { "Vacuums", "Skins", "Ranch", "Gear", "Zone", "Orders", "Prices", "Rebirth" }
 local TAB_COLORS: { [string]: Color3 } = {
 	Ranch = C.green,
-	Wand = C.blue,
+	Vacuums = C.blue,
+	Skins = C.purple,
 	Gear = C.pink,
 	Zone = C.purple,
 	Orders = C.pink,
@@ -47,7 +54,7 @@ local tabRow: Frame
 local corralRow: Frame
 local list: ScrollingFrame
 local grid: UIGridLayout
-local activeTab = "Ranch"
+local activeTab = "Vacuums"
 local selectedCorral = 1
 local prices: { [string]: number } = {}
 local busy = false
@@ -245,6 +252,194 @@ local function priceRow(itemId: string, price: number, order: number)
 	})
 end
 
+-- ===== Пылесосы и скины =====
+
+local function statBar(card: Instance, label: string, value: number, maxValue: number, y: number, color: Color3)
+	Theme.label(card, label, 12, {
+		Position = UDim2.fromOffset(150, y),
+		Size = UDim2.fromOffset(62, 14),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = C.muted,
+	})
+	local track = Theme.panel(card, C.slot, { Position = UDim2.fromOffset(214, y + 2), Size = UDim2.new(1, -224, 0, 10) })
+	local bar = Instance.new("Frame")
+	bar.BorderSizePixel = 0
+	bar.BackgroundColor3 = color
+	bar.Size = UDim2.fromScale(math.clamp(value / maxValue, 0.04, 1), 1)
+	Theme.corner(bar, 5)
+	bar.Parent = track
+end
+
+local function vacuumModel(vacuumId: string, skinId: string?): Model
+	local model = VacuumModels.build(Vacuums.get(vacuumId).style)
+	VacuumModels.applySkin(model, skinId)
+	return model
+end
+
+local function vacuumAction(action: string, id: string)
+	if busy then
+		return
+	end
+	busy = true
+	local result = Net.invokeServer("VacuumAction", action, id)
+	busy = false
+	if type(result) == "table" and not result.ok and result.reason then
+		Theme.pop(window)
+	end
+	render()
+end
+
+local function vacuumCard(def: any, data: any, order: number)
+	local owned = data.vacuums.owned[def.id] == true
+	local equipped = data.vacuums.equipped == def.id
+	local card = Theme.panel(list, if equipped then Theme.darker(C.blue, 0.55) else C.card, { LayoutOrder = order })
+	if equipped then
+		Theme.stroke(card, 3, C.blue)
+	end
+	Showcase.preview(card, vacuumModel(def.id, data.skins.equipped), {
+		Position = UDim2.fromOffset(4, 4),
+		Size = UDim2.fromOffset(140, 140),
+	})
+	Theme.label(card, def.displayName, 19, {
+		Position = UDim2.fromOffset(150, 6),
+		Size = UDim2.new(1, -158, 0, 24),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+	Theme.label(card, `Tier {def.order} · {def.tagline}`, 12, {
+		Position = UDim2.fromOffset(150, 30),
+		Size = UDim2.new(1, -158, 0, 30),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextWrapped = true,
+		TextColor3 = C.muted,
+	})
+	local last = Vacuums.list[#Vacuums.list]
+	statBar(card, `Power {def.power}`, def.power, last.power, 64, C.pink)
+	statBar(card, `Tank {def.capacity}`, def.capacity, 8, 82, C.yellow)
+	statBar(card, "Suction", 1 / def.hold, 1 / last.hold, 100, C.green)
+	statBar(card, `Range {def.range}`, def.range, last.range, 118, C.blue)
+
+	local caption, color, action = "", C.gray, nil :: string?
+	if equipped then
+		caption, color = "Equipped", C.panelDark
+	elseif owned then
+		caption, color, action = "Equip", C.blue, "equip"
+	else
+		local ok, reason = Shop.checkVacuum(data, def.id)
+		if ok then
+			caption, color, action = `Buy · {def.cost}`, C.green, "buy"
+		else
+			caption = if reason == "Not enough Sparks" then `{def.cost} Sparks` else (reason or "—")
+		end
+	end
+	local button = Theme.button(card, caption, color, {
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -8, 1, -8),
+		Size = UDim2.new(1, -16, 0, 40),
+	})
+	if action then
+		button.Activated:Connect(function()
+			vacuumAction(action :: string, def.id)
+		end)
+	end
+end
+
+local function skinAction(action: string, id: string?)
+	if busy then
+		return
+	end
+	busy = true
+	local result = Net.invokeServer("SkinAction", action, id)
+	busy = false
+	if action == "open" and type(result) == "table" and result.ok then
+		local skin = VacuumSkins.get(result.skinId)
+		local data = DataController:Get()
+		Showcase.show({
+			title = "SKIN UNLOCKED",
+			name = skin.displayName,
+			rarity = skin.rarity,
+			model = vacuumModel(if data then data.vacuums.equipped else Vacuums.STARTER, skin.id),
+			note = if result.duplicate then `Duplicate · +{result.refund} Sparks back` else skin.theme,
+			badge = if result.duplicate then nil else "NEW!",
+		})
+	end
+	render()
+end
+
+local function capsuleCard(data: any)
+	local card = Theme.panel(list, Theme.darker(C.purple, 0.5), { LayoutOrder = 0 })
+	Theme.stroke(card, 3, C.purple)
+	Theme.label(card, "Skin Capsule", 20, { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 24) })
+	local y = 36
+	for _, id in Rarity.ORDER do
+		local odds = Capsule.odds()[id]
+		if odds then
+			local r = Rarity.get(id)
+			Theme.label(card, `{r.displayName}  {string.format("%.1f", odds)}%`, 13, {
+				Position = UDim2.fromOffset(12, y),
+				Size = UDim2.new(1, -24, 0, 16),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextColor3 = r.color,
+			})
+			y += 17
+		end
+	end
+	local can = data.sparks >= Capsule.COST
+	local button = Theme.button(card, `Open · {Capsule.COST}`, if can then C.yellow else C.gray, {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -8),
+		Size = UDim2.new(1, -16, 0, 38),
+	})
+	if can then
+		button.Activated:Connect(function()
+			skinAction("open", nil)
+		end)
+	end
+end
+
+local function skinCard(skin: any, data: any, order: number)
+	local owned = data.skins.owned[skin.id] == true
+	local equipped = data.skins.equipped == skin.id
+	local rarity = Rarity.get(skin.rarity)
+	local card = Theme.panel(list, C.card, { LayoutOrder = order })
+	Theme.stroke(card, if equipped then 3 else 2, rarity.color)
+	local strip = Instance.new("Frame")
+	strip.BorderSizePixel = 0
+	strip.BackgroundColor3 = rarity.color
+	strip.Size = UDim2.new(1, 0, 0, 6)
+	strip.Parent = card
+	if owned then
+		Showcase.preview(card, vacuumModel(data.vacuums.equipped, skin.id), {
+			Position = UDim2.fromOffset(6, 10),
+			Size = UDim2.new(1, -12, 0, 104),
+		})
+	else
+		Theme.label(card, "?", 54, { Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 90), TextColor3 = C.panelDark })
+	end
+	Theme.label(card, if owned then skin.displayName else "Locked", 15, {
+		Position = UDim2.fromOffset(6, 116),
+		Size = UDim2.new(1, -12, 0, 20),
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+	Theme.label(card, rarity.displayName, 12, {
+		Position = UDim2.fromOffset(6, 136),
+		Size = UDim2.new(1, -12, 0, 14),
+		TextColor3 = rarity.color,
+	})
+	local caption = if equipped then "Equipped" elseif owned then "Equip" else "Capsule"
+	local button = Theme.button(card, caption, if equipped then C.panelDark elseif owned then C.blue else C.gray, {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -6),
+		Size = UDim2.new(1, -12, 0, 32),
+	})
+	if owned and not equipped then
+		button.Activated:Connect(function()
+			skinAction("equip", skin.id)
+		end)
+	end
+end
+
 render = function()
 	local data = DataController:Get()
 	if data == nil or not window.Visible then
@@ -276,12 +471,33 @@ render = function()
 	list.Size = UDim2.new(1, 0, 1, if corralRow.Visible then -98 else -56)
 
 	clear(list)
-	grid.CellSize = if activeTab == "Rebirth" then UDim2.new(1, -8, 0, 210) else UDim2.new(0.5, -8, 0, 118)
+	grid.CellSize = if activeTab == "Rebirth" then UDim2.new(1, -8, 0, 210)
+		elseif activeTab == "Vacuums" then UDim2.new(0.5, -8, 0, 196)
+		elseif activeTab == "Skins" then UDim2.new(0.25, -8, 0, 196)
+		else UDim2.new(0.5, -8, 0, 118)
 	if activeTab ~= "Rebirth" then
 		rebirthArmed = false
 	end
 	if activeTab == "Rebirth" then
 		rebirthCard(data)
+		return
+	end
+	if activeTab == "Vacuums" then
+		for order, def in Vacuums.list do
+			vacuumCard(def, data, order)
+		end
+		return
+	end
+	if activeTab == "Skins" then
+		capsuleCard(data)
+		local skins = table.clone(VacuumSkins.list)
+		table.sort(skins, function(a, b)
+			local ra, rb = Rarity.get(a.rarity).order, Rarity.get(b.rarity).order
+			return if ra == rb then a.displayName < b.displayName else ra < rb
+		end)
+		for order, skin in skins do
+			skinCard(skin, data, order)
+		end
 		return
 	end
 	if activeTab == "Orders" then
@@ -415,7 +631,7 @@ end
 
 function ShopController.Start(_self)
 	build()
-	for _, key in { "sparks", "upgrades", "ranch", "wandCapacity", "unlockedZones", "mellowdex", "requests", "bubbles", "rebirths" } do
+	for _, key in { "sparks", "upgrades", "ranch", "wandCapacity", "unlockedZones", "mellowdex", "requests", "bubbles", "rebirths", "vacuums", "skins" } do
 		DataController:Observe(key, function()
 			render()
 		end)

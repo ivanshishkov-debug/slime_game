@@ -8,9 +8,30 @@ type Step = (data: { [string]: any }) -> ()
 
 local Migrations = {}
 
-Migrations.CURRENT_VERSION = 1
+Migrations.CURRENT_VERSION = 2
 
-Migrations.STEPS = {} :: { [number]: Step }
+Migrations.STEPS = {
+	-- v1 → v2: пылесосы вместо улучшений палочки. Купленная вместимость превращается в модели того же уровня.
+	[1] = function(data)
+		local owned = { breeze = true }
+		local equipped = "breeze"
+		local capacity = data.wandCapacity or 4
+		if capacity >= 6 then
+			owned.gust = true
+			equipped = "gust"
+		end
+		if capacity >= 8 then
+			owned.cyclone = true
+		end
+		data.vacuums = { owned = owned, equipped = equipped }
+		data.skins = data.skins or { owned = { graphite = true }, equipped = "graphite", opened = 0 }
+		if data.upgrades then
+			data.upgrades.wand_capacity_6 = nil
+			data.upgrades.wand_capacity_8 = nil
+			data.upgrades.wand_range = nil
+		end
+	end,
+} :: { [number]: Step }
 
 -- Возвращает true при успехе; false — если версия неизвестна/новее текущей (данные не трогаем).
 function Migrations.run(data: { [string]: any }, steps: { [number]: Step }?, currentVersion: number?): (boolean, string?)

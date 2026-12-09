@@ -8,11 +8,11 @@
 ]]
 
 local Upgrades = require(script.Parent.Parent.Config.Upgrades)
+local Vacuums = require(script.Parent.Parent.Config.Vacuums)
 
 local Shop = {}
 
 local CORRAL_COUNT_FOR = { corral_2 = 2, corral_3 = 3 }
-local CAPACITY_FOR = { wand_capacity_6 = 6, wand_capacity_8 = 8 }
 
 function Shop.caughtSpecies(data: any): number
 	local n = 0
@@ -28,9 +28,6 @@ function Shop.isOwned(data: any, def: any, corralIndex: number): boolean
 	local id = def.id
 	if CORRAL_COUNT_FOR[id] then
 		return #data.ranch.corrals >= CORRAL_COUNT_FOR[id]
-	end
-	if CAPACITY_FOR[id] then
-		return data.wandCapacity >= CAPACITY_FOR[id]
 	end
 	if def.unlocksZone then
 		return data.unlockedZones[def.unlocksZone] == true
@@ -74,6 +71,9 @@ function Shop.check(data: any, upgradeId: string, corralIndex: number): (boolean
 		if requires.caughtSpecies and Shop.caughtSpecies(data) < requires.caughtSpecies then
 			return false, `Catch {requires.caughtSpecies} kinds of Mellows first`
 		end
+		if requires.vacuum and not (data.vacuums and data.vacuums.owned[requires.vacuum]) then
+			return false, `Requires the {Vacuums.get(requires.vacuum).displayName} vacuum`
+		end
 	end
 	if data.sparks < def.cost then
 		return false, "Not enough Sparks"
@@ -81,7 +81,28 @@ function Shop.check(data: any, upgradeId: string, corralIndex: number): (boolean
 	return true, nil
 end
 
-Shop.CAPACITY_FOR = CAPACITY_FOR
 Shop.CORRAL_COUNT_FOR = CORRAL_COUNT_FOR
+
+-- Покупка модели пылесоса: по порядку, предыдущая должна быть куплена, зона (если указана) открыта.
+function Shop.checkVacuum(data: any, vacuumId: string): (boolean, string?)
+	local def = Vacuums.byId[vacuumId]
+	if def == nil then
+		return false, "Unknown vacuum"
+	end
+	if data.vacuums.owned[vacuumId] then
+		return false, "Already owned"
+	end
+	local previous = Vacuums.list[def.order - 1]
+	if previous and not data.vacuums.owned[previous.id] then
+		return false, `Requires {previous.displayName}`
+	end
+	if def.requiresZone and not data.unlockedZones[def.requiresZone] then
+		return false, "Open the next region first"
+	end
+	if data.sparks < def.cost then
+		return false, "Not enough Sparks"
+	end
+	return true, nil
+end
 
 return Shop

@@ -12,6 +12,8 @@ local Remotes: { [string]: RemoteKind } = table.freeze({
 	WandCapture = "Event",
 	WandRelease = "Event",
 	ShopPurchase = "Function",
+	VacuumAction = "Function", -- (action: "buy"|"equip", vacuumId) -> { ok, reason? }
+	SkinAction = "Function", -- (action: "equip"|"open", skinId?) -> { ok, reason?, skinId?, duplicate?, refund? }
 	Travel = "Event", -- (dest: "shop"|"sell"|"home") быстрый телепорт из HUD, кулдаун 4 с
 	RebirthRequest = "Function", -- () -> { ok, reason? }: перерождение ранчо (Logic/Rebirth)
 	RequestDeliver = "Function", -- (index 1..3) -> { ok, reason? }: сдать заказ рынка
@@ -21,6 +23,7 @@ local Remotes: { [string]: RemoteKind } = table.freeze({
 	DataDelta = "Event",
 	MarketPrices = "Event",
 	Notify = "Event",
+	Caught = "Event", -- (speciesId, variant?, isNew, newRare, creatureId): окно поимки у поймавшего
 	FxEvent = "Unreliable",
 })
 

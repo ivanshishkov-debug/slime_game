@@ -17,6 +17,8 @@ local template: Types.PlayerData = {
 	sparks = Gameplay.Economy.STARTING_SPARKS,
 	bubbles = bubbles,
 	wandCapacity = Gameplay.Wand.BASE_CAPACITY,
+	vacuums = { owned = { breeze = true }, equipped = "breeze" },
+	skins = { owned = { graphite = true }, equipped = "graphite", opened = 0 },
 	upgrades = {},
 	unlockedZones = { hub = true, plots = true, mossmeadow = true },
 	ranch = {

@@ -1,12 +1,15 @@
 --!strict
 --[[
-	WandController — клиентская часть Bubble Wand.
-	  • Capture удерживается: на цели копится CAPTURE_HOLD с, затем WandCapture(targetId); можно ловить подряд.
-	    Пока идёт захват, от наконечника к цели тянется луч (Beam, только у себя).
-	  • Release: WandRelease(активный слот, направление прицела).
+	WandController — управление пылесосом (клиент).
+	  • Capture (ЛКМ) удерживается: пылесос «включается» (VacuumFxController рисует поток и звук);
+	    на цели, которую модель может поймать (AimController:IsCatchable), копится hold модели → WandCapture(id).
+	    Слишком сильная цель не засасывается: поток бьётся о неё, она дрожит.
+	  • Release (ПКМ): WandRelease(активный слот, направление прицела).
 	  • Слоты: SelectSlot(n), NextSlot/PrevSlot — активный слот хранится на клиенте.
 
-	API: WandController.ActiveSlotChanged: Signal<number>, WandController:GetActiveSlot()
+	API: WandController.ActiveSlotChanged: Signal<number>, :GetActiveSlot(),
+	     :GetSuction() -> { active: boolean, target: Instance?, catchable: boolean, progress: number (0..1) }
+	     WandController.CaptureSent: Signal<string> — id цели, по которой отправлен захват.
 ]]
 
 local Players = game:GetService("Players")
@@ -23,12 +26,11 @@ local AimController = require(script.Parent.AimController)
 local DataController = require(script.Parent.DataController)
 
 local W = Gameplay.Wand
-local WAND_NAME = "BubbleWand"
-local BEAM_COLOR = Color3.fromHex("9FE7FF")
 
 local WandController = {
 	Name = "WandController",
 	ActiveSlotChanged = Signal.new() :: Signal.Signal<number>,
+	CaptureSent = Signal.new() :: Signal.Signal<string>,
 }
 
 local player = Players.LocalPlayer
@@ -36,18 +38,7 @@ local camera = workspace.CurrentCamera
 local activeSlot = 1
 local holdTarget: Instance? = nil
 local holdTime = 0
-
-local beam = Instance.new("Beam")
-beam.Color = ColorSequence.new(BEAM_COLOR)
-beam.Width0 = 0.25
-beam.Width1 = 0.6
-beam.FaceCamera = true
-beam.LightEmission = 1
-beam.Transparency = NumberSequence.new(0.2, 0.6)
-local beamStart = Instance.new("Attachment")
-local beamEnd = Instance.new("Attachment")
-beam.Attachment0 = beamStart
-beam.Attachment1 = beamEnd
+local suction = { active = false, target = nil :: Instance?, catchable = false, progress = 0 }
 
 local function capacity(): number
 	local data = DataController:Get()
@@ -68,63 +59,43 @@ local function targetId(target: Instance): string?
 	return if type(id) == "string" then id else nil
 end
 
-local function targetPart(target: Instance): BasePart?
-	if target:IsA("Model") then
-		return target.PrimaryPart
-	end
-	return if target:IsA("BasePart") then target else nil
-end
-
-local function wandTip(): BasePart?
+local function hasVacuum(): boolean
 	local character = player.Character
-	local wand = character and character:FindFirstChild(WAND_NAME)
-	local tip = wand and wand:FindFirstChild("Tip")
-	return if tip and tip:IsA("BasePart") then tip else nil
-end
-
-local function hideBeam()
-	beam.Parent = nil
-	beamStart.Parent = nil
-	beamEnd.Parent = nil
-end
-
-local function showBeam(target: Instance)
-	local tip = wandTip()
-	local part = targetPart(target)
-	if tip == nil or part == nil then
-		hideBeam()
-		return
-	end
-	beamStart.Parent = tip
-	beamEnd.Parent = part
-	beam.Parent = tip
+	return character ~= nil and character:FindFirstChildOfClass("Tool") ~= nil
 end
 
 local function updateCapture(dt: number)
-	if not InputController:IsHeld("Capture") then
+	local held = InputController:IsHeld("Capture") and hasVacuum()
+	suction.active = held
+	if not held then
 		holdTarget = nil
 		holdTime = 0
-		hideBeam()
+		suction.target = nil
+		suction.progress = 0
 		return
 	end
 	local target = AimController:GetTarget()
-	if target == nil then
+	suction.target = target
+	suction.catchable = target ~= nil and AimController:IsCatchable()
+	if target == nil or not suction.catchable then
 		holdTarget = nil
 		holdTime = 0
-		hideBeam()
+		suction.progress = 0
 		return
 	end
 	if target ~= holdTarget then
 		holdTarget = target
 		holdTime = 0
 	end
-	showBeam(target)
+	local hold = AimController:GetVacuum().hold
 	holdTime += dt
-	if holdTime >= W.CAPTURE_HOLD then
+	suction.progress = math.clamp(holdTime / hold, 0, 1)
+	if holdTime >= hold then
 		holdTime = 0
 		local id = targetId(target)
 		if id then
 			Net.fireServer("WandCapture", id)
+			WandController.CaptureSent:Fire(id)
 		end
 	end
 end
@@ -159,6 +130,10 @@ end
 
 function WandController.SetActiveSlot(_self, slot: number)
 	setActiveSlot(slot)
+end
+
+function WandController.GetSuction(_self): any
+	return suction
 end
 
 return WandController
