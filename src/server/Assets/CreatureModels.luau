@@ -79,13 +79,18 @@ local function face(model: Model, body: BasePart, size: number, eyeY: number?)
 	for _, side in { -1, 1 } do
 		local x = side * 0.19
 		local eye = CFrame.new(x * size, y * size, surfaceZ(size, x, y) + 0.04 * size)
-		orb(model, body, "Eye", Vector3.new(0.15, 0.21, 0.1) * size, eye, INK)
-		orb(model, body, "Shine", Vector3.new(0.06, 0.06, 0.04) * size, eye * CFrame.new(-side * 0.025 * size, 0.05 * size, -0.045 * size), WHITE, Enum.Material.Neon)
+		-- Крупные блестящие глаза (два блика) — главное, что делает слайма милым.
+		orb(model, body, "Eye", Vector3.new(0.17, 0.25, 0.1) * size, eye, INK)
+		orb(model, body, "Shine", Vector3.new(0.07, 0.07, 0.04) * size, eye * CFrame.new(-side * 0.03 * size, 0.06 * size, -0.045 * size), WHITE, Enum.Material.Neon)
+		orb(model, body, "Shine", Vector3.new(0.035, 0.035, 0.03) * size, eye * CFrame.new(side * 0.03 * size, -0.05 * size, -0.045 * size), WHITE, Enum.Material.Neon)
 		local bx, by = side * 0.31, y - 0.11
 		orb(model, body, "Blush", Vector3.new(0.12, 0.06, 0.04) * size, CFrame.new(bx * size, by * size, surfaceZ(size, bx, by) + 0.01 * size), BLUSH, nil, 0.25)
 	end
-	local my = y - 0.14
-	orb(model, body, "Mouth", Vector3.new(0.11, 0.045, 0.05) * size, CFrame.new(0, my * size, surfaceZ(size, 0, my) + 0.012 * size), INK)
+	-- Улыбка дугой из трёх капель.
+	for i = -1, 1 do
+		local mx, my = i * 0.045, y - 0.15 + math.abs(i) * 0.022
+		orb(model, body, "Mouth", Vector3.new(0.06, 0.035, 0.05) * size, CFrame.new(mx * size, my * size, surfaceZ(size, mx, my) + 0.012 * size) * CFrame.Angles(0, 0, math.rad(i * -28)), INK)
+	end
 	local gx, gy = -0.2, 0.24
 	orb(model, body, "Gloss", Vector3.new(0.16, 0.08, 0.05) * size, CFrame.new(gx * size, gy * size, surfaceZ(size, gx, gy) + 0.012 * size) * CFrame.Angles(math.rad(-30), 0, math.rad(20)), WHITE, nil, 0.35)
 end
@@ -123,6 +128,12 @@ local function build(speciesId: string): Model
 	local shell = orb(model, body, "Shell", Vector3.new(1, SHELL_HEIGHT, 1) * size, CFrame.new(0, -SHELL_DROP * size, 0), def.color)
 	shell.CastShadow = true
 	shell.Reflectance = 0.08
+	-- Желе: полупрозрачная глянцевая оболочка поверх плотного ядра (глубина цвета, как у мармелада).
+	if speciesId == "mossbun" or speciesId == "thornback" or speciesId == "emberkin" then
+		shell.Material = Enum.Material.Glass
+		shell.Transparency = 0.18
+		orb(model, body, "Jelly", Vector3.new(0.84, SHELL_HEIGHT * 0.8, 0.84) * size, CFrame.new(0, -SHELL_DROP * size - 0.04 * size, 0.02 * size), def.color:Lerp(Color3.new(0, 0, 0), 0.12))
+	end
 	local top = (SHELL_HEIGHT / 2 - SHELL_DROP) * size -- верх тела относительно центра шара
 
 	if speciesId == "mossbun" then

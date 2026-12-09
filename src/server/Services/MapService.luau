@@ -37,12 +37,13 @@ export type PlotLayout = {
 
 local WORLD_HALF = 400 -- Mossmeadow: x, z ∈ [-400, 400]
 local HUB_RADIUS = 60
-local FLAT_RADIUS = 215 -- ровный круг с хабом и участками
+local FLAT_RADIUS = 275 -- ровный круг с хабом и участками
 local PLOT_COUNT = 6
-local PLOT_RADIUS = 152
-local PLOT_HALF = 40
-local CORRAL_OFFSETS = { Vector3.new(-20, 0, -20), Vector3.new(12, 0, -20), Vector3.new(-20, 0, 14) }
-local WILD_EXCLUDE_RADIUS = 240
+local PLOT_RADIUS = 195 -- участки дальше друг от друга: между соседями ~90 studs луга
+local PLOT_HALF = 50
+local CORRAL_OFFSETS = { Vector3.new(-26, 0, -24), Vector3.new(14, 0, -24), Vector3.new(-26, 0, 16) } -- между загонами проходы по 15 studs
+local PLOT_WALK_X, PLOT_WALK_Z = -6, -4 -- дорожки между загонами (локально от центра участка)
+local WILD_EXCLUDE_RADIUS = 290
 local GLOOM_MIN = Vector3.new(-160, 0, -720) -- Gloomwood: x ∈ [-160, 160], z ∈ [-720, -400]
 local GLOOM_MAX = Vector3.new(160, 0, -400)
 local GATE_HALF = 14
@@ -84,7 +85,7 @@ local PLAYABLE = {
 local M = Enum.Material
 
 local TERRAIN_COLORS: { [Enum.Material]: Color3 } = {
-	[M.LeafyGrass] = Color3.fromHex("7CC544"),
+	[M.LeafyGrass] = Color3.fromHex("6DBA45"), -- участки: короткая трава без травинок, слаймов хорошо видно
 	[M.Grass] = Color3.fromHex("62AE3C"), -- луг: Grass даёт объёмные травинки (Terrain.Decoration)
 	[M.Ground] = Color3.fromHex("B58A55"),
 	[M.Cobblestone] = Color3.fromHex("C7B08E"),
@@ -216,9 +217,13 @@ local function computeLayout()
 		local raw = Vector3.new(math.cos(angle), 0, math.sin(angle)) * PLOT_RADIUS
 		plotCenters[index] = Vector3.new(math.floor(raw.X / 4 + 0.5) * 4, 0, math.floor(raw.Z / 4 + 0.5) * 4)
 		table.insert(paths, { Vector3.zero, plotCenters[index] })
+		-- Дорожки внутри участка: крест между загонами.
+		local c = plotCenters[index]
+		table.insert(paths, { c + Vector3.new(PLOT_WALK_X, 0, -PLOT_HALF + 2), c + Vector3.new(PLOT_WALK_X, 0, PLOT_HALF - 2) })
+		table.insert(paths, { c + Vector3.new(-PLOT_HALF + 2, 0, PLOT_WALK_Z), c + Vector3.new(PLOT_HALF - 2, 0, PLOT_WALK_Z) })
 		-- Тропы в дикую зону — между участками.
 		local between = math.rad((index - 1) * 60 + 30)
-		table.insert(paths, { Vector3.zero, Vector3.new(math.cos(between), 0, math.sin(between)) * 320 })
+		table.insert(paths, { Vector3.zero, Vector3.new(math.cos(between), 0, math.sin(between)) * 360 })
 	end
 	table.insert(paths, { Vector3.zero, Vector3.new(0, 0, GATE_Z - 20) }) -- к вратам Gloomwood
 	table.insert(paths, { Vector3.new(0, 0, GATE_Z), Vector3.new(0, 0, -640) }) -- тропа через долину
@@ -234,13 +239,13 @@ local function pathDistance(point: Vector3): number
 	return best
 end
 
-local function plotAt(point: Vector3): number?
-	for index, center in plotCenters do
-		if inRect(point, center, PLOT_HALF, PLOT_HALF) then
-			return index
+local function nearPlot(point: Vector3, margin: number): boolean
+	for _, center in plotCenters do
+		if inRect(point, center, PLOT_HALF + margin, PLOT_HALF + margin) then
+			return true
 		end
 	end
-	return nil
+	return false
 end
 
 -- Расстояние «внутрь» объединения игровых прямоугольников (>0 внутри, <0 снаружи).
@@ -382,6 +387,9 @@ local function surface(x: number, z: number): (number, Enum.Material, boolean)
 	if path < 4.5 then
 		return height, M.Ground, false
 	end
+	if nearPlot(point, 1) then
+		return height, M.LeafyGrass, false
+	end
 	return height, M.Grass, false
 end
 
@@ -497,10 +505,21 @@ local function placeAsset(name: string, position: Vector3, scale: number, collid
 	local sourceRotation = source:GetPivot().Rotation
 	local keep = if sourceRotation.UpVector.Y < 0.9 then sourceRotation else CFrame.identity
 	model:PivotTo(CFrame.new(base) * CFrame.Angles(0, yaw or random:NextNumber(0, math.pi * 2), 0) * keep)
-	local box, size = model:GetBoundingBox()
-	-- Полувысота коробки в мировых осях (коробка может быть повёрнута вместе с pivot).
-	local halfY = (math.abs(box.XVector.Y) * size.X + math.abs(box.YVector.Y) * size.Y + math.abs(box.ZVector.Y) * size.Z) / 2
-	model:PivotTo(model:GetPivot() + Vector3.new(0, base.Y - (box.Position.Y - halfY) - 0.3, 0))
+	-- Ставим на землю по самой нижней видимой части (рамка модели у повёрнутых частей врёт).
+	local lowest = math.huge
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 0.95 then
+			local r, s = d.CFrame, d.Size
+			local halfY = (math.abs(r.XVector.Y) * s.X + math.abs(r.YVector.Y) * s.Y + math.abs(r.ZVector.Y) * s.Z) / 2
+			lowest = math.min(lowest, d.Position.Y - halfY)
+		end
+	end
+	if lowest == math.huge then
+		local box, size = model:GetBoundingBox()
+		lowest = box.Position.Y - size.Y / 2
+	end
+	model:PivotTo(model:GetPivot() + Vector3.new(0, base.Y - lowest - 0.3, 0))
+	local _, size = model:GetBoundingBox()
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = true
@@ -684,7 +703,7 @@ local function buildHub()
 	spawn.Parent = world
 
 	-- Центр хаба: фонтан, клумбы вокруг, скамейки.
-	if not placeAsset("Fountain", Vector3.zero, 1.9, "all", nil, 0) then
+	if not placeAsset("Fountain", Vector3.zero, 1.15, "all", nil, 0) then
 		for i = 1, 8 do
 			local angle = i / 8 * math.pi * 2
 			flowers(Vector3.new(math.cos(angle) * 10, 0, math.sin(angle) * 10))
@@ -692,23 +711,19 @@ local function buildHub()
 	end
 	for i = 1, 10 do
 		local angle = (i + 0.5) / 10 * math.pi * 2
-		flowers(Vector3.new(math.cos(angle) * 22, 0, math.sin(angle) * 22))
+		flowers(Vector3.new(math.cos(angle) * 17, 0, math.sin(angle) * 17))
 	end
 	for _, degrees in { 30, 150 } do
 		local a = math.rad(degrees)
-		placeAsset("StoneBench", Vector3.new(math.cos(a) * 28, 0, math.sin(a) * 28), 2.6, "all", nil, -a + math.pi / 2)
+		placeAsset("StoneBench", Vector3.new(math.cos(a) * 22, 0, math.sin(a) * 22), 2.6, "all", nil, -a + math.pi / 2)
 	end
-	-- Арки из цветов на выходах к участкам, гирлянды фонариков по краю площади.
+	-- Гирлянды фонариков по краю площади (между тропами).
 	for index = 1, PLOT_COUNT do
-		local a = math.rad((index - 1) * 60)
-		local at = Vector3.new(math.cos(a), 0, math.sin(a)) * (HUB_RADIUS - 4)
-		placeAsset("FlowerArch", at, 1.7, "none", nil, -a + math.pi / 2)
 		local mid = math.rad((index - 1) * 60 + 30)
 		if index ~= 5 and index ~= 6 then -- север (рынок и тропа к Gloomwood) — без гирлянд
 			placeAsset("StringLights", Vector3.new(math.cos(mid), 0, math.sin(mid)) * (HUB_RADIUS - 8), 1.8, "none", nil, -mid + math.pi / 2)
 		end
 	end
-	placeAsset("Windpump", Vector3.new(-54, 0, 15), 0.9, "trunk", nil, math.rad(30))
 	placeAsset("Well", Vector3.new(42, 0, 12), 1.4, "all", nil, math.rad(-20))
 
 	-- Рынок разделён: слева — ларёк магазина (Market), справа — станция продажи (Sell Station).
@@ -833,9 +848,9 @@ local function buildPlots()
 			index = index,
 			center = center,
 			corralCenters = corralCenters,
-			binPosition = center + Vector3.new(26, 0, 22),
-			signPosition = center + Vector3.new(26, 0, 6),
-			spawnPosition = center + Vector3.new(14, 3, 26),
+			binPosition = center + Vector3.new(32, 0, 26),
+			signPosition = center + Vector3.new(30, 0, 4),
+			spawnPosition = center + Vector3.new(16, 3, 34),
 			folder = folder,
 		}
 		plots[index] = layout
@@ -875,14 +890,14 @@ local function buildPlots()
 			end
 		end
 		-- Амбар и фермерский реквизит в свободном углу участка (x > 0, z > 0).
-		barn(center + Vector3.new(29, 0, 25), math.rad(90))
-		placeAsset("HayBale", center + Vector3.new(19, 0, 34), 0.8, "all", nil, math.rad(random:NextInteger(0, 359)))
-		placeAsset("HayBale", center + Vector3.new(35, 0, 12), 0.7, "all", nil, math.rad(random:NextInteger(0, 359)))
-		placeAsset("Trough", center + Vector3.new(-22, 0, 36), 1, "all", nil, 0)
-		placeAsset("CratePile", center + Vector3.new(35, 0, -16), 1.3, "all", nil, math.rad(90))
-		placeAsset("Sunflowers", center + Vector3.new(-36, 0, 36), 1, "none", nil, 0)
-		placeAsset("Sunflowers", center + Vector3.new(36, 0, -36), 1, "none", nil, 0)
-		placeAsset("MilkChurns", center + Vector3.new(21, 0, 15), 1.1, "all", nil, 0)
+		barn(center + Vector3.new(36, 0, 32), math.rad(90))
+		placeAsset("HayBale", center + Vector3.new(24, 0, 44), 0.8, "all", nil, math.rad(random:NextInteger(0, 359)))
+		placeAsset("HayBale", center + Vector3.new(44, 0, 16), 0.7, "all", nil, math.rad(random:NextInteger(0, 359)))
+		placeAsset("Trough", center + Vector3.new(-26, 0, 44), 1, "all", nil, 0)
+		placeAsset("CratePile", center + Vector3.new(44, 0, -20), 1.3, "all", nil, math.rad(90))
+		placeAsset("Sunflowers", center + Vector3.new(-45, 0, 45), 1, "none", nil, 0)
+		placeAsset("Sunflowers", center + Vector3.new(45, 0, -45), 1, "none", nil, 0)
+		placeAsset("MilkChurns", center + Vector3.new(26, 0, 20), 1.1, "all", nil, 0)
 		for _, corner in { Vector3.new(-1, 0, -1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1) } do
 			local position = center + corner * PLOT_HALF
 			cylinder("LampPost", position, 6, 0.6, COLORS.woodDark, M.Wood, world)
@@ -895,9 +910,9 @@ local function buildPlots()
 					return true
 				end
 			end
-			return (point - layout.binPosition).Magnitude < 10 or (point - layout.spawnPosition).Magnitude < 6 or (point - layout.signPosition).Magnitude < 6
+			return pathDistance(point) < 5 or (point - Vector3.new(center.X + 36, 0, center.Z + 32)).Magnitude < 12 or (point - layout.binPosition).Magnitude < 10 or (point - layout.spawnPosition).Magnitude < 6 or (point - layout.signPosition).Magnitude < 6
 		end
-		scatter(center.X - 36, center.X + 36, center.Z - 36, center.Z + 36, 6, flowers, occupied)
+		scatter(center.X - 46, center.X + 46, center.Z - 46, center.Z + 46, 10, flowers, occupied)
 	end
 end
 
@@ -1046,10 +1061,10 @@ local function buildMeadow()
 	scatter(-WORLD_HALF + 8, WORLD_HALF - 8, -WORLD_HALF + 8, WORLD_HALF - 8, 110, flowers, wildSkip)
 	scatter(-WORLD_HALF + 8, WORLD_HALF - 8, -WORLD_HALF + 8, WORLD_HALF - 8, 40, boulder, wildSkip)
 	-- Деревья между участками.
-	scatter(-205, 205, -205, 205, 28, function(position)
+	scatter(-FLAT_RADIUS, FLAT_RADIUS, -FLAT_RADIUS, FLAT_RADIUS, 60, function(position)
 		tree(position, PALETTE.leaves, random:NextNumber(0.9, 1.2))
 	end, function(point)
-		return point.Magnitude < 90 or plotAt(point) ~= nil or pathDistance(point) < 8 or point.Magnitude > 205
+		return point.Magnitude < 90 or nearPlot(point, 10) or pathDistance(point) < 8 or point.Magnitude > FLAT_RADIUS or playableDistance(point.X, point.Z) < 12
 	end)
 	-- Ручей: мостик на тропе и мостик у излучины, камыши и камни по берегам.
 	bridge(Vector3.new(-255.4, 0, 147.4), Vector3.new(-0.866, 0, 0.5))

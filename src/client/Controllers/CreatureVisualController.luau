@@ -21,7 +21,7 @@ local BREATH_AMPLITUDE = 0.04
 local BREATH_SPEED = 2.2
 local SMOOTHING = 12
 
-type Tracked = { body: BasePart, mesh: SpecialMesh, base: Vector3, owned: boolean, stretch: number, phase: number }
+type Tracked = { body: BasePart, mesh: SpecialMesh, base: Vector3, owned: boolean, stretch: number, phase: number, eyes: { SpecialMesh }, nextBlink: number, wobble: number, lastVy: number }
 
 local CreatureVisualController = {
 	Name = "CreatureVisualController",
@@ -46,7 +46,27 @@ local function track(instance: Instance)
 		mesh.MeshType = Enum.MeshType.Sphere
 		mesh.Parent = body
 	end
-	tracked[instance] = { body = body, mesh = mesh, base = mesh.Scale, owned = existing == nil, stretch = 0, phase = math.random() * math.pi * 2 }
+	local eyes = {}
+	for _, child in instance:GetChildren() do
+		if child.Name == "Eye" or child.Name == "Shine" then
+			local eyeMesh = child:FindFirstChildOfClass("SpecialMesh")
+			if eyeMesh then
+				table.insert(eyes, eyeMesh)
+			end
+		end
+	end
+	tracked[instance] = {
+		body = body,
+		mesh = mesh,
+		base = mesh.Scale,
+		owned = existing == nil,
+		stretch = 0,
+		phase = math.random() * math.pi * 2,
+		eyes = eyes,
+		nextBlink = os.clock() + math.random() * 4,
+		wobble = 0,
+		lastVy = 0,
+	}
 end
 
 local function untrack(instance: Instance)
@@ -78,8 +98,25 @@ local function update(dt: number)
 		end
 		local targetStretch = math.clamp(body.AssemblyLinearVelocity.Y * STRETCH_SCALE, -MAX_STRETCH, MAX_STRETCH)
 		entry.stretch += (targetStretch - entry.stretch) * alpha
-		local s = entry.stretch + math.sin(now * BREATH_SPEED + entry.phase) * BREATH_AMPLITUDE
+		-- Приземление: резкая смена вертикальной скорости — желе «дрожит» затухающей волной.
+		local vy = body.AssemblyLinearVelocity.Y
+		if entry.lastVy < -8 and vy > entry.lastVy + 8 then
+			entry.wobble = math.min(1, -entry.lastVy / 30)
+		end
+		entry.lastVy = vy
+		entry.wobble = math.max(0, entry.wobble - dt * 1.6)
+		local jiggle = math.sin(now * 22) * entry.wobble * 0.18
+		local s = entry.stretch + math.sin(now * BREATH_SPEED + entry.phase) * BREATH_AMPLITUDE + jiggle
 		entry.mesh.Scale = entry.base * Vector3.new(1 - s * 0.5, 1 + s, 1 - s * 0.5)
+		-- Моргание раз в 2–5 с.
+		local blinking = now > entry.nextBlink
+		if now > entry.nextBlink + 0.12 then
+			entry.nextBlink = now + 2 + math.random() * 3
+			blinking = false
+		end
+		for _, eye in entry.eyes do
+			eye.Scale = if blinking then Vector3.new(1, 0.12, 1) else Vector3.one
+		end
 	end
 end
 

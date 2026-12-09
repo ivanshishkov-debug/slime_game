@@ -81,7 +81,11 @@ local function randomGroundPoint(volume: BasePart): Vector3?
 	end
 	rayParams.FilterDescendantsInstances = exclude
 	local result = workspace:Raycast(top, Vector3.new(0, -(size.Y + 20), 0), rayParams)
-	return if result then result.Position else nil
+	-- Не в воде (пруд, ручей): луч упирается в поверхность воды — такую точку отбрасываем.
+	if result == nil or result.Material == Enum.Material.Water then
+		return nil
+	end
+	return result.Position
 end
 
 local function spawnCreature(zone: ZoneRuntime): boolean
