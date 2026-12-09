@@ -413,6 +413,7 @@ end
 -- ===== Модели природы (Creator Store, пак «Nature stylized Pack», SlimeWorld/04_ASSETS/ASSET_REGISTRY.md) =====
 -- Лежат в ServerStorage.NatureAssets (сохранены в месте, не в Rojo). Если папки нет — работает старый декор из эллипсоидов.
 local NATURE = ServerStorage:FindFirstChild("NatureAssets")
+local PROPS = ServerStorage:FindFirstChild("PropAssets") -- постройки и реквизит (фермерские паки), там же
 
 -- Перекраска листвы в оттенок hue (Gloomwood). Листва — MeshPart «Foliage»/«Canopy» с текстурой:
 -- Color не красит текстуру, поэтому текстура снимается и листве даётся ровный цвет.
@@ -426,8 +427,8 @@ local function tintLeaves(model: Model, hue: number)
 end
 
 -- Ставит модель name основанием на землю в position. collide: "none" | "trunk" | "all".
-local function placeAsset(name: string, position: Vector3, scale: number, collide: string, hue: number?): Model?
-	local source = NATURE and NATURE:FindFirstChild(name)
+local function placeAsset(name: string, position: Vector3, scale: number, collide: string, hue: number?, yaw: number?): Model?
+	local source = (NATURE and NATURE:FindFirstChild(name)) or (PROPS and PROPS:FindFirstChild(name))
 	if source == nil or not source:IsA("Model") then
 		return nil
 	end
@@ -436,9 +437,14 @@ local function placeAsset(name: string, position: Vector3, scale: number, collid
 		model:ScaleTo(model:GetScale() * scale)
 	end
 	local base = onGround(position)
-	model:PivotTo(CFrame.new(base) * CFrame.Angles(0, random:NextNumber(0, math.pi * 2), 0))
+	-- Если модель в паке «лежит» (ось вверх у pivot не Y), сохраняем её исходный поворот.
+	local sourceRotation = source:GetPivot().Rotation
+	local keep = if sourceRotation.UpVector.Y < 0.9 then sourceRotation else CFrame.identity
+	model:PivotTo(CFrame.new(base) * CFrame.Angles(0, yaw or random:NextNumber(0, math.pi * 2), 0) * keep)
 	local box, size = model:GetBoundingBox()
-	model:PivotTo(model:GetPivot() + Vector3.new(0, base.Y - (box.Position.Y - size.Y / 2) - 0.3, 0))
+	-- Полувысота коробки в мировых осях (коробка может быть повёрнута вместе с pivot).
+	local halfY = (math.abs(box.XVector.Y) * size.X + math.abs(box.YVector.Y) * size.Y + math.abs(box.ZVector.Y) * size.Z) / 2
+	model:PivotTo(model:GetPivot() + Vector3.new(0, base.Y - (box.Position.Y - halfY) - 0.3, 0))
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.Anchored = true
@@ -567,9 +573,10 @@ local function sign(text: string, position: Vector3, parent: Instance): Part
 	local board = part({ Name = "Sign", Size = Vector3.new(8, 3, 0.6), Position = base + Vector3.new(0, 4.5, 0), Color = COLORS.wood, Material = M.WoodPlanks }, parent)
 	cylinder("SignPost", base, 4, 0.7, COLORS.woodDark, M.Wood).CanCollide = false
 	local billboard = Instance.new("BillboardGui")
-	billboard.Size = UDim2.fromOffset(240, 50)
+	billboard.Size = UDim2.fromScale(10, 2) -- в studs: вдали надпись уменьшается и не перекрывает соседние
 	billboard.StudsOffset = Vector3.new(0, 3, 0)
 	billboard.MaxDistance = 150
+	billboard.LightInfluence = 0
 	local label = Instance.new("TextLabel")
 	label.Name = "Text"
 	label.Size = UDim2.fromScale(1, 1)
@@ -620,12 +627,35 @@ local function buildHub()
 	end
 	spawn.Parent = world
 
-	for i = 1, 8 do
-		local angle = i / 8 * math.pi * 2
-		flowers(Vector3.new(math.cos(angle) * 10, 0, math.sin(angle) * 10))
+	-- Центр хаба: фонтан, клумбы вокруг, скамейки.
+	if not placeAsset("Fountain", Vector3.zero, 1.9, "all", nil, 0) then
+		for i = 1, 8 do
+			local angle = i / 8 * math.pi * 2
+			flowers(Vector3.new(math.cos(angle) * 10, 0, math.sin(angle) * 10))
+		end
 	end
+	for i = 1, 10 do
+		local angle = (i + 0.5) / 10 * math.pi * 2
+		flowers(Vector3.new(math.cos(angle) * 22, 0, math.sin(angle) * 22))
+	end
+	for _, degrees in { 30, 150 } do
+		local a = math.rad(degrees)
+		placeAsset("StoneBench", Vector3.new(math.cos(a) * 28, 0, math.sin(a) * 28), 2.6, "all", nil, -a + math.pi / 2)
+	end
+	-- Арки из цветов на выходах к участкам, гирлянды фонариков по краю площади.
+	for index = 1, PLOT_COUNT do
+		local a = math.rad((index - 1) * 60)
+		local at = Vector3.new(math.cos(a), 0, math.sin(a)) * (HUB_RADIUS - 4)
+		placeAsset("FlowerArch", at, 1.7, "none", nil, -a + math.pi / 2)
+		local mid = math.rad((index - 1) * 60 + 30)
+		if index ~= 5 and index ~= 6 then -- север (рынок и тропа к Gloomwood) — без гирлянд
+			placeAsset("StringLights", Vector3.new(math.cos(mid), 0, math.sin(mid)) * (HUB_RADIUS - 8), 1.8, "none", nil, -mid + math.pi / 2)
+		end
+	end
+	placeAsset("Windpump", Vector3.new(-54, 0, 15), 0.9, "trunk", nil, math.rad(30))
+	placeAsset("Well", Vector3.new(42, 0, 12), 1.4, "all", nil, math.rad(-20))
 
-	-- Рынок разделён: слева от фонаря — ларёк магазина (Market), справа — станция продажи (Sell Station).
+	-- Рынок разделён: слева — ларёк магазина (Market), справа — станция продажи (Sell Station).
 	local function stall(center: Vector3, halfWidth: number, colorA: Color3, colorB: Color3)
 		for _, x in { -halfWidth, halfWidth } do
 			for _, z in { -3, 3 } do
@@ -639,13 +669,19 @@ local function buildHub()
 	end
 
 	local market = Vector3.new(-26, 0, -34)
-	local shop = part({ Name = "MarketCounter", Size = Vector3.new(16, 4, 6), Position = market + Vector3.new(0, 2, 0), Color = COLORS.wood, Material = M.WoodPlanks }, world)
-	deco({ Name = "CounterTop", Size = Vector3.new(17, 0.8, 7), Position = market + Vector3.new(0, 4.4, 0), Color = COLORS.woodDark, Material = M.Wood })
-	stall(market, 10, COLORS.red, COLORS.cream)
-	for i = 1, 6 do
-		blob("Goods", market + Vector3.new(-7.7 + i * 2.2, 5.4, 1.5), Vector3.one * 1.5, pick(PALETTE.flowers))
+	local shop: Part
+	if placeAsset("FarmStand", market, 1.5, "all", nil, 0) then
+		-- Невидимый прилавок: к нему привязан промпт магазина и метка гида (имя MarketCounter).
+		shop = part({ Name = "MarketCounter", Size = Vector3.new(14, 4, 6), Position = market + Vector3.new(0, 2, 2), Transparency = 1, CanCollide = false }, world)
+		placeAsset("PumpkinDisplay", market + Vector3.new(-12, 0, 4), 1.2, "all", nil, math.rad(15))
+		placeAsset("AppleCrate", market + Vector3.new(11, 0, 5), 1.5, "all", nil, math.rad(-10))
+		placeAsset("Crate", market + Vector3.new(12, 0, 1), 1.4, "all", nil, math.rad(20))
+	else
+		shop = part({ Name = "MarketCounter", Size = Vector3.new(16, 4, 6), Position = market + Vector3.new(0, 2, 0), Color = COLORS.wood, Material = M.WoodPlanks }, world)
+		deco({ Name = "CounterTop", Size = Vector3.new(17, 0.8, 7), Position = market + Vector3.new(0, 4.4, 0), Color = COLORS.woodDark, Material = M.Wood })
+		stall(market, 10, COLORS.red, COLORS.cream)
 	end
-	sign("Market — Upgrades", market + Vector3.new(0, 7.5, 3.4), world).Size = Vector3.new(12, 2.4, 0.6)
+	sign("Market — Upgrades", market + Vector3.new(0, 7.5, 9), world).Size = Vector3.new(12, 2.4, 0.6)
 
 	local sellAt = Vector3.new(26, 0, -34)
 	local sellBin = part({ Name = "SellStation", Size = Vector3.new(12, 4, 7), Position = sellAt + Vector3.new(0, 2, 0), Color = COLORS.bin, Material = M.Metal }, world)
@@ -654,6 +690,9 @@ local function buildHub()
 	local coin = deco({ Name = "SellCoin", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 3, 3), CFrame = CFrame.new(sellAt + Vector3.new(0, 2.2, 3.6)) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromHex("FFC94A"), Material = M.Neon })
 	coin.CastShadow = false
 	stall(sellAt, 8, Color3.fromHex("FFC94A"), COLORS.cream)
+	placeAsset("Barrels", sellAt + Vector3.new(-11, 0, 2), 1.3, "all", nil, math.rad(10))
+	placeAsset("CratePile", sellAt + Vector3.new(11, 0, 2), 1.4, "all", nil, math.rad(-15))
+	placeAsset("MilkChurns", sellAt + Vector3.new(-10, 0, 6), 1.3, "all", nil, 0)
 	sign("Sell Station", sellAt + Vector3.new(0, 7.5, 3.4), world).Size = Vector3.new(12, 2.4, 0.6)
 	-- Сенсор над баком: брошенные ресурсы продаются ближайшему игроку (ShopService).
 	local sellSensor = part({ Name = "SellSensor", Size = Vector3.new(12, 5, 7), Position = sellAt + Vector3.new(0, 7, 0), Transparency = 1, CanCollide = false, CanQuery = false }, world)
@@ -668,7 +707,61 @@ local function buildHub()
 	for _, corner in { Vector3.new(-50, 0, -50), Vector3.new(50, 0, -50), Vector3.new(-50, 0, 50), Vector3.new(50, 0, 50) } do
 		tree(corner, PALETTE.leaves, 1.1)
 	end
-	sign("To Gloomwood", Vector3.new(8, 0, -50), world)
+	sign("To Gloomwood", Vector3.new(8, 0, -64), world)
+end
+
+-- Амбар в мягком стиле: красные стены с белой обвязкой, тёмная двускатная крыша, двери с белым крестом, окно.
+-- center — середина основания, yaw — поворот (фасад смотрит в локальную -Z).
+local function barn(center: Vector3, yaw: number)
+	local base = onGround(center)
+	local root = CFrame.new(base) * CFrame.Angles(0, yaw, 0)
+	local W, D, H = 14, 11, 8
+	local red, trim, roof = Color3.fromHex("D9594C"), Color3.fromHex("FFF4E6"), Color3.fromHex("5A6B8C")
+	local function piece(name: string, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material?, collide: boolean?): Part
+		local p = part({ Name = name, Size = size, CFrame = root * offset, Color = color, Material = material or M.SmoothPlastic }, decor)
+		p.CanCollide = collide == true
+		p.CanQuery = false
+		return p
+	end
+	piece("BarnWalls", Vector3.new(W, H, D), CFrame.new(0, H / 2 - 0.2, 0), red, M.WoodPlanks, true)
+	for _, x in { -1, 1 } do
+		for _, z in { -1, 1 } do
+			piece("BarnTrim", Vector3.new(0.8, H, 0.8), CFrame.new(x * W / 2, H / 2 - 0.2, z * D / 2), trim)
+		end
+	end
+	piece("BarnTrim", Vector3.new(W + 0.6, 0.6, D + 0.6), CFrame.new(0, H - 0.2, 0), trim)
+	-- Крыша: два ската из клиньев + конёк.
+	local rise, half = 5, D / 2 + 1
+	local slope = math.sqrt(rise * rise + half * half)
+	local angle = math.atan2(rise, half)
+	for _, s in { -1, 1 } do
+		piece("BarnRoof", Vector3.new(W + 2, 0.8, slope), CFrame.new(0, H + rise / 2, s * half / 2) * CFrame.Angles(s * angle, 0, 0), roof, M.Slate)
+	end
+	-- Фронтоны: по два клина на торец (высокая сторона клина — к коньку).
+	for _, x in { -W / 2 + 0.2, W / 2 - 0.2 } do
+		for _, s in { -1, 1 } do
+			local wedge = Instance.new("WedgePart")
+			wedge.Name = "BarnGable"
+			wedge.Anchored = true
+			wedge.CanCollide = false
+			wedge.CanQuery = false
+			wedge.Size = Vector3.new(0.4, rise, D / 2)
+			wedge.CFrame = root * CFrame.new(x, H + rise / 2 - 0.2, s * D / 4) * (if s > 0 then CFrame.Angles(0, math.pi, 0) else CFrame.identity)
+			wedge.Color = red
+			wedge.Material = M.WoodPlanks
+			wedge.Parent = decor
+		end
+	end
+	-- Фасад: двери, белый крест, окно с тёплым светом.
+	local front = -D / 2 - 0.15
+	piece("BarnDoor", Vector3.new(5.6, 5.6, 0.3), CFrame.new(0, 2.6, front), Color3.fromHex("B8463C"), M.WoodPlanks)
+	piece("BarnDoorFrame", Vector3.new(6.2, 0.5, 0.35), CFrame.new(0, 5.5, front - 0.02), trim)
+	for _, s in { -1, 1 } do
+		piece("BarnDoorCross", Vector3.new(0.45, 7.4, 0.35), CFrame.new(0, 2.6, front - 0.05) * CFrame.Angles(0, 0, s * math.rad(45)), trim)
+		piece("BarnDoorFrame", Vector3.new(0.5, 5.6, 0.35), CFrame.new(s * 3, 2.6, front - 0.02), trim)
+	end
+	local window = piece("BarnWindow", Vector3.new(2.4, 2.4, 0.3), CFrame.new(0, H + 1.6, -half + 1.4), Color3.fromHex("FFD98A"), M.Neon)
+	window.CastShadow = false
 end
 
 local function buildPlots()
@@ -691,15 +784,49 @@ local function buildPlots()
 		}
 		plots[index] = layout
 
-		-- Низкая живая изгородь по периметру (без коллизии), с проходами посередине сторон.
+		-- Деревянный забор по периметру (модель FarmFence, без коллизии), с проходами посередине сторон.
+		local function fenceLine(from: Vector3, to: Vector3)
+			local delta = to - from
+			local length = delta.Magnitude
+			local count = math.max(1, math.ceil(length / 7.6))
+			local step = length / count
+			local yaw = math.atan2(-delta.Z, delta.X)
+			for i = 0, count - 1 do
+				local at = from + delta.Unit * (step * (i + 0.5))
+				if not placeAsset("FarmFence", at, step / 7.6, "none", nil, yaw) then
+					return false
+				end
+			end
+			return true
+		end
+		local fenced = true
 		for _, side in { -1, 1 } do
 			for _, half in { -1, 1 } do
-				local along = half * (PLOT_HALF / 2 + 4)
-				local length = PLOT_HALF - 8
-				blob("Hedge", center + Vector3.new(along, 0.8, side * PLOT_HALF), Vector3.new(length, 2, 2), PALETTE.leaves[2], M.LeafyGrass)
-				blob("Hedge", center + Vector3.new(side * PLOT_HALF, 0.8, along), Vector3.new(2, 2, length), PALETTE.leaves[2], M.LeafyGrass)
+				local a, b = half * 8, half * PLOT_HALF
+				fenced = fenceLine(center + Vector3.new(a, 0, side * PLOT_HALF), center + Vector3.new(b, 0, side * PLOT_HALF)) and fenced
+				fenced = fenceLine(center + Vector3.new(side * PLOT_HALF, 0, a), center + Vector3.new(side * PLOT_HALF, 0, b)) and fenced
 			end
 		end
+		if not fenced then
+			-- Запасной вариант без PropAssets: низкая живая изгородь.
+			for _, side in { -1, 1 } do
+				for _, half in { -1, 1 } do
+					local along = half * (PLOT_HALF / 2 + 4)
+					local length = PLOT_HALF - 8
+					blob("Hedge", center + Vector3.new(along, 0.8, side * PLOT_HALF), Vector3.new(length, 2, 2), PALETTE.leaves[2], M.LeafyGrass)
+					blob("Hedge", center + Vector3.new(side * PLOT_HALF, 0.8, along), Vector3.new(2, 2, length), PALETTE.leaves[2], M.LeafyGrass)
+				end
+			end
+		end
+		-- Амбар и фермерский реквизит в свободном углу участка (x > 0, z > 0).
+		barn(center + Vector3.new(29, 0, 25), math.rad(90))
+		placeAsset("HayBale", center + Vector3.new(19, 0, 34), 0.8, "all", nil, math.rad(random:NextInteger(0, 359)))
+		placeAsset("HayBale", center + Vector3.new(35, 0, 12), 0.7, "all", nil, math.rad(random:NextInteger(0, 359)))
+		placeAsset("Trough", center + Vector3.new(-22, 0, 36), 1, "all", nil, 0)
+		placeAsset("CratePile", center + Vector3.new(35, 0, -16), 1.3, "all", nil, math.rad(90))
+		placeAsset("Sunflowers", center + Vector3.new(-36, 0, 36), 1, "none", nil, 0)
+		placeAsset("Sunflowers", center + Vector3.new(36, 0, -36), 1, "none", nil, 0)
+		placeAsset("MilkChurns", center + Vector3.new(21, 0, 15), 1.1, "all", nil, 0)
 		for _, corner in { Vector3.new(-1, 0, -1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1) } do
 			local position = center + corner * PLOT_HALF
 			cylinder("LampPost", position, 6, 0.6, COLORS.woodDark, M.Wood, world)
