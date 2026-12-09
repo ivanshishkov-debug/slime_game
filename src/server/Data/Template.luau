@@ -40,6 +40,7 @@ local template: Types.PlayerData = {
 	rebirths = 0, -- перерождения (Logic/Rebirth): множитель Sparks
 	stats = { caught = 0, sold = 0, earned = 0, requests = 0 },
 	settings = { music = 0.5, sfx = 0.8 },
+	daily = { lastClaimDay = 0, streak = 0, questDay = 0, quests = {} }, -- Logic/Daily, ведёт DailyService
 }
 
 return template

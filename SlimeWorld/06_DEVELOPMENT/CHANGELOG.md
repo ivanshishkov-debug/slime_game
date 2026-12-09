@@ -189,3 +189,10 @@
 - `MusicController`: музыка по зонам (луг, Gloomwood, Ember Reach) и ночная на лугу, плавная смена.
 - `HintController`: подсказка под прицелом — «Hold LMB to catch», прогресс засасывания, «Bubbles full», «RMB — release into corral»; кнопки по устройству ввода.
 - Онбординг: бонус +25 Sparks за самого первого Меллоу (CaptureService) с тостом.
+
+## 2026-12-09 — Удержание: Daily, Settings, лидеры
+- `Logic/Daily` + `DailyService` + окно `DailyController`: награда за вход (серия 7 дней: 50…500 Sparks), 3 задания дня (прогресс — прирост stats с момента выдачи), метка с числом наград на кнопке 📅, окно само открывается при входе, если награда не забрана.
+- `SettingsService` + окно `SettingsController` (⚙️): громкость музыки и звуков, ползунки и вкл/выкл, сохраняется в профиле.
+- `LeaderboardService`: leaderstats в списке игроков — Sparks, Caught, Rebirths.
+- Remotes `DailyClaim`, `SettingsUpdate`; поле профиля `daily` (добавляется Reconcile, миграция не нужна).
+- HUD: меню 2×4, подсказка управления перенесена вправо вниз. Тесты 404/404.

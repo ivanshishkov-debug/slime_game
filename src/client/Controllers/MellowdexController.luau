@@ -315,6 +315,10 @@ function MellowdexController.Close(_self)
 	AimController:PopCursorUnlock(UNLOCK_REASON)
 end
 
+function MellowdexController.IsOpen(_self): boolean
+	return window ~= nil and window.Visible
+end
+
 function MellowdexController.Toggle(_self)
 	if window.Visible then
 		MellowdexController:Close()

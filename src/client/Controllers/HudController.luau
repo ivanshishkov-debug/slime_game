@@ -5,7 +5,7 @@
 	  • слева: колонка квадратных кнопок с иконками — Home / Shop / Sell (телепорты), Market и Mellowdex (окна);
 	  • снизу: слоты пузырей — кремовые «желе»-ячейки, номер в кружке, счётчик стака, активный слот жёлтый и приподнят;
 	  • тосты: стопка до 3 по центру под целью, цветной кружок-иконка по типу (discovery/sale/purchase/warning/info);
-	  • ПК: подсказка управления — видна первые секунды, потом сворачивается в кнопку «? Controls» (клавиша H).
+	  • ПК: подсказка управления (справа внизу) — видна первые секунды, потом сворачивается в кнопку «? Controls» (клавиша H).
 	Слоты кликабельны (тач/мышь при свободном курсоре) — выбирают активный слот.
 ]]
 
@@ -27,6 +27,8 @@ local DataController = require(script.Parent.DataController)
 local WandController = require(script.Parent.WandController)
 local ShopController = require(script.Parent.ShopController)
 local MellowdexController = require(script.Parent.MellowdexController)
+local DailyController = require(script.Parent.DailyController)
+local SettingsController = require(script.Parent.SettingsController)
 
 local C = Theme.COLORS
 local SLOT_SIZE = 70
@@ -395,7 +397,7 @@ local function build()
 	menu.BackgroundTransparency = 1
 	menu.AnchorPoint = Vector2.new(0, 0.5)
 	menu.Position = UDim2.new(0, 12, 0.5, 10)
-	menu.Size = UDim2.fromOffset(150, 230)
+	menu.Size = UDim2.fromOffset(150, 312)
 	menu.Parent = gui
 	local grid = Instance.new("UIGridLayout")
 	grid.CellSize = UDim2.fromOffset(70, 70)
@@ -404,9 +406,14 @@ local function build()
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = menu
 
-	local function travelTo(target: string)
+	local function closeWindows()
 		ShopController:Close()
 		MellowdexController:Close()
+		DailyController:Close()
+		SettingsController:Close()
+	end
+	local function travelTo(target: string)
+		closeWindows()
 		Net.fireServer("Travel", target)
 	end
 	local entries = {
@@ -420,17 +427,60 @@ local function build()
 			travelTo("sell")
 		end },
 		{ name = "market", icon = "🧺", text = "Market", color = C.pink, action = function()
-			MellowdexController:Close()
-			ShopController:Toggle()
+			local open = ShopController:IsOpen()
+			closeWindows()
+			if not open then
+				ShopController:Open()
+			end
 		end },
 		{ name = "dex", icon = "📖", text = "Dex", color = C.purple, action = function()
-			ShopController:Close()
-			MellowdexController:Toggle()
+			local open = MellowdexController:IsOpen()
+			closeWindows()
+			if not open then
+				MellowdexController:Open()
+			end
+		end },
+		{ name = "daily", icon = "📅", text = "Daily", color = C.yellow, action = function()
+			local open = DailyController:IsOpen()
+			closeWindows()
+			if not open then
+				DailyController:Open()
+			end
+		end },
+		{ name = "settings", icon = "⚙️", text = "Settings", color = C.panelDark, action = function()
+			local open = SettingsController:IsOpen()
+			closeWindows()
+			if not open then
+				SettingsController:Open()
+			end
 		end },
 	}
 	for order, entry in entries do
 		local button = Theme.iconButton(menu, entry.icon, entry.text, entry.color, { Name = entry.name, LayoutOrder = order })
 		button.Activated:Connect(entry.action)
+		if entry.name == "daily" then
+			-- Красная метка с числом наград, которые можно забрать.
+			local dot = Theme.panel(button, C.red, {
+				Name = "Badge",
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(1, -4, 0, 4),
+				Size = UDim2.fromOffset(24, 24),
+				ZIndex = 10,
+				Visible = false,
+			})
+			local dotRound = dot:FindFirstChildOfClass("UICorner") :: UICorner
+			dotRound.CornerRadius = UDim.new(0.5, 0)
+			local count = Theme.outlinedLabel(dot, "", 14, { ZIndex = 11 })
+			local function showPending(n: number)
+				dot.Visible = n > 0
+				count.Text = tostring(n)
+				if n > 0 then
+					Theme.pop(dot, 1.4)
+				end
+			end
+			DailyController.PendingChanged:Connect(showPending)
+			showPending(DailyController:PendingCount())
+		end
 	end
 
 	-- ===== Тосты: по центру под карточкой цели =====
@@ -463,12 +513,12 @@ local function build()
 	layout.Parent = slotRow
 	slotRow.Parent = gui
 
-	-- ===== Подсказка управления (ПК): видна первые секунды, потом — кнопка «? Controls» / клавиша H =====
+	-- ===== Подсказка управления (ПК, справа внизу — слева меню): видна первые секунды, потом — кнопка «? Controls» / клавиша H =====
 	if UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled then
 		local help = Theme.panel(gui, C.panel, {
 			Name = "Help",
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.new(0, 12, 1, -12),
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -12, 1, -12),
 			Size = UDim2.fromOffset(214, 150),
 		})
 		Theme.padding(help, 10)
@@ -486,8 +536,8 @@ local function build()
 		})
 		local toggle = Theme.button(gui, "? Controls (H)", C.panelDark, {
 			Name = "HelpToggle",
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.new(0, 12, 1, -12),
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -12, 1, -12),
 			Size = UDim2.fromOffset(150, 40),
 			Visible = false,
 		})

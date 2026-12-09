@@ -107,6 +107,7 @@ export type PlayerData = {
 	rebirths: number,
 	stats: { caught: number, sold: number, earned: number, requests: number },
 	settings: { music: number, sfx: number },
+	daily: { lastClaimDay: number, streak: number, questDay: number, quests: { { id: string, base: number, claimed: boolean } } },
 }
 
 return {}
