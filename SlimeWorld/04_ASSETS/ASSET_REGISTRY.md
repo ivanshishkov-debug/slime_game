@@ -28,3 +28,13 @@
 Как загружено: Edit-режим, Command Bar, `game:GetObjects("rbxassetid://ID")`, удаление всех LuaSourceContainer. Превью лежат в `workspace.AssetPreview` (временная папка, удалить после выбора).
 
 **Важно:** `ServerStorage.NatureAssets` хранится в самом месте Studio (Rojo его не трогает). Если папка пропадёт — карта вернётся к старому декору из эллипсоидов; восстановить: Command Bar в Edit, `game:GetObjects("rbxassetid://109637424937405")`, удалить скрипты, скопировать модели из списка выше в `ServerStorage.NatureAssets`. Листва — MeshPart `Foliage`/`Canopy` с текстурой (Color её не красит), для перекраски текстура снимается.
+
+## Кандидаты построек (2026-12-09, бесплатные, вставлены через Toolbox, скрипты удалены)
+Новые бесплатные модели `game:GetObjects` не отдаёт («User is not authorized») — их нужно вставлять через Toolbox (фильтр Price: Free). Платные (например «Stylized Farmyard» $12.99) не покупаем.
+| № | Пак | Что внутри | Превью |
+|---|---|---|---|
+| 1 | Free Farm Props Starter Pack | мельница, колодец, лоток с навесом, арка из цветов, будка, тюк сена, корыто, яблоня, подсолнухи, скамейки | `previews/build1_farm_starter.jpg` |
+| 2 | Cozy_Farm_Production_Props_Lite_6 | забор, ящик, лоток с овощами, лейка, морковь | `previews/build2_cozy_farm.jpg` |
+| 3 | Village & Tycoon Props Expansion | дозорная вышка, бочки, ковёр, гирлянда фонариков, указатели, лестница | `previews/build3_village_props.jpg` |
+| 4 | Fountain Spawnpoints / Fountain (park) / Low poly farm / Barn (by Batlicia) | 2 фонтана, 2 простых амбара (в двух было 2 и 6 скриптов — удалены) | `previews/build4_fountains_barns.jpg` |
+Лежат во временной `workspace.AssetPreview`.
