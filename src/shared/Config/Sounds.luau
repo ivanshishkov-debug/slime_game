@@ -40,6 +40,8 @@ local Sounds: { [string]: SoundDef } = {
 	tank_full = { id = THUD, volume = 0.6, pitch = { 0.7, 0.75 }, group = "SFX" },
 	too_strong = { id = THUD, volume = 0.45, pitch = { 1.2, 1.3 }, group = "SFX" },
 	equip = { id = SWOOSH, volume = 0.3, pitch = { 1.9, 2.0 }, group = "SFX" },
+	shoot = { id = SWOOSH, volume = 0.55, pitch = { 1.05, 1.15 }, group = "SFX", rolloff = 70 },
+	shoot_pop = { id = PLOP, volume = 0.5, pitch = { 0.7, 0.8 }, group = "SFX", rolloff = 70 },
 	ui_click = { id = asset(15675032796), volume = 0.5, pitch = { 0.97, 1.05 }, group = "UI" }, -- Roblox_UI_Small_Click
 	ui_hover = { id = CLICK, volume = 0.15, pitch = { 1.4, 1.5 }, group = "UI" },
 	ui_open = { id = asset(15674975792), volume = 0.35, pitch = { 1.1, 1.15 }, group = "UI" }, -- Roblox_UI_Whoosh_03

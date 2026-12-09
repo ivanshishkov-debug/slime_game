@@ -203,3 +203,4 @@
 - Слизни: пыль при приземлении (ParticleEmitter, один общий источник).
 - Studio: окно Daily само не открывается; в DevCamera — вид «рядом с игроком» (первый по P), N — ночь, M — день.
 - Персонаж: `Config/CharacterAnims` — 10 официальных наборов Roblox (Cartoony, Bubbly, Toy, Stylish, Rthro, Levitation, Superhero, Ninja, Mage, Astronaut) + стандартный; `CharacterAnimController` ставит выбранный (`PACK`, сейчас "default"), в Studio клавиша B перебирает наборы вживую.
+- Пылесос «сочнее»: `CameraFxController` (толчок FOV + дрожь камеры); мелкая дрожь при работе, сильнее при упирающейся цели; поток искр от цели в насадку; толчок камеры при поимке; выстрел (ПКМ) — отдача, облачко и искры из насадки, хлопок (`shoot`, `shoot_pop`).
