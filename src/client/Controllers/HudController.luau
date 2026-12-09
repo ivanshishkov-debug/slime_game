@@ -223,7 +223,14 @@ end
 
 -- ===== Тосты =====
 
+-- Одинаковое сообщение не чаще раза в 2.5 с (не засоряем экран повторами).
+local lastToastAt: { [string]: number } = {}
 local function showToast(kind: string, text: string)
+	local now = os.clock()
+	if now - (lastToastAt[text] or -math.huge) < 2.5 then
+		return
+	end
+	lastToastAt[text] = now
 	toastCounter += 1
 	if kind == "warning" then
 		Sfx.play("warning")

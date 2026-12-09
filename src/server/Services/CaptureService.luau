@@ -63,6 +63,16 @@ local function notify(player: Player, kind: string, text: string)
 	Net.fireClient("Notify", player, kind, text)
 end
 
+-- «Пузыри полны» — не чаще раза в 3 с (удержание ЛКМ повторяет попытки).
+local lastFull: { [Player]: number } = {}
+local function notifyFull(player: Player)
+	local now = os.clock()
+	if now - (lastFull[player] or -math.huge) > 3 then
+		lastFull[player] = now
+		notify(player, "warning", "Bubbles are full")
+	end
+end
+
 local function getRoot(player: Player): BasePart?
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -112,14 +122,14 @@ local function onCapture(player: Player, targetId: string)
 
 	local creature = CreatureService:Get(targetId)
 	if creature then
-		if creature.state == "Penned" and creature.ownerUserId ~= player.UserId then
+		if creature.state == "Penned" then -- слаймы в загоне пылесосом не берутся (ни свои, ни чужие)
 			return
 		end
 		if (creature.root.Position - root.Position).Magnitude > range then
 			return
 		end
 		-- Сила пылесоса против сопротивления (свои существа из загона берутся всегда).
-		if creature.state ~= "Penned" and not Suction.canCatch(vacuum.power, creature.speciesId, creature.variant) then
+		if not Suction.canCatch(vacuum.power, creature.speciesId, creature.variant) then
 			if now - (lastTooStrong[player] or -math.huge) > 2 then
 				lastTooStrong[player] = now
 				local need = Suction.resist(creature.speciesId, creature.variant)
@@ -135,7 +145,7 @@ local function onCapture(player: Player, targetId: string)
 			variant = creature.variant,
 		}, W.STACK_MAX)
 		if newBubbles == nil then
-			notify(player, "warning", "Bubbles are full")
+			notifyFull(player)
 			return
 		end
 		lastCapture[player] = now
@@ -187,7 +197,7 @@ local function onCapture(player: Player, targetId: string)
 		end
 		local newBubbles = Bubbles.withInserted(data.bubbles, data.wandCapacity, { kind = "item", itemId = item.itemId }, W.STACK_MAX)
 		if newBubbles == nil then
-			notify(player, "warning", "Bubbles are full")
+			notifyFull(player)
 			return
 		end
 		lastCapture[player] = now
@@ -283,6 +293,7 @@ function CaptureService.Start(_self)
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		lastCapture[player] = nil
+		lastFull[player] = nil
 	end)
 end
 

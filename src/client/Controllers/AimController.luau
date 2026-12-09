@@ -67,7 +67,8 @@ local crosshair: Frame? = nil
 -- Подсказка над слишком сильной целью.
 local strongTag = Instance.new("BillboardGui")
 strongTag.Name = "TooStrongTag"
-strongTag.Size = UDim2.fromOffset(220, 46)
+strongTag.Size = UDim2.fromOffset(170, 30)
+strongTag.MaxDistance = 60
 strongTag.StudsOffset = Vector3.new(0, 3.2, 0)
 strongTag.AlwaysOnTop = true
 strongTag.LightInfluence = 0
@@ -81,11 +82,14 @@ strongLabel.TextStrokeColor3 = Color3.fromHex("7A1010")
 strongLabel.TextStrokeTransparency = 0.1
 strongLabel.Parent = strongTag
 
--- Можно ли поймать цель текущим пылесосом (предметы и свои существа из загона — всегда).
+-- Можно ли поймать цель текущим пылесосом (предметы — всегда; слаймы в загоне сюда не попадают).
 local function catchable(instance: Instance): boolean
 	local speciesId = instance:GetAttribute("SpeciesId")
-	if type(speciesId) ~= "string" or instance:GetAttribute("State") == "Penned" then
+	if type(speciesId) ~= "string" then
 		return true
+	end
+	if instance:GetAttribute("State") == "Penned" then
+		return false
 	end
 	local variant = instance:GetAttribute("Variant")
 	return Suction.canCatch(vacuum.power, speciesId, if type(variant) == "string" then variant else nil)
@@ -196,7 +200,8 @@ local function selectTarget(character: Model, root: BasePart)
 
 	local candidates: { AimMath.Candidate } = {}
 	for _, instance in CollectionService:GetTagged(Tags.WAND_TARGET) do
-		if instance:IsDescendantOf(workspace) then
+		-- Слаймы в загоне — не цели: пылесос их не трогает (иначе автоприцел вытаскивает их из будки).
+		if instance:IsDescendantOf(workspace) and instance:GetAttribute("State") ~= "Penned" then
 			local position = targetPosition(instance)
 			if position then
 				table.insert(candidates, { position = position, ref = instance })
@@ -206,7 +211,7 @@ local function selectTarget(character: Model, root: BasePart)
 
 	-- Автоприцел: конус шире у сильных пылесосов (lockCone); пойманная в прицел цель «липнет».
 	local cone = math.max(W.AIM_CONE_DEGREES[mode], vacuum.lockCone)
-	if target and target:IsDescendantOf(workspace) and InputController:IsHeld("Capture") then
+	if target and target:IsDescendantOf(workspace) and target:GetAttribute("State") ~= "Penned" and InputController:IsHeld("Capture") then
 		local position = targetPosition(target)
 		if position then
 			local sticky = AimMath.rank(origin, direction, root.Position, { { position = position, ref = target } }, cone * STICKY_CONE_MULTIPLIER, range)
@@ -236,7 +241,7 @@ local function update(dt: number)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if character == nil or humanoid == nil or root == nil or humanoid.Health <= 0 then
+	if character == nil or humanoid == nil or root == nil or humanoid.Health <= 0 or player:GetAttribute("MenuOpen") == true then
 		setTarget(nil)
 		return
 	end

@@ -9,6 +9,8 @@
 
 local Players = game:GetService("Players")
 local Lighting = game:GetService("Lighting")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local StarterGui = game:GetService("StarterGui")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -141,7 +143,7 @@ local function build()
 	root = Instance.new("Frame")
 	root.Name = "Shade"
 	root.BackgroundColor3 = C.ink
-	root.BackgroundTransparency = 0.55
+	root.BackgroundTransparency = 0.7
 	root.Size = UDim2.fromScale(1, 1)
 	root.BorderSizePixel = 0
 	-- Затемнение к краям: центр светлее, композиция «собирается» в середину.
@@ -310,8 +312,78 @@ local function reveal()
 	end
 end
 
+-- ===== «Чистый экран» меню: видны только карта (облёт камеры) и кнопки меню =====
+-- Скрываем: свои ScreenGui (HUD, подсказки, окна), системные элементы Roblox (чат, список игроков, здоровье, эмоции),
+-- подсказки взаимодействия, персонажа с пылесосом. При закрытии всё возвращается как было.
+local CORE_TYPES = { Enum.CoreGuiType.Chat, Enum.CoreGuiType.PlayerList, Enum.CoreGuiType.Health, Enum.CoreGuiType.EmotesMenu }
+local hiddenGuis: { [LayerCollector]: boolean } = {}
+local coreState: { [Enum.CoreGuiType]: boolean } = {}
+local hiddenParts: { [Instance]: number } = {}
+local guiAddedConnection: RBXScriptConnection? = nil
+
+local function hideGui(other: Instance)
+	if other:IsA("LayerCollector") and other ~= gui and other.Enabled then
+		hiddenGuis[other] = true
+		other.Enabled = false
+	end
+end
+
+local function hideCharacter()
+	local character = Players.LocalPlayer.Character
+	if character == nil then
+		return
+	end
+	for _, d in character:GetDescendants() do
+		if d:IsA("BasePart") or d:IsA("Decal") then
+			hiddenParts[d] = d.LocalTransparencyModifier
+			d.LocalTransparencyModifier = 1
+		end
+	end
+end
+
+local function enterClean()
+	Players.LocalPlayer:SetAttribute("MenuOpen", true) -- метки-подсказки и прицел смотрят на этот флаг
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+	for _, other in playerGui:GetChildren() do
+		hideGui(other)
+	end
+	-- Окна, созданные пока меню открыто (например, Daily при входе), тоже прячем до выхода.
+	guiAddedConnection = playerGui.ChildAdded:Connect(hideGui)
+	for _, coreType in CORE_TYPES do
+		coreState[coreType] = StarterGui:GetCoreGuiEnabled(coreType)
+		pcall(StarterGui.SetCoreGuiEnabled, StarterGui, coreType, false)
+	end
+	ProximityPromptService.Enabled = false
+	hideCharacter()
+end
+
+local function leaveClean()
+	Players.LocalPlayer:SetAttribute("MenuOpen", nil)
+	if guiAddedConnection then
+		guiAddedConnection:Disconnect()
+		guiAddedConnection = nil
+	end
+	for other in hiddenGuis do
+		if other.Parent then
+			other.Enabled = true
+		end
+	end
+	table.clear(hiddenGuis)
+	for coreType, wasEnabled in coreState do
+		pcall(StarterGui.SetCoreGuiEnabled, StarterGui, coreType, wasEnabled)
+	end
+	table.clear(coreState)
+	ProximityPromptService.Enabled = true
+	for part, value in hiddenParts do
+		if part.Parent then
+			(part :: any).LocalTransparencyModifier = value
+		end
+	end
+	table.clear(hiddenParts)
+end
+
 -- intro = true при входе в игру: облёт камеры.
-function MenuController.Open(_self, intro: boolean?)
+function MenuController.Open(_self, _intro: boolean?)
 	if open then
 		return
 	end
@@ -320,15 +392,14 @@ function MenuController.Open(_self, intro: boolean?)
 	refreshBadge()
 	reveal()
 	root.BackgroundTransparency = 1
-	TweenService:Create(root, TweenInfo.new(0.35), { BackgroundTransparency = 0.55 }):Play()
+	TweenService:Create(root, TweenInfo.new(0.35), { BackgroundTransparency = 0.7 }):Play()
 	blur.Enabled = true
-	TweenService:Create(blur, TweenInfo.new(0.35), { Size = 14 }):Play()
+	TweenService:Create(blur, TweenInfo.new(0.35), { Size = 6 }):Play()
 	AimController:PushCursorUnlock(UNLOCK_REASON)
 	AudioManager.pushMusic("menu")
 	AudioManager.play("ui_open")
-	if intro then
-		startOrbit()
-	end
+	enterClean()
+	startOrbit() -- фон меню — всегда облёт карты (и при входе, и по M)
 end
 
 -- keepBlur = true: переход в подменю (окно поверх), музыку меню не трогаем до закрытия окна.
@@ -339,6 +410,7 @@ function MenuController.Close(_self, toWindow: boolean?)
 	open = false
 	gui.Enabled = false
 	stopOrbit()
+	leaveClean()
 	TweenService:Create(blur, TweenInfo.new(0.25), { Size = 0 }):Play()
 	task.delay(0.26, function()
 		if not open then
