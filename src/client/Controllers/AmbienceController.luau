@@ -61,8 +61,21 @@ local function zoneAt(position: Vector3): string
 	return "meadow"
 end
 
+-- Надбавка погоды (WeatherController:SetLook): плотнее туман, другой оттенок. Складывается с профилем зоны.
+export type WeatherLook = { density: number?, haze: number?, color: Color3?, tint: Color3?, saturation: number?, mix: number? }
+local weatherLook: WeatherLook = {}
+
 local function apply(zone: string)
-	local profile = PROFILES[zone]
+	local base = PROFILES[zone] or PROFILES.meadow
+	local mix = weatherLook.mix or 0.5
+	local profile: Profile = {
+		color = if weatherLook.color then base.color:Lerp(weatherLook.color, mix) else base.color,
+		decay = base.decay,
+		density = math.clamp(base.density + (weatherLook.density or 0), 0, 0.85),
+		haze = base.haze + (weatherLook.haze or 0),
+		tint = if weatherLook.tint then base.tint:Lerp(weatherLook.tint, mix) else base.tint,
+		saturation = base.saturation + (weatherLook.saturation or 0),
+	}
 	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
 	local grading = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
 	if atmosphere then
@@ -101,6 +114,13 @@ function AmbienceController.Start(_self)
 			end
 		end
 	end)
+end
+
+function AmbienceController.SetWeatherLook(_self, look: WeatherLook)
+	weatherLook = look
+	if current ~= "" then
+		apply(current)
+	end
 end
 
 function AmbienceController.GetZone(_self): string

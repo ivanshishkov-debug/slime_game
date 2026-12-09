@@ -31,11 +31,11 @@ local module = {
 	ORDER = table.freeze(ORDER),
 }
 
--- roll(r) — r в [0,1): id варианта или nil.
-function module.roll(r: number): string?
+-- roll(r, rainbowMult?) — r в [0,1): id варианта или nil. rainbowMult — погода «радуга» (Logic/Weather).
+function module.roll(r: number, rainbowMult: number?): string?
 	local acc = 0
 	for _, id in ORDER do
-		acc += Variants[id].chance
+		acc += Variants[id].chance * (if id == "rainbow" then rainbowMult or 1 else 1)
 		if r < acc then
 			return id
 		end

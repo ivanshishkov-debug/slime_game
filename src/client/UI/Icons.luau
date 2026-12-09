@@ -52,6 +52,7 @@ type Shape = {
 	flat: boolean?,
 	shine: boolean?,
 	ring: number?,
+	half: boolean?,
 	t: number?,
 	glyph: string?,
 }
@@ -214,6 +215,76 @@ DEFS.slime = {
 	s(P.pink, 0.73, 0.72, 0.1, 0.06, 0.5, { flat = true, t = 0.2 }),
 }
 
+-- ===== Погода (чип в HUD, WeatherController) =====
+local function cloud(color: Color3, dy: number): { Shape }
+	return {
+		s(color, 0.33, 0.52 + dy, 0.36, 0.36, 0.5),
+		s(color, 0.57, 0.43 + dy, 0.46, 0.46, 0.5, { shine = true }),
+		s(color, 0.74, 0.57 + dy, 0.3, 0.3, 0.5),
+		s(color, 0.53, 0.64 + dy, 0.66, 0.22, 0.5),
+	}
+end
+local function with(base: { Shape }, extra: { Shape }): { Shape }
+	local out = table.clone(base)
+	for _, shape in extra do
+		table.insert(out, shape)
+	end
+	return out
+end
+
+DEFS.sun = {}
+for k = 0, 3 do
+	table.insert(DEFS.sun, s(P.gold, 0.5, 0.5, 0.12, 0.94, 0.5, { rot = k * 45 }))
+end
+table.insert(DEFS.sun, s(P.yellow, 0.5, 0.5, 0.58, 0.58, 0.5, { shine = true }))
+
+DEFS.rain = with(cloud(P.paper, -0.1), {
+	s(P.blue, 0.34, 0.82, 0.08, 0.17, 0.5, { rot = 15 }),
+	s(P.blue, 0.55, 0.86, 0.08, 0.17, 0.5, { rot = 15 }),
+	s(P.blue, 0.76, 0.8, 0.08, 0.17, 0.5, { rot = 15 }),
+})
+
+DEFS.rainbow = {
+	s(P.red, 0.5, 0.72, 0.9, 0.9, 0.5, { ring = 5, half = true }),
+	s(P.yellow, 0.5, 0.72, 0.66, 0.66, 0.5, { ring = 5, half = true }),
+	s(P.blue, 0.5, 0.72, 0.42, 0.42, 0.5, { ring = 5, half = true }),
+	s(P.paper, 0.18, 0.76, 0.3, 0.2, 0.5),
+	s(P.paper, 0.82, 0.76, 0.3, 0.2, 0.5),
+}
+
+DEFS.fog = with(cloud(P.muted, -0.12), {
+	s(P.muted, 0.46, 0.78, 0.62, 0.07, 0.5, { flat = true }),
+	s(P.muted, 0.56, 0.9, 0.5, 0.07, 0.5, { flat = true, t = 0.3 }),
+})
+
+DEFS.petals = {
+	s(P.pink, 0.32, 0.36, 0.34, 0.2, 0.5, { rot = -30, shine = true }),
+	s(P.pinkDark, 0.66, 0.5, 0.3, 0.18, 0.5, { rot = 25 }),
+	s(P.pink, 0.42, 0.74, 0.3, 0.18, 0.5, { rot = 60 }),
+	s(P.green, 0.74, 0.22, 0.2, 0.12, 0.5, { rot = -40 }),
+}
+
+DEFS.spores = {
+	s(P.cream, 0.5, 0.74, 0.18, 0.32, 0.3),
+	s(P.purple, 0.5, 0.5, 0.64, 0.36, 0.5, { shine = true }),
+	s(P.mint, 0.2, 0.24, 0.12, 0.12, 0.5, { flat = true }),
+	s(P.mint, 0.8, 0.2, 0.1, 0.1, 0.5, { flat = true }),
+	s(P.mint, 0.86, 0.66, 0.08, 0.08, 0.5, { flat = true }),
+	s(P.mint, 0.14, 0.7, 0.08, 0.08, 0.5, { flat = true }),
+}
+
+DEFS.ash = with(cloud(P.steelDark, -0.12), {
+	s(P.muted, 0.32, 0.82, 0.08, 0.08, 0.2, { rot = 30, flat = true }),
+	s(P.muted, 0.56, 0.9, 0.07, 0.07, 0.2, { rot = 10, flat = true }),
+	s(P.muted, 0.78, 0.8, 0.08, 0.08, 0.2, { rot = 50, flat = true }),
+})
+
+DEFS.storm = with(cloud(P.steelDark, -0.14), {
+	s(P.orange, 0.34, 0.8, 0.13, 0.13, 0.15, { rot = 45 }),
+	s(P.yellow, 0.6, 0.88, 0.1, 0.1, 0.15, { rot = 45 }),
+	s(P.red, 0.8, 0.78, 0.09, 0.09, 0.15, { rot = 45 }),
+})
+
 Icons.NAMES = {}
 for name in DEFS do
 	table.insert(Icons.NAMES, name)
@@ -311,7 +382,23 @@ function Icons.draw(frame: GuiObject, name: string): boolean
 			shineCorner.Parent = shine
 			shine.Parent = f
 		end
-		f.Parent = frame
+		if shape.half then
+			-- Полукольцо (радуга): верхняя половина фигуры в обрезающей рамке (с запасом 8 px под контур).
+			local clip = Instance.new("Frame")
+			clip.BackgroundTransparency = 1
+			clip.ClipsDescendants = true
+			clip.AnchorPoint = Vector2.new(0.5, 0)
+			clip.Position = UDim2.new(shape.x, 0, shape.y - shape.h / 2, -8)
+			clip.Size = UDim2.new(shape.w, 16, shape.h / 2, 8)
+			clip.ZIndex = z
+			f.AnchorPoint = Vector2.new(0.5, 0)
+			f.Position = UDim2.new(0.5, 0, 0, 8)
+			f.Size = UDim2.new(1, -16, 2, -16)
+			f.Parent = clip
+			clip.Parent = frame
+		else
+			f.Parent = frame
+		end
 	end
 	return true
 end

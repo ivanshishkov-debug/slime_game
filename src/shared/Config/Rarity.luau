@@ -33,14 +33,19 @@ return table.freeze({
 		return defs[id or "Common"] or defs.Common
 	end,
 	-- Выбор из списка с весом spawnWeight редкости каждого элемента; r в [0, 1).
-	pick = function(ids: { string }, rarityOf: (string) -> string, r: number): string?
+	-- boost(order) — необязательный множитель веса по порядку редкости (погода: Logic/Weather.rarityBoost).
+	pick = function(ids: { string }, rarityOf: (string) -> string, r: number, boost: ((number) -> number)?): string?
+		local function weight(id: string): number
+			local def = defs[rarityOf(id)] or defs.Common
+			return def.spawnWeight * (if boost then boost(def.order) else 1)
+		end
 		local total = 0
 		for _, id in ids do
-			total += (defs[rarityOf(id)] or defs.Common).spawnWeight
+			total += weight(id)
 		end
 		local x = r * total
 		for _, id in ids do
-			x -= (defs[rarityOf(id)] or defs.Common).spawnWeight
+			x -= weight(id)
 			if x < 0 then
 				return id
 			end

@@ -18,6 +18,8 @@ local Tags = require(Shared.Tags)
 local Net = require(Shared.Net)
 
 local CreatureService = require(script.Parent.CreatureService)
+local WeatherService = require(script.Parent.WeatherService)
+local Weather = require(game:GetService("ReplicatedStorage").Shared.Logic.Weather)
 local ItemService = require(script.Parent.ItemService)
 
 local S = Gameplay.Spawn
@@ -140,10 +142,13 @@ local function spawnCreature(zone: ZoneRuntime): boolean
 	if #eligible == 0 then
 		return false
 	end
-	-- Редкие виды появляются реже (Rarity.spawnWeight: Common 40 … Mythic 1).
+	-- Редкие виды появляются реже (Rarity.spawnWeight: Common 40 … Mythic 1); погода (туман, буря…) поднимает шанс редких.
+	local weather = WeatherService:ForZone(zone.id)
 	local speciesId = Rarity.pick(eligible, function(id)
 		return Species[id].rarity
-	end, random:NextNumber()) :: string
+	end, random:NextNumber(), function(order)
+		return Weather.rarityBoost(order, weather.rareMult)
+	end) :: string
 	-- Мифический — не больше одного на зону одновременно.
 	if Species[speciesId].rarity == "Mythic" then
 		for _, creature in CreatureService:All() do
@@ -164,7 +169,7 @@ local function spawnCreature(zone: ZoneRuntime): boolean
 	return CreatureService:Spawn(speciesId, CFrame.new(point + Vector3.new(0, 2.5, 0)) * yaw, {
 		zoneId = zone.id,
 		hunger = hunger,
-		variant = Variants.roll(random:NextNumber()),
+		variant = Variants.roll(random:NextNumber(), weather.rainbowMult),
 		-- Обитатели своего места далеко от него не уходят.
 		wanderRadius = if habitat then math.max(habitat.radius * 0.7, 8) else nil,
 	}) ~= nil

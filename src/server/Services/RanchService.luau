@@ -30,6 +30,7 @@ local Diet = require(Shared.Logic.Diet)
 local Bubbles = require(Shared.Logic.Bubbles)
 
 local DataService = require(script.Parent.DataService)
+local WeatherService = require(script.Parent.WeatherService)
 local CreatureService = require(script.Parent.CreatureService)
 local CreatureAI = require(script.Parent.CreatureAI)
 local ItemService = require(script.Parent.ItemService)
@@ -581,6 +582,7 @@ local function produceHook(creature: any, resourceId: string, count: number): { 
 	end
 	local corral = home.corral
 	local multiplier = HarmonyConfig.MULTIPLIER[corral.mood]
+		* WeatherService:Get("meadow").produceMult -- погода над ранчо (дождь +25%)
 	local progress = (produceProgress[creature.id] or 0) + count * multiplier
 	local whole = math.floor(progress)
 	produceProgress[creature.id] = progress - whole

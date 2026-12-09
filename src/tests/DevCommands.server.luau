@@ -26,6 +26,7 @@ local DataService = require(Services.DataService) :: any
 local CreatureService = require(Services.CreatureService) :: any
 local ItemService = require(Services.ItemService) :: any
 local DayNightService = require(Services.DayNightService) :: any
+local WeatherService = require(Services.WeatherService) :: any
 local RebirthService = require(Services.RebirthService) :: any
 local Tags = require(ReplicatedStorage.Shared.Tags)
 
@@ -54,6 +55,14 @@ local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 		end
 		DayNightService:SetClock(hours)
 		return true
+	end,
+	-- weather meadow rain | weather gloomwood fog | weather ember emberstorm — включить погоду (Logic/Weather).
+	weather = function(_player, arg)
+		local region, id = string.match(arg or "", "^(%S+)%s+(%S+)$")
+		if region == nil then
+			return false
+		end
+		return WeatherService:Set(region, id)
 	end,
 	zone = function(player, arg)
 		local root = rootOf(player)
@@ -205,7 +214,7 @@ workspace:GetAttributeChangedSignal("DevCommand"):Connect(function()
 	local name, arg = string.match(raw, "^(%S+)%s*(.*)$")
 	local command = name and COMMANDS[name]
 	local player = Players:GetPlayers()[1]
-	local worldOnly = name == "time" -- не нужен игрок (работает и в режиме Run)
+	local worldOnly = name == "time" or name == "weather" -- не нужен игрок (работает и в режиме Run)
 	if command == nil or (player == nil and not worldOnly) then
 		warn(`[Dev] unknown command or no player: {raw}`)
 		return

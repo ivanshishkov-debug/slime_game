@@ -89,6 +89,11 @@ local Sounds: { [string]: SoundDef } = {
 	notify = { id = asset(17208361335), volume = 0.3, pitch = { 1.0, 1.0 }, group = "UI", maxInstances = 2 }, -- Notification High (Roblox)
 	warning = { id = asset(17208372272), volume = 0.35, pitch = { 1.0, 1.0 }, group = "UI", maxInstances = 2 }, -- Notification Low (Roblox)
 	first_catch = { id = asset(15675043410), volume = 0.55, pitch = { 1.0, 1.0 }, group = "UI" }, -- Tonal Stinger (Roblox)
+
+	-- ===== Погода (WeatherController; громкость — группа Ambient) =====
+	weather_rain = { id = rbx(1516791621), volume = 0.5, pitch = { 1, 1 }, group = "Ambient", looped = true }, -- Rain Effect (Roblox)
+	weather_wind = { id = rbx(116565742544806), volume = 0.4, pitch = { 1, 1 }, group = "Ambient", looped = true }, -- APM The Wind (Ambience Version)
+	weather_rainbow = { id = rbx(1841782931), volume = 0.5, pitch = { 1, 1 }, group = "UI" }, -- APM Forecast Rain or Shine (sting a)
 }
 
 -- ===== Музыка: плейлисты по контексту (случайный трек, без повтора подряд, плавный переход) =====
