@@ -8,6 +8,7 @@
 ]]
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -282,7 +283,11 @@ function DailyController.Start(_self)
 		DataController:Observe(key, render)
 	end
 	-- Один раз за сессию: если награда дня ещё не забрана — показать окно.
+	-- В Studio не открываем: окно закрывает обзорные камеры DevCameraController.
 	task.delay(AUTO_OPEN_DELAY, function()
+		if RunService:IsStudio() then
+			return
+		end
 		local data = DataController:Get()
 		if data and Daily.canClaim(stateOf(data), today()) and not window.Visible then
 			DailyController:Open()

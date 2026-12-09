@@ -196,3 +196,9 @@
 - `LeaderboardService`: leaderstats в списке игроков — Sparks, Caught, Rebirths.
 - Remotes `DailyClaim`, `SettingsUpdate`; поле профиля `daily` (добавляется Reconcile, миграция не нужна).
 - HUD: меню 2×4, подсказка управления перенесена вправо вниз. Тесты 404/404.
+
+## 2026-12-09 — Анимации, попытка 2 (проверено в Studio)
+- Прошлая версия анимаций откачена (плохо выглядела).
+- `AmbientParticlesController`: частицы на ParticleEmitter вокруг игрока — пух днём на лугу, светлячки ночью, споры в Gloomwood, искры в Ember Reach.
+- Слизни: пыль при приземлении (ParticleEmitter, один общий источник).
+- Studio: окно Daily само не открывается; в DevCamera — вид «рядом с игроком» (первый по P), N — ночь, M — день.
