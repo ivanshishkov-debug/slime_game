@@ -16,6 +16,7 @@ local Items = require(Shared.Config.Items)
 local Gameplay = require(Shared.Config.Gameplay)
 local Net = require(Shared.Net)
 local Market = require(Shared.Logic.Market)
+local Rebirth = require(Shared.Logic.Rebirth)
 local Bubbles = require(Shared.Logic.Bubbles)
 
 local DataService = require(script.Parent.DataService)
@@ -66,6 +67,9 @@ function MarketService.Sell(_self, player: Player, itemId: string, count: number
 		earned += MarketService:PriceOf(itemId) :: number
 		demand[itemId] = Market.afterSale(demand[itemId] or M.DEMAND_START, 1)
 	end
+	-- Бонус перерождений (Logic/Rebirth).
+	local data = DataService:Get(player) :: any
+	earned = math.floor(earned * Rebirth.multiplier(data and data.rebirths) + 0.5)
 	DataService:Update(player, { "sparks" }, function(old: number)
 		return old + earned
 	end)

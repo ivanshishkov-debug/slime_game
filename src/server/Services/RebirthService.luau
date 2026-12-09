@@ -1,0 +1,62 @@
+--!strict
+--[[
+	RebirthService — перерождение ранчо (Logic/Rebirth). RebirthRequest() -> { ok, reason? }.
+	Профиль переписывается по ключам через DataService:Update (клиент получает дельты), затем
+	участок пересобирается (RanchService:Rebuild), заказы — заново (RequestService:Refill).
+]]
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local Net = require(Shared.Net)
+local Bubbles = require(Shared.Logic.Bubbles)
+local Rebirth = require(Shared.Logic.Rebirth)
+local Template = require(script.Parent.Parent.Data.Template)
+
+local DataService = require(script.Parent.DataService)
+local RanchService = require(script.Parent.RanchService)
+local RequestService = require(script.Parent.RequestService)
+
+local RebirthService = {
+	Name = "RebirthService",
+}
+
+local busy: { [Player]: boolean } = {}
+
+local function onRequest(player: Player): any
+	if busy[player] then
+		return { ok = false, reason = "Busy" }
+	end
+	local data = DataService:Get(player)
+	if data == nil then
+		return { ok = false, reason = "Data not loaded" }
+	end
+	local ok, reason = Rebirth.check(data)
+	if not ok then
+		return { ok = false, reason = reason }
+	end
+	busy[player] = true
+	local fresh = Rebirth.apply(data, Template)
+	for key, value in fresh do
+		DataService:Update(player, { key }, function()
+			return value
+		end)
+	end
+	if player.Character then
+		player.Character:SetAttribute("Bubbles", Bubbles.encode(fresh.bubbles))
+	end
+	RanchService:Rebuild(player)
+	RequestService:Refill(player)
+	busy[player] = nil
+	Net.fireClient("Notify", player, "discovery", `Rebirth {fresh.rebirths}! Sparks bonus x{Rebirth.multiplier(fresh.rebirths)}`)
+	return { ok = true }
+end
+
+function RebirthService.Start(_self)
+	Net.onServerInvoke("RebirthRequest", {}, { perSecond = 1, burst = 1 }, onRequest)
+	game:GetService("Players").PlayerRemoving:Connect(function(player)
+		busy[player] = nil
+	end)
+end
+
+return RebirthService

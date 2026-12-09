@@ -4,6 +4,7 @@
 	corralIndex: 1..3 для улучшений загона, иначе 0. Проверки — Logic/Shop (общие с клиентом).
 ]]
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
@@ -16,6 +17,10 @@ local DataService = require(script.Parent.DataService)
 local RanchService = require(script.Parent.RanchService)
 local MapService = require(script.Parent.MapService)
 local MarketService = require(script.Parent.MarketService)
+local ItemService = require(script.Parent.ItemService)
+local Items = require(Shared.Config.Items)
+
+local SENSOR_SELL_RANGE = 45 -- брошенный в Sell Station ресурс продаётся ближайшему игроку в этом радиусе
 
 local ShopService = {
 	Name = "ShopService",
@@ -91,13 +96,40 @@ function ShopService.Start(_self)
 	shopPrompt.Parent = hub.shop
 	local sellPrompt = Instance.new("ProximityPrompt")
 	sellPrompt.ActionText = "Sell resources"
-	sellPrompt.ObjectText = "Exchange Bin"
+	sellPrompt.ObjectText = "Sell Station"
 	sellPrompt.HoldDuration = 0
 	sellPrompt.MaxActivationDistance = 12
 	sellPrompt.RequiresLineOfSight = false
 	sellPrompt.Parent = hub.sellBin
 	sellPrompt.Triggered:Connect(function(player)
 		MarketService:SellBubbles(player)
+	end)
+	-- Ресурсы можно и бросить в бак: продажа ближайшему игроку.
+	hub.sellSensor.Touched:Connect(function(hit)
+		local uid = hit:GetAttribute("ItemUid")
+		if type(uid) ~= "string" then
+			return
+		end
+		local item = ItemService:Get(uid)
+		if item == nil or (item.kind ~= "Resource" and item.kind ~= "ChordGem") then
+			return
+		end
+		local best: Player?, bestDistance = nil, SENSOR_SELL_RANGE
+		for _, candidate in Players:GetPlayers() do
+			local root = candidate.Character and candidate.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root and (root.Position - hit.Position).Magnitude < bestDistance then
+				best, bestDistance = candidate, (root.Position - hit.Position).Magnitude
+			end
+		end
+		if best == nil then
+			return
+		end
+		ItemService:Despawn(uid)
+		Net.fireAllClients("FxEvent", "sell", hit.Position)
+		local earned = MarketService:Sell(best, item.itemId, 1)
+		if earned > 0 then
+			Net.fireClient("Notify", best, "sale", `+{earned} Sparks ({Items[item.itemId].displayName})`)
+		end
 	end)
 
 	Net.onServerInvoke("ShopPurchase", {

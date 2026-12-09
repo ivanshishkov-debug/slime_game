@@ -30,6 +30,9 @@ local player = Players.LocalPlayer
 local window: Frame
 local progress: TextLabel
 local list: ScrollingFrame
+local grid: UIGridLayout
+local tabRow: Frame
+local activeTab = "Mellows"
 
 local function names(ids: { string }): string
 	local result = {}
@@ -110,7 +113,77 @@ local function card(def: any, caught: boolean, order: number, shimmer: boolean)
 	})
 end
 
-local function render()
+-- Вкладка Places: индекс локаций — открыта ли, сколько видов поймано, какая еда растёт.
+local PLACES = { "mossmeadow", "gloomwood", "ember" }
+local PLACE_BLURB: { [string]: string } = {
+	mossmeadow = "Sunny meadow around the hub. Gentle Mellows, berries and roots.",
+	gloomwood = "Misty violet forest beyond the north ridge. Glowing mushrooms.",
+	ember = "Warm volcanic valley to the east. Lava pools and ash trees.",
+}
+local PLACE_COLOR: { [string]: Color3 } = {
+	mossmeadow = Color3.fromHex("7CC544"),
+	gloomwood = Color3.fromHex("8A6BD1"),
+	ember = Color3.fromHex("FF6A2B"),
+}
+
+local function placeCard(zoneId: string, data: any, order: number): (number, number)
+	local zone = Zones[zoneId]
+	local open = data.unlockedZones[zoneId] == true
+	local kinds, caught, night = 0, 0, false
+	for _, def in Species do
+		if def.zoneId == zoneId then
+			kinds += 1
+			local entry = data.mellowdex[def.id]
+			if entry and entry.caught then
+				caught += 1
+			end
+			night = night or def.nightOnly == true
+		end
+	end
+	local foods = {}
+	for _, itemId in zone.foods do
+		table.insert(foods, Items[itemId] and Items[itemId].displayName or itemId)
+	end
+	local panel = Theme.panel(list, C.card, { LayoutOrder = order })
+	local stripe = Instance.new("Frame")
+	stripe.BorderSizePixel = 0
+	stripe.BackgroundColor3 = PLACE_COLOR[zoneId] or C.green
+	stripe.Size = UDim2.new(0, 8, 1, 0)
+	stripe.Parent = panel
+	Theme.label(panel, zone.displayName, 20, {
+		FontFace = Theme.FONT_HEAVY,
+		Position = UDim2.fromOffset(20, 8),
+		Size = UDim2.new(1, -130, 0, 26),
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	local status = Theme.label(panel, if open then "Open" else "Locked", 15, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -12, 0, 10),
+		Size = UDim2.fromOffset(100, 22),
+		TextXAlignment = Enum.TextXAlignment.Right,
+	})
+	status.TextColor3 = if open then C.green else C.muted
+	local lines = {
+		PLACE_BLURB[zoneId] or "",
+		`Mellows caught: {caught} / {kinds}{if night then " (one comes out only at night)" else ""}`,
+		`Food: {if #foods > 0 then table.concat(foods, ", ") else "—"}`,
+	}
+	if not open and zone.gateUpgrade then
+		table.insert(lines, "Unlock: buy its gate in the Market (Zone tab)")
+	end
+	Theme.label(panel, table.concat(lines, "\n"), 15, {
+		Position = UDim2.fromOffset(20, 38),
+		Size = UDim2.new(1, -32, 1, -44),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextWrapped = true,
+		TextColor3 = MUTED,
+	})
+	return (if open then 1 else 0), 1
+end
+
+local render: () -> ()
+render = function()
 	local data = DataController:Get()
 	if data == nil or not window.Visible then
 		return
@@ -120,6 +193,21 @@ local function render()
 			child:Destroy()
 		end
 	end
+	for _, tab in tabRow:GetChildren() do
+		if tab:IsA("TextButton") then
+			Theme.setButton(tab, nil, if tab.Name == activeTab then C.purple else C.panelDark)
+		end
+	end
+	if activeTab == "Places" then
+		grid.CellSize = UDim2.new(1, -8, 0, 128)
+		local opened = 0
+		for order, zoneId in PLACES do
+			opened += placeCard(zoneId, data, order)
+		end
+		progress.Text = `Places open {opened} / {#PLACES}`
+		return
+	end
+	grid.CellSize = UDim2.new(0.5, -8, 0, 150)
 	local total, caughtCount = 0, 0
 	for order, def in sortedSpecies() do
 		local entry = data.mellowdex[def.id]
@@ -144,18 +232,37 @@ local function build()
 		MellowdexController:Close()
 	end)
 
-	progress = Theme.label(body, "", 20, { Size = UDim2.new(1, 0, 0, 28) })
+	progress = Theme.label(body, "", 20, { Size = UDim2.new(0.5, 0, 0, 36), TextXAlignment = Enum.TextXAlignment.Left })
+	tabRow = Instance.new("Frame")
+	tabRow.BackgroundTransparency = 1
+	tabRow.AnchorPoint = Vector2.new(1, 0)
+	tabRow.Position = UDim2.fromScale(1, 0)
+	tabRow.Size = UDim2.new(0.5, 0, 0, 36)
+	local tabLayout = Instance.new("UIListLayout")
+	tabLayout.FillDirection = Enum.FillDirection.Horizontal
+	tabLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+	tabLayout.Padding = UDim.new(0, 6)
+	tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	tabLayout.Parent = tabRow
+	tabRow.Parent = body
+	for order, name in { "Mellows", "Places" } do
+		local tab = Theme.button(tabRow, name, C.panelDark, { Name = name, Size = UDim2.fromOffset(110, 36), LayoutOrder = order })
+		tab.Activated:Connect(function()
+			activeTab = name
+			render()
+		end)
+	end
 
 	list = Instance.new("ScrollingFrame")
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
-	list.Position = UDim2.fromOffset(0, 34)
-	list.Size = UDim2.new(1, 0, 1, -34)
+	list.Position = UDim2.fromOffset(0, 44)
+	list.Size = UDim2.new(1, 0, 1, -44)
 	list.ScrollBarThickness = 8
 	list.ScrollBarImageColor3 = C.muted
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	list.CanvasSize = UDim2.new()
-	local grid = Instance.new("UIGridLayout")
+	grid = Instance.new("UIGridLayout")
 	grid.CellSize = UDim2.new(0.5, -8, 0, 150)
 	grid.CellPadding = UDim2.fromOffset(8, 8)
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
@@ -193,6 +300,9 @@ end
 function MellowdexController.Start(_self)
 	build()
 	DataController:Observe("mellowdex", function()
+		render()
+	end)
+	DataController:Observe("unlockedZones", function()
 		render()
 	end)
 end

@@ -4,7 +4,7 @@
 	Цель следует за шагом обучения (как строка цели в HUD):
 	  1. ничего не поймано      → ближайший дикий Меллоу;
 	  2. загон пуст             → свой загон 1;
-	  3. ничего не продано      → свой Exchange Bin, если в пузырях есть ресурс, иначе свой загон (покормить);
+	  3. ничего не продано      → Sell Station в хабе, если в пузырях есть ресурс, иначе свой загон (покормить);
 	  4. путь в Gloomwood       → новый вид (N/3) → «Buy the Gloomwood Gate» → врата, пока не пойман Thornback;
 	  5. дальше                 → рынок в хабе, если хватает Sparks на какое-нибудь улучшение; иначе метки нет.
 	Метка прячется, когда игрок ближе HIDE_DISTANCE.
@@ -53,8 +53,8 @@ local function corralPosition(): Vector3?
 end
 
 local function binPosition(): Vector3?
-	local ranch = ranchFolder()
-	local bin = ranch and ranch:FindFirstChild("ExchangeBin") :: BasePart?
+	local world = workspace:FindFirstChild("World")
+	local bin = world and world:FindFirstChild("SellStation") :: BasePart?
 	return bin and bin.Position
 end
 

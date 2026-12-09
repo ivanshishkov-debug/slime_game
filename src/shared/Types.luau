@@ -97,6 +97,7 @@ export type PlayerData = {
 	requests: { { itemId: string, count: number, reward: number } },
 	lanterns: { [string]: boolean },
 	guideStep: number,
+	rebirths: number,
 	stats: { caught: number, sold: number, earned: number, requests: number },
 	settings: { music: number, sfx: number },
 }

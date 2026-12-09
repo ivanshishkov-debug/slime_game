@@ -14,7 +14,7 @@
 	API:
 		MapService:GetPlot(index) -> PlotLayout     -- index 1..PLOT_COUNT
 		MapService.PLOT_COUNT
-		MapService:GetHub() -> { shop: BasePart, sellBin: BasePart }
+		MapService:GetHub() -> { shop, sellBin, sellSensor, shopStand, sellStand }
 		MapService:GetDecor() -> Folder
 ]]
 
@@ -123,7 +123,8 @@ local world: Folder
 local decor: Folder
 local plots: { PlotLayout } = {}
 local plotCenters: { Vector3 } = {}
-local hub: { shop: BasePart, sellBin: BasePart }
+type Hub = { shop: BasePart, sellBin: BasePart, sellSensor: BasePart, shopStand: Vector3, sellStand: Vector3 }
+local hub: Hub
 local random = Random.new(709)
 
 -- ===== Примитивы =====
@@ -558,25 +559,45 @@ local function buildHub()
 		flowers(Vector3.new(math.cos(angle) * 10, 0, math.sin(angle) * 10))
 	end
 
-	-- Рынок: магазин и продажа в одном ларьке (слева — прилавок магазина, справа — приёмный бак).
-	local market = Vector3.new(0, 0, -36)
-	local shop = part({ Name = "MarketCounter", Size = Vector3.new(16, 4, 6), Position = market + Vector3.new(-6, 2, 0), Color = COLORS.wood, Material = M.WoodPlanks }, world)
-	deco({ Name = "CounterTop", Size = Vector3.new(17, 0.8, 7), Position = market + Vector3.new(-6, 4.4, 0), Color = COLORS.woodDark, Material = M.Wood })
-	local sellBin = part({ Name = "MarketBin", Size = Vector3.new(8, 4, 6), Position = market + Vector3.new(8, 2, 0), Color = COLORS.bin, Material = M.Metal }, world)
-	deco({ Name = "BinRim", Size = Vector3.new(8.6, 0.8, 6.6), Position = market + Vector3.new(8, 4.4, 0), Color = COLORS.binDark, Material = M.Metal })
-	for _, x in { -14.5, 12.5 } do
-		for _, z in { -3, 3 } do
-			cylinder("MarketPost", market + Vector3.new(x, 0, z), 11, 1, COLORS.woodDark, M.Wood, world)
+	-- Рынок разделён: слева от фонаря — ларёк магазина (Market), справа — станция продажи (Sell Station).
+	local function stall(center: Vector3, halfWidth: number, colorA: Color3, colorB: Color3)
+		for _, x in { -halfWidth, halfWidth } do
+			for _, z in { -3, 3 } do
+				cylinder("MarketPost", center + Vector3.new(x, 0, z), 11, 1, COLORS.woodDark, M.Wood, world)
+			end
+		end
+		local strips = math.floor(halfWidth)
+		for i = 0, strips - 1 do
+			deco({ Name = "Awning", Size = Vector3.new(2, 0.4, 9), CFrame = CFrame.new(center + Vector3.new(-halfWidth + 1 + i * 2, 11.3, 0.8)) * CFrame.Angles(math.rad(-8), 0, 0), Color = if i % 2 == 0 then colorA else colorB, Material = M.Fabric })
 		end
 	end
-	for i = 0, 13 do
-		deco({ Name = "Awning", Size = Vector3.new(2, 0.4, 9), CFrame = CFrame.new(market + Vector3.new(-14 + i * 2, 11.3, 0.8)) * CFrame.Angles(math.rad(-8), 0, 0), Color = if i % 2 == 0 then COLORS.red else COLORS.cream, Material = M.Fabric })
-	end
+
+	local market = Vector3.new(-26, 0, -34)
+	local shop = part({ Name = "MarketCounter", Size = Vector3.new(16, 4, 6), Position = market + Vector3.new(0, 2, 0), Color = COLORS.wood, Material = M.WoodPlanks }, world)
+	deco({ Name = "CounterTop", Size = Vector3.new(17, 0.8, 7), Position = market + Vector3.new(0, 4.4, 0), Color = COLORS.woodDark, Material = M.Wood })
+	stall(market, 10, COLORS.red, COLORS.cream)
 	for i = 1, 6 do
-		blob("Goods", market + Vector3.new(-13 + i * 2.2, 5.4, 1.5), Vector3.one * 1.5, pick(PALETTE.flowers))
+		blob("Goods", market + Vector3.new(-7.7 + i * 2.2, 5.4, 1.5), Vector3.one * 1.5, pick(PALETTE.flowers))
 	end
-	sign("Market — Shop & Sell", market + Vector3.new(0, 7.5, 3.4), world).Size = Vector3.new(14, 2.4, 0.6)
-	hub = { shop = shop, sellBin = sellBin }
+	sign("Market — Upgrades", market + Vector3.new(0, 7.5, 3.4), world).Size = Vector3.new(12, 2.4, 0.6)
+
+	local sellAt = Vector3.new(26, 0, -34)
+	local sellBin = part({ Name = "SellStation", Size = Vector3.new(12, 4, 7), Position = sellAt + Vector3.new(0, 2, 0), Color = COLORS.bin, Material = M.Metal }, world)
+	deco({ Name = "BinRim", Size = Vector3.new(12.8, 0.8, 7.8), Position = sellAt + Vector3.new(0, 4.4, 0), Color = COLORS.binDark, Material = M.Metal })
+	deco({ Name = "BinMouth", Size = Vector3.new(11, 0.1, 6), Position = sellAt + Vector3.new(0, 4.82, 0), Color = Color3.fromHex("1B2433"), Material = M.SmoothPlastic })
+	local coin = deco({ Name = "SellCoin", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 3, 3), CFrame = CFrame.new(sellAt + Vector3.new(0, 2.2, 3.6)) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromHex("FFC94A"), Material = M.Neon })
+	coin.CastShadow = false
+	stall(sellAt, 8, Color3.fromHex("FFC94A"), COLORS.cream)
+	sign("Sell Station", sellAt + Vector3.new(0, 7.5, 3.4), world).Size = Vector3.new(12, 2.4, 0.6)
+	-- Сенсор над баком: брошенные ресурсы продаются ближайшему игроку (ShopService).
+	local sellSensor = part({ Name = "SellSensor", Size = Vector3.new(12, 5, 7), Position = sellAt + Vector3.new(0, 7, 0), Transparency = 1, CanCollide = false, CanQuery = false }, world)
+	hub = {
+		shop = shop,
+		sellBin = sellBin,
+		sellSensor = sellSensor,
+		shopStand = market + Vector3.new(0, 3, 9),
+		sellStand = sellAt + Vector3.new(0, 3, 9),
+	}
 
 	for _, corner in { Vector3.new(-50, 0, -50), Vector3.new(50, 0, -50), Vector3.new(-50, 0, 50), Vector3.new(50, 0, 50) } do
 		tree(corner, PALETTE.leaves, 1.1)
@@ -928,7 +949,7 @@ function MapService.GetPlot(_self, index: number): PlotLayout
 	return plots[index]
 end
 
-function MapService.GetHub(_self): { shop: BasePart, sellBin: BasePart }
+function MapService.GetHub(_self): Hub
 	return hub
 end
 

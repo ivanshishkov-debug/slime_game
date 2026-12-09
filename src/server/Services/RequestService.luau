@@ -13,6 +13,7 @@ local Net = require(Shared.Net)
 local Guard = require(Shared.Util.Guard)
 local Bubbles = require(Shared.Logic.Bubbles)
 local Requests = require(Shared.Logic.Requests)
+local Rebirth = require(Shared.Logic.Rebirth)
 
 local DataService = require(script.Parent.DataService)
 
@@ -42,6 +43,7 @@ local function onDeliver(player: Player, index: number): any
 	if request == nil then
 		return { ok = false, reason = "No such request" }
 	end
+	local reward = math.floor(request.reward * Rebirth.multiplier(data.rebirths) + 0.5)
 	local newBubbles = Requests.take(data.bubbles, request.itemId, request.count)
 	if newBubbles == nil then
 		local have = Requests.countIn(data.bubbles, request.itemId)
@@ -55,10 +57,10 @@ local function onDeliver(player: Player, index: number): any
 		player.Character:SetAttribute("Bubbles", Bubbles.encode(newBubbles))
 	end
 	DataService:Update(player, { "sparks" }, function(old: number)
-		return old + request.reward
+		return old + reward
 	end)
 	DataService:Update(player, { "stats", "earned" }, function(old: number)
-		return (old or 0) + request.reward
+		return (old or 0) + reward
 	end)
 	DataService:Update(player, { "stats", "requests" }, function(old: number?)
 		return (old or 0) + 1
@@ -70,12 +72,16 @@ local function onDeliver(player: Player, index: number): any
 		return Requests.fill({ mellowdex = data.mellowdex, requests = remaining }, random)
 	end)
 
-	Net.fireClient("Notify", player, "purchase", `Request done: +{request.reward} Sparks`)
+	Net.fireClient("Notify", player, "purchase", `Request done: +{reward} Sparks`)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if root then
 		Net.fireAllClients("FxEvent", "sell", root.Position)
 	end
 	return { ok = true }
+end
+
+function RequestService.Refill(_self, player: Player)
+	refill(player)
 end
 
 function RequestService.Start(_self)

@@ -2,7 +2,7 @@
 --[[
 	ShopController — окно рынка (UI/Theme): вкладки Ranch / Wand / Gear / Zone / Prices.
 	Улучшения — карточки (иконка, название, описание, цена, кнопка Buy / Owned / причина). Для улучшений загона —
-	выбор загона. Prices — текущие цены продажи ресурсов (продают у Exchange Bin).
+	выбор загона. Prices — текущие цены продажи ресурсов (продают на Sell Station в хабе).
 	Открывается кнопкой Shop в HUD или промптом рынка в хабе (ShopPrompt). Пока открыто — курсор свободен.
 	Доступность считается Logic/Shop, окончательно решает сервер (ShopPurchase).
 ]]
@@ -17,6 +17,7 @@ local Upgrades = require(Config:WaitForChild("Upgrades"))
 local Items = require(Config:WaitForChild("Items"))
 local Net = require(Shared:WaitForChild("Net"))
 local Requests = require(Shared:WaitForChild("Logic"):WaitForChild("Requests"))
+local Rebirth = require(Shared:WaitForChild("Logic"):WaitForChild("Rebirth"))
 local Shop = require(Shared:WaitForChild("Logic"):WaitForChild("Shop"))
 
 local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
@@ -24,13 +25,14 @@ local DataController = require(script.Parent.DataController)
 local AimController = require(script.Parent.AimController)
 
 local C = Theme.COLORS
-local TABS = { "Ranch", "Wand", "Gear", "Zone", "Orders", "Prices" }
+local TABS = { "Ranch", "Wand", "Gear", "Zone", "Orders", "Prices", "Rebirth" }
 local TAB_COLORS: { [string]: Color3 } = {
 	Ranch = C.green,
 	Wand = C.blue,
 	Gear = C.pink,
 	Zone = C.purple,
 	Orders = C.pink,
+	Rebirth = C.yellow,
 	Prices = C.yellow,
 }
 local UNLOCK_REASON = "Shop"
@@ -44,6 +46,7 @@ local window: Frame
 local tabRow: Frame
 local corralRow: Frame
 local list: ScrollingFrame
+local grid: UIGridLayout
 local activeTab = "Ranch"
 local selectedCorral = 1
 local prices: { [string]: number } = {}
@@ -166,6 +169,58 @@ local function orderCard(request: any, index: number, data: any)
 	end
 end
 
+-- Вкладка Rebirth: что даёт и что сбрасывает перерождение; кнопка с подтверждением (второй клик).
+local rebirthArmed = false
+local function rebirthCard(data: any)
+	local n = data.rebirths or 0
+	local cost = Rebirth.cost(n)
+	local ok, reason = Rebirth.check(data)
+	local card = Theme.panel(list, C.card, { LayoutOrder = 1 })
+	Theme.label(card, `Rebirth {n} → {n + 1}`, 24, {
+		FontFace = Theme.FONT_HEAVY,
+		Position = UDim2.fromOffset(16, 10),
+		Size = UDim2.new(1, -32, 0, 30),
+		TextXAlignment = Enum.TextXAlignment.Left,
+	})
+	local lines = {
+		`Sparks bonus now: x{Rebirth.multiplier(n)}   after: x{Rebirth.multiplier(n + 1)} (selling and orders)`,
+		`Cost: {cost} Sparks. Needs Gloomwood open.`,
+		"Resets: Sparks, upgrades, corrals and their Mellows, zone gates, bubbles, orders.",
+		"Keeps: Mellowdex, lanterns, stats.",
+	}
+	Theme.label(card, table.concat(lines, "\n"), 15, {
+		Position = UDim2.fromOffset(16, 46),
+		Size = UDim2.new(1, -32, 0, 96),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextWrapped = true,
+		TextColor3 = C.muted,
+	})
+	local text = if not ok then (reason or "Locked") elseif rebirthArmed then "Sure? Click again" else "Rebirth"
+	local button = Theme.button(card, text, if not ok then C.gray elseif rebirthArmed then C.pink else C.yellow, {
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -14, 1, -12),
+		Size = UDim2.fromOffset(220, 44),
+	})
+	if ok then
+		button.Activated:Connect(function()
+			if busy then
+				return
+			end
+			if not rebirthArmed then
+				rebirthArmed = true
+				render()
+				return
+			end
+			busy = true
+			rebirthArmed = false
+			Net.invokeServer("RebirthRequest")
+			busy = false
+			render()
+		end)
+	end
+end
+
 local function priceRow(itemId: string, price: number, order: number)
 	local def = Items[itemId]
 	local row = Theme.panel(list, C.card, { LayoutOrder = order })
@@ -221,6 +276,14 @@ render = function()
 	list.Size = UDim2.new(1, 0, 1, if corralRow.Visible then -98 else -56)
 
 	clear(list)
+	grid.CellSize = if activeTab == "Rebirth" then UDim2.new(1, -8, 0, 210) else UDim2.new(0.5, -8, 0, 118)
+	if activeTab ~= "Rebirth" then
+		rebirthArmed = false
+	end
+	if activeTab == "Rebirth" then
+		rebirthCard(data)
+		return
+	end
 	if activeTab == "Orders" then
 		for index, request in data.requests or {} do
 			orderCard(request, index, data)
@@ -307,7 +370,7 @@ local function build()
 	list.ScrollBarImageColor3 = C.muted
 	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	list.CanvasSize = UDim2.new()
-	local grid = Instance.new("UIGridLayout")
+	grid = Instance.new("UIGridLayout")
 	grid.CellSize = UDim2.new(0.5, -8, 0, 118)
 	grid.CellPadding = UDim2.fromOffset(8, 8)
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
@@ -352,7 +415,7 @@ end
 
 function ShopController.Start(_self)
 	build()
-	for _, key in { "sparks", "upgrades", "ranch", "wandCapacity", "unlockedZones", "mellowdex", "requests", "bubbles" } do
+	for _, key in { "sparks", "upgrades", "ranch", "wandCapacity", "unlockedZones", "mellowdex", "requests", "bubbles", "rebirths" } do
 		DataController:Observe(key, function()
 			render()
 		end)

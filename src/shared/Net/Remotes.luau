@@ -12,6 +12,8 @@ local Remotes: { [string]: RemoteKind } = table.freeze({
 	WandCapture = "Event",
 	WandRelease = "Event",
 	ShopPurchase = "Function",
+	Travel = "Event", -- (dest: "shop"|"sell"|"home") быстрый телепорт из HUD, кулдаун 4 с
+	RebirthRequest = "Function", -- () -> { ok, reason? }: перерождение ранчо (Logic/Rebirth)
 	RequestDeliver = "Function", -- (index 1..3) -> { ok, reason? }: сдать заказ рынка
 	DevCommand = "Event", -- только Studio: клиент шлёт dev-команду (сервер в опубликованной игре её игнорирует)
 	-- S → C

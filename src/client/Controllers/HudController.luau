@@ -242,7 +242,7 @@ local function objective(data: any): string
 		return "Bring it home and release it into your corral"
 	end
 	if data.stats.sold == 0 then
-		return "Feed your Mellows, catch the drops, sell them at an Exchange Bin"
+		return "Feed your Mellows, catch the drops, sell them at the Sell Station"
 	end
 	return "Earn Sparks, buy upgrades, fill your Mellowdex"
 end
@@ -309,6 +309,27 @@ local function build()
 		ShopController:Close()
 		MellowdexController:Toggle()
 	end)
+
+	-- Быстрые телепорты (левый край): домой, к магазину, к станции продажи. Кулдаун — на сервере (TravelService).
+	local travel = Instance.new("Frame")
+	travel.Name = "Travel"
+	travel.BackgroundTransparency = 1
+	travel.AnchorPoint = Vector2.new(0, 0.5)
+	travel.Position = UDim2.new(0, 10, 0.5, 0)
+	travel.Size = UDim2.fromOffset(96, 160)
+	travel.Parent = gui
+	local travelLayout = Instance.new("UIListLayout")
+	travelLayout.Padding = UDim.new(0, 8)
+	travelLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	travelLayout.Parent = travel
+	for order, entry in { { "home", "Home", C.blue }, { "shop", "Shop", C.green }, { "sell", "Sell", C.yellow } } do
+		local button = Theme.button(travel, entry[2], entry[3], { Name = entry[1], Size = UDim2.fromOffset(96, 44), LayoutOrder = order })
+		button.Activated:Connect(function()
+			ShopController:Close()
+			MellowdexController:Close()
+			Net.fireServer("Travel", entry[1])
+		end)
+	end
 
 	local objectivePanel = Theme.panel(gui, nil, {
 		Name = "Objective",

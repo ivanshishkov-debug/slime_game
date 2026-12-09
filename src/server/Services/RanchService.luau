@@ -9,7 +9,7 @@
 	• Chord Gems: шанс CHORD_CHANCE на производство в Happy-загоне с подходящей парой видов.
 	• Grumpy-загон без High Walls: шанс побега; сбежавший бродит у участка ESCAPED_LIFETIME и исчезает.
 	• Auto-Feeder: выдаёт еду голодным из запаса (заполняется из пузырей через ProximityPrompt).
-	• Exchange Bin участка: продаёт брошенные в него ресурсы владельцу; ProximityPrompt — продать ресурсы из пузырей.
+	• Продажа — только на Sell Station в хабе (MapService/ShopService); на участке бака нет.
 	Состав загона сохраняется в данных при каждом изменении (не каждый тик).
 
 	API:
@@ -34,7 +34,6 @@ local CreatureService = require(script.Parent.CreatureService)
 local CreatureAI = require(script.Parent.CreatureAI)
 local ItemService = require(script.Parent.ItemService)
 local MapService = require(script.Parent.MapService)
-local MarketService = require(script.Parent.MarketService)
 local CaptureService = require(script.Parent.CaptureService)
 local PhysicsService = game:GetService("PhysicsService")
 
@@ -324,23 +323,6 @@ local function buildCorral(player: Player, index: number, existing: CorralRuntim
 	return corral
 end
 
-local function sellTouched(owner: Player, hit: BasePart)
-	local uid = hit:GetAttribute("ItemUid")
-	if type(uid) ~= "string" then
-		return
-	end
-	local item = ItemService:Get(uid)
-	if item == nil or (item.kind ~= "Resource" and item.kind ~= "ChordGem") then
-		return
-	end
-	ItemService:Despawn(uid)
-	Net.fireAllClients("FxEvent", "sell", hit.Position)
-	local earned = MarketService:Sell(owner, item.itemId, 1)
-	if earned > 0 then
-		notify(owner, "sale", `+{earned} Sparks ({Items[item.itemId].displayName})`)
-	end
-end
-
 local function buildPlotStructures(player: Player, ranch: Ranch)
 	local plot = ranch.plot
 	local folder = ranch.folder
@@ -349,24 +331,6 @@ local function buildPlotStructures(player: Player, ranch: Ranch)
 	ranch.sign = billboard(signPart, 3, Vector2.new(260, 50))
 	ranch.sign.Text = `{player.DisplayName}'s Ranch`
 
-	local bin = part({ Name = "ExchangeBin", Size = Vector3.new(8, 4, 8), Position = plot.binPosition + Vector3.new(0, 2, 0), Color = COLORS.bin, Material = Enum.Material.Metal }, folder)
-	part({ Name = "BinRim", Size = Vector3.new(8.8, 0.8, 8.8), Position = plot.binPosition + Vector3.new(0, 4.2, 0), Color = COLORS.binDark, Material = Enum.Material.Metal, CanCollide = false, CanQuery = false }, folder)
-	-- Деревянная обвязка по углам, тёмный «зев» сверху и светящаяся табличка-монетка.
-	for _, corner in { Vector3.new(-1, 0, -1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, 1) } do
-		part({ Name = "BinPost", Size = Vector3.new(0.8, 4.6, 0.8), Position = plot.binPosition + corner * 4.1 + Vector3.new(0, 2.3, 0), Color = COLORS.post, Material = Enum.Material.Wood, CanCollide = false, CanQuery = false }, folder)
-	end
-	part({ Name = "BinMouth", Size = Vector3.new(7, 0.1, 7), Position = plot.binPosition + Vector3.new(0, 4.62, 0), Color = Color3.fromHex("1B2433"), Material = Enum.Material.SmoothPlastic, CanCollide = false, CanQuery = false }, folder)
-	local badge = part({ Name = "BinBadge", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 2.4, 2.4), CFrame = CFrame.new(plot.binPosition + Vector3.new(0, 2.2, -4.1)) * CFrame.Angles(0, math.rad(90), 0), Color = Color3.fromHex("FFC94A"), Material = Enum.Material.Neon, CanCollide = false, CanQuery = false }, folder)
-	badge.CastShadow = false
-	billboard(bin, 4, Vector2.new(200, 40)).Text = "Exchange Bin"
-	prompt(bin, "Sell resources", "Exchange Bin", function(who)
-		MarketService:SellBubbles(who)
-	end)
-	-- Сенсор над баком: брошенные в него ресурсы продаются владельцу участка.
-	local sensor = part({ Name = "BinSensor", Size = Vector3.new(8, 4, 8), Position = plot.binPosition + Vector3.new(0, 6, 0), Transparency = 1, CanCollide = false, CanQuery = false }, folder)
-	sensor.Touched:Connect(function(hit)
-		sellTouched(player, hit)
-	end)
 end
 
 -- ===== Жизненный цикл игрока =====
@@ -601,6 +565,20 @@ local function produceHook(creature: any, resourceId: string, count: number): { 
 end
 
 -- ===== API =====
+
+-- Перерождение: снести участок и собрать заново по текущим данным (загоны уже сброшены в профиле).
+function RanchService.Rebuild(_self, player: Player)
+	local data = DataService:Get(player)
+	if data == nil then
+		return
+	end
+	onRemoving(player)
+	onLoaded(player, data)
+end
+
+function RanchService.TeleportHome(_self, player: Player)
+	teleportHome(player)
+end
 
 function RanchService.AddCorral(_self, player: Player)
 	local ranch = ranches[player]
