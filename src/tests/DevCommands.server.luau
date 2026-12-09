@@ -26,6 +26,7 @@ local DataService = require(Services.DataService) :: any
 local CreatureService = require(Services.CreatureService) :: any
 local ItemService = require(Services.ItemService) :: any
 local DayNightService = require(Services.DayNightService) :: any
+local RebirthService = require(Services.RebirthService) :: any
 local Tags = require(ReplicatedStorage.Shared.Tags)
 
 local function rootOf(player: Player): BasePart?
@@ -33,6 +34,18 @@ local function rootOf(player: Player): BasePart?
 end
 
 local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
+	-- rebirth — перерождение первого игрока (проверки как у Remote).
+	rebirth = function(player)
+		local result = RebirthService:Request(player)
+		print(`[Dev] rebirth: {result.ok} {result.reason or ""}`)
+		return result.ok
+	end,
+	-- gate — открыть Gloomwood без покупки.
+	gate = function(player)
+		return DataService:Update(player, { "unlockedZones", "gloomwood" }, function()
+			return true
+		end)
+	end,
 	-- time 22 — перемотать время суток (часы 0..24).
 	time = function(_player, arg)
 		local hours = tonumber(arg)
@@ -198,4 +211,23 @@ workspace:GetAttributeChangedSignal("DevCommand"):Connect(function()
 		return
 	end
 	print(`[Dev] {raw} -> {command(player :: any, arg)}`)
+end)
+
+-- Автозапуск для проверок: в Edit-режиме workspace:SetAttribute("DevAutorun", "sparks 30000;gate;rebirth"),
+-- затем Play — команды выполнятся по очереди после входа первого игрока (атрибут потом убрать).
+task.spawn(function()
+	local script = workspace:GetAttribute("DevAutorun")
+	if type(script) ~= "string" or script == "" then
+		return
+	end
+	local player = Players:GetPlayers()[1] or Players.PlayerAdded:Wait()
+	while DataService:Get(player) == nil do
+		task.wait(0.5)
+	end
+	task.wait(3)
+	for line in string.gmatch(script, "[^;]+") do
+		workspace:SetAttribute("DevCommand", line)
+		task.wait(1.5)
+	end
+	print("[Dev] autorun done")
 end)

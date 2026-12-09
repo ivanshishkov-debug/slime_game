@@ -52,6 +52,11 @@ local function onRequest(player: Player): any
 	return { ok = true }
 end
 
+-- Для dev-команды «rebirth» (Studio) — тот же путь, что и Remote.
+function RebirthService.Request(_self, player: Player): any
+	return onRequest(player)
+end
+
 function RebirthService.Start(_self)
 	Net.onServerInvoke("RebirthRequest", {}, { perSecond = 1, burst = 1 }, onRequest)
 	game:GetService("Players").PlayerRemoving:Connect(function(player)
