@@ -52,6 +52,15 @@ local EMBER_MAX = Vector3.new(752, 0, 160)
 local EMBER_GATE_X = 416
 local POND_CENTER = Vector3.new(-280, 0, 264)
 local POND_RADII = Vector2.new(44, 34)
+-- Ручей: с западных гор вниз к пруду (ломаная по точкам), вода на уровне 0.
+local STREAM = { Vector3.new(-404, 0, -40), Vector3.new(-340, 0, 20), Vector3.new(-280, 0, 90), Vector3.new(-250, 0, 160), Vector3.new(-262, 0, 236) }
+local STREAM_WIDTH = 7
+-- Полянки в дикой части луга: ровная земля, без деревьев, свой реквизит.
+local GLADES = {
+	{ kind = "flowers", at = Vector3.new(250, 0, 250), radius = 26 },
+	{ kind = "picnic", at = Vector3.new(-230, 0, -260), radius = 22 },
+	{ kind = "garden", at = Vector3.new(270, 0, -230), radius = 24 },
+}
 local FALL_HEIGHT = -100
 
 -- Terrain
@@ -257,6 +266,27 @@ local function pondShape(x: number, z: number): number
 	return math.sqrt(dx * dx + dz * dz)
 end
 
+local function streamDistance(x: number, z: number): number
+	local point = Vector3.new(x, 0, z)
+	local best = math.huge
+	for i = 1, #STREAM - 1 do
+		best = math.min(best, distanceToSegment(point, STREAM[i], STREAM[i + 1]))
+	end
+	return best
+end
+
+-- Расстояние до ближайшей полянки за её краем (<0 — внутри) и сама полянка.
+local function gladeAt(x: number, z: number): (number, any)
+	local best, found = math.huge, nil
+	for _, glade in GLADES do
+		local d = math.sqrt((x - glade.at.X) ^ 2 + (z - glade.at.Z) ^ 2) - glade.radius
+		if d < best then
+			best, found = d, glade
+		end
+	end
+	return best, found
+end
+
 local function noise(x: number, z: number, scale: number, seed: number): number
 	return math.noise(x / scale, z / scale, seed)
 end
@@ -295,6 +325,27 @@ local function surface(x: number, z: number): (number, Enum.Material, boolean)
 	end
 	height = math.min(height, MAX_HEIGHT)
 
+	-- Ручей и полянки (только на лугу): земля вокруг выравнивается к уровню воды / ровной площадке.
+	if not gloom and not ember and inside > -12 then
+		local gladeDistance, glade = gladeAt(x, z)
+		if gladeDistance < 20 then
+			height *= smooth(gladeDistance / 20)
+			if glade.kind == "garden" and math.abs(x - glade.at.X) < 11 and math.abs(z - glade.at.Z + 4) < 7 then
+				return height, M.Ground, false -- вскопанные грядки
+			end
+		end
+		local stream = streamDistance(x, z)
+		if stream < STREAM_WIDTH + 24 then
+			height *= smooth((stream - STREAM_WIDTH) / 24)
+			if stream < STREAM_WIDTH then
+				local t = stream / STREAM_WIDTH
+				return -4.5 * (1 - t * t) - 1, M.Sand, true
+			end
+			if stream < STREAM_WIDTH + 2.5 then
+				return height, M.Sand, false
+			end
+		end
+	end
 	-- Материал.
 	if not gloom and not ember then
 		local pond = pondShape(x, z)
@@ -851,7 +902,114 @@ local function buildPlots()
 end
 
 local function wildSkip(point: Vector3): boolean
-	return point.Magnitude < WILD_EXCLUDE_RADIUS - 20 or pathDistance(point) < 7 or pondShape(point.X, point.Z) < 1.5 or playableDistance(point.X, point.Z) < 12
+	return point.Magnitude < WILD_EXCLUDE_RADIUS - 20 or pathDistance(point) < 7 or pondShape(point.X, point.Z) < 1.5 or streamDistance(point.X, point.Z) < STREAM_WIDTH + 5 or gladeAt(point.X, point.Z) < 4 or playableDistance(point.X, point.Z) < 12
+end
+
+-- Горбатый деревянный мостик: доски по дуге, перила на столбиках. direction — вдоль моста.
+local function bridge(at: Vector3, direction: Vector3)
+	local span, width, rise = STREAM_WIDTH * 2 + 10, 7, 2.6
+	local yaw = math.atan2(direction.X, direction.Z)
+	local frame = CFrame.new(at.X, 0.3, at.Z) * CFrame.Angles(0, yaw, 0)
+	local planks = 14
+	local function arc(s: number): (number, number)
+		return (s - 0.5) * span, rise * math.sin(math.pi * s)
+	end
+	for i = 0, planks - 1 do
+		local s0, s1 = i / planks, (i + 1) / planks
+		local z0, y0 = arc(s0)
+		local z1, y1 = arc(s1)
+		local length = math.sqrt((z1 - z0) ^ 2 + (y1 - y0) ^ 2) + 0.15
+		local tilt = math.atan2(y1 - y0, z1 - z0)
+		local offset = CFrame.new(0, (y0 + y1) / 2, (z0 + z1) / 2) * CFrame.Angles(-tilt, 0, 0)
+		local plank = part({ Name = "BridgePlank", Size = Vector3.new(width, 0.6, length), CFrame = frame * offset, Color = if i % 2 == 0 then COLORS.wood else Color3.fromHex("B98A5A"), Material = M.WoodPlanks }, decor)
+		plank.CanQuery = false
+		for _, side in { -1, 1 } do
+			local rail = part({ Name = "BridgeRail", Size = Vector3.new(0.5, 0.5, length), CFrame = frame * offset * CFrame.new(side * (width / 2 - 0.3), 2.6, 0), Color = COLORS.woodDark, Material = M.Wood }, decor)
+			rail.CanCollide = false
+			rail.CanQuery = false
+			if i % 3 == 0 then
+				local post = part({ Name = "BridgePost", Size = Vector3.new(0.6, 2.8, 0.6), CFrame = frame * CFrame.new(side * (width / 2 - 0.3), y0 + 1.3, z0), Color = COLORS.woodDark, Material = M.Wood }, decor)
+				post.CanQuery = false
+			end
+		end
+	end
+	for _, side in { -1, 1 } do
+		local z, y = arc(1)
+		local post = part({ Name = "BridgePost", Size = Vector3.new(0.6, 2.8, 0.6), CFrame = frame * CFrame.new(side * (width / 2 - 0.3), y + 1.3, z), Color = COLORS.woodDark, Material = M.Wood }, decor)
+		post.CanQuery = false
+	end
+end
+
+-- Костёр: кольцо камней, брёвна, огонь и тёплый свет.
+local function campfire(position: Vector3)
+	local base = onGround(position)
+	for i = 1, 7 do
+		local a = i / 7 * math.pi * 2
+		blob("FireStone", base + Vector3.new(math.cos(a) * 2.2, 0.3, math.sin(a) * 2.2), Vector3.new(1.3, 0.9, 1.1), Color3.fromHex("8A8580"), M.Slate)
+	end
+	for i = 1, 3 do
+		local log = deco({ Name = "FireLog", Size = Vector3.new(0.7, 0.7, 3), CFrame = CFrame.new(base + Vector3.new(0, 0.6, 0)) * CFrame.Angles(0, i * math.pi / 3, math.rad(12)), Color = COLORS.woodDark, Material = M.Wood })
+		local fire = if i == 1 then Instance.new("Fire") else nil
+		if fire then
+			fire.Size = 4
+			fire.Heat = 7
+			fire.Parent = log
+			local light = Instance.new("PointLight")
+			light.Color = Color3.fromHex("FF9A4A")
+			light.Range = 18
+			light.Brightness = 1.5
+			light.Parent = log
+		end
+	end
+end
+
+local function buildGlades()
+	for _, glade in GLADES do
+		local c = glade.at
+		local function around(radius: number, count: number, fn: (Vector3, number) -> ())
+			for i = 1, count do
+				local a = i / count * math.pi * 2 + random:NextNumber(-0.2, 0.2)
+				fn(c + Vector3.new(math.cos(a), 0, math.sin(a)) * radius * random:NextNumber(0.85, 1.1), a)
+			end
+		end
+		if glade.kind == "flowers" then
+			-- Цветочная поляна с пасекой.
+			for _ = 1, 34 do
+				local a, r = random:NextNumber(0, math.pi * 2), math.sqrt(random:NextNumber()) * glade.radius
+				flowers(c + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r))
+			end
+			around(glade.radius * 0.8, 6, function(p)
+				placeAsset("Sunflowers", p, random:NextNumber(1, 1.3), "none")
+			end)
+			placeAsset("Beehives", c + Vector3.new(-5, 0, 3), 1.6, "all", nil, math.rad(20))
+			placeAsset("Beehives", c + Vector3.new(4, 0, 6), 1.6, "all", nil, math.rad(-30))
+			placeAsset("HoneyStand", c + Vector3.new(0, 0, -6), 1.6, "all", nil, math.rad(180))
+		elseif glade.kind == "picnic" then
+			-- Стоянка: костёр, скамейки, повозка, гирлянда.
+			campfire(c)
+			placeAsset("StoneBench", c + Vector3.new(0, 0, 7), 2.2, "all", nil, 0)
+			placeAsset("StoneBench", c + Vector3.new(-7, 0, -1), 2.2, "all", nil, math.rad(90))
+			placeAsset("Cart", c + Vector3.new(9, 0, -6), 1.6, "all", nil, math.rad(35))
+			placeAsset("Barrels", c + Vector3.new(10, 0, 4), 1.2, "all", nil, math.rad(-20))
+			placeAsset("StringLights", c + Vector3.new(0, 0, -9), 1.8, "none", nil, 0)
+			placeAsset("Bucket", c + Vector3.new(5, 0, 6), 1.6, "all", nil, 0)
+		else
+			-- Заброшенный огород: грядки с тыквами, верстак, тележка.
+			for row = -1, 1 do
+				for col = -2, 2 do
+					placeAsset("Pumpkin", c + Vector3.new(col * 4 + random:NextNumber(-0.6, 0.6), 0, -4 + row * 4.5), random:NextNumber(1, 1.4), "none")
+				end
+			end
+			placeAsset("PottingBench", c + Vector3.new(-14, 0, 6), 1.4, "all", nil, math.rad(90))
+			placeAsset("ProduceCart", c + Vector3.new(14, 0, 6), 1.4, "all", nil, math.rad(-60))
+			placeAsset("WateringCan", c + Vector3.new(-10, 0, -10), 1.2, "none", nil, math.rad(40))
+			placeAsset("Crate", c + Vector3.new(12, 0, -10), 1.4, "all", nil, math.rad(15))
+			placeAsset("Doghouse", c + Vector3.new(0, 0, 12), 1.3, "all", nil, math.rad(180))
+			around(glade.radius * 0.95, 5, function(p)
+				placeAsset("Sunflowers", p, 1, "none")
+			end)
+		end
+	end
 end
 
 local function buildMeadow()
@@ -893,6 +1051,27 @@ local function buildMeadow()
 	end, function(point)
 		return point.Magnitude < 90 or plotAt(point) ~= nil or pathDistance(point) < 8 or point.Magnitude > 205
 	end)
+	-- Ручей: мостик на тропе и мостик у излучины, камыши и камни по берегам.
+	bridge(Vector3.new(-255.4, 0, 147.4), Vector3.new(-0.866, 0, 0.5))
+	bridge(Vector3.new(-310, 0, 55), Vector3.new(-70, 0, 60).Unit)
+	for i = 1, #STREAM - 1 do
+		local a, b = STREAM[i], STREAM[i + 1]
+		local across = Vector3.new(b.Z - a.Z, 0, a.X - b.X).Unit
+		for _ = 1, 5 do
+			local along = a:Lerp(b, random:NextNumber(0.1, 0.9))
+			local bank = along + across * (STREAM_WIDTH + random:NextNumber(1.5, 3.5)) * (if random:NextNumber() < 0.5 then -1 else 1)
+			if pathDistance(bank) > 10 and pondShape(bank.X, bank.Z) > 1.3 then
+				if random:NextNumber() < 0.6 then
+					for _ = 1, 3 do
+						cylinder("Reed", bank + Vector3.new(random:NextNumber(-1.5, 1.5), 0, random:NextNumber(-1.5, 1.5)), random:NextNumber(2.5, 4), 0.25, Color3.fromHex("5E9E3A"), M.SmoothPlastic).CanCollide = false
+					end
+				else
+					placeAsset("SmallRocks", bank, random:NextNumber(1, 1.6), "none")
+				end
+			end
+		end
+	end
+	buildGlades()
 	-- Камыши у пруда.
 	for i = 1, 14 do
 		local angle = i / 14 * math.pi * 2 + random:NextNumber(-0.1, 0.1)
