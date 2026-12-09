@@ -904,6 +904,113 @@ local function buildMeadow()
 	end
 end
 
+-- Тлеющий выход жара: светящаяся «капля» в каменном кольце, тёплый свет.
+local function emberVent(position: Vector3)
+	local base = onGround(position)
+	for i = 1, 5 do
+		local angle = i / 5 * math.pi * 2
+		blob("VentStone", base + Vector3.new(math.cos(angle) * 1.6, 0.3, math.sin(angle) * 1.6), Vector3.new(1.4, 0.9, 1.2), Color3.fromHex("3A2F2C"), M.Slate)
+	end
+	local glow = blob("VentGlow", base + Vector3.new(0, 0.2, 0), Vector3.new(2.4, 0.8, 2.4), Color3.fromHex("FF7A2E"), M.Neon)
+	glow.CastShadow = false
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromHex("FF8A3D")
+	light.Range = 14
+	light.Brightness = 1.4
+	light.Parent = glow
+end
+
+-- Каменная арка над проходом в зону + фонари на подходе + тематический декор.
+-- at — центр прохода на земле; yaw — поворот: локальная X поперёк прохода, локальная +Z смотрит в сторону хаба.
+local function gateway(at: Vector3, yaw: number, glow: Color3, theme: string)
+	local base = onGround(at)
+	local frame = CFrame.new(base) * CFrame.Angles(0, yaw, 0)
+	local stone, stoneDark = Color3.fromHex("A99F94"), Color3.fromHex("7D746C")
+	local function block(name: string, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material?): Part
+		local p = part({ Name = name, Size = size, CFrame = frame * offset, Color = color, Material = material or M.Slate }, decor)
+		p.CanQuery = false
+		return p
+	end
+	local function column(localPos: Vector3, height: number, diameter: number, color: Color3, material: Enum.Material?): Part
+		local p = block("ArchColumn", Vector3.new(height, diameter, diameter), CFrame.new(localPos + Vector3.new(0, height / 2, 0)) * CFrame.Angles(0, 0, math.rad(90)), color, material)
+		p.Shape = Enum.PartType.Cylinder
+		return p
+	end
+
+	local R = GATE_HALF + 4.5
+	local springY = 18
+	for _, side in { -1, 1 } do
+		local x = side * R
+		column(Vector3.new(x, -1, 0), 5, 9, stoneDark)
+		column(Vector3.new(x, 4, 0), 13, 7, stone)
+		column(Vector3.new(x, 17, 0), 2, 8.5, stoneDark)
+		-- Полотнище в цвет зоны на колонне.
+		local banner = block("ArchBanner", Vector3.new(3.2, 9, 0.3), CFrame.new(x - side * 3.7, 11, -0.2) * CFrame.Angles(0, math.rad(side * 90), 0), glow, M.Fabric)
+		banner.CanCollide = false
+	end
+	-- Свод: полукруг из камней, в замке — светящийся камень.
+	local segments = 11
+	for i = 0, segments - 1 do
+		local a = math.pi * (i + 0.5) / segments
+		local offset = CFrame.new(math.cos(a) * R, springY + math.sin(a) * R * 0.8, 0) * CFrame.Angles(0, 0, a - math.pi / 2)
+		block("ArchStone", Vector3.new(R * math.pi / segments + 0.6, 4, 6), offset, if i % 2 == 0 then stone else stoneDark).CanCollide = false
+	end
+	local key = block("ArchKeystone", Vector3.new(4.5, 4.5, 4.5), CFrame.new(0, springY + R * 0.8 + 1.5, 0) * CFrame.Angles(0, math.rad(45), 0), glow, M.Neon)
+	key.CanCollide = false
+	key.CastShadow = false
+	local light = Instance.new("PointLight")
+	light.Color = glow
+	light.Range = 30
+	light.Brightness = 1.2
+	light.Parent = key
+
+	-- Фонари вдоль подхода со стороны хаба (и пара за аркой).
+	for _, along in { -14, 14, 32, 52 } do
+		for _, side in { -1, 1 } do
+			local post = frame * CFrame.new(side * (GATE_HALF - 2), 0, along)
+			local ground = onGround(post.Position)
+			cylinder("LanternPost", ground - Vector3.new(0, 0.5, 0), 8, 0.8, COLORS.woodDark, M.Wood, decor).CanCollide = false
+			local lamp = part({ Name = "Lantern", Size = Vector3.new(1.6, 2, 1.6), CFrame = CFrame.new(ground + Vector3.new(0, 8.6, 0)), Color = glow, Material = M.Neon }, decor)
+			lamp.CanCollide = false
+			lamp.CanQuery = false
+			lamp.CastShadow = false
+			deco({ Name = "LanternCap", Size = Vector3.new(2.4, 0.5, 2.4), Position = ground + Vector3.new(0, 9.8, 0), Color = COLORS.woodDark, Material = M.Wood })
+			if theme == "ember" then
+				local fire = Instance.new("Fire")
+				fire.Size = 3
+				fire.Heat = 6
+				fire.Color = Color3.fromHex("FF8A3D")
+				fire.SecondaryColor = Color3.fromHex("FFD15A")
+				fire.Parent = lamp
+			else
+				local glowLight = Instance.new("PointLight")
+				glowLight.Color = glow
+				glowLight.Range = 14
+				glowLight.Brightness = 0.9
+				glowLight.Parent = lamp
+			end
+		end
+	end
+
+	-- Тема у подножия колонн.
+	for _, side in { -1, 1 } do
+		for _ = 1, 4 do
+			local spot = frame * CFrame.new(side * (R - random:NextNumber(5, 8)), 0, random:NextNumber(-6, 10))
+			if theme == "gloom" then
+				glowMushroom(spot.Position)
+			else
+				emberVent(spot.Position)
+			end
+		end
+		local bushAt = frame * CFrame.new(side * (R - 7), 0, random:NextNumber(14, 22))
+		if theme == "gloom" then
+			placeAsset("Bush", bushAt.Position, 1.3, "none", GLOOM_HUE)
+		else
+			placeAsset("DryBush", bushAt.Position, 1.6, "none")
+		end
+	end
+end
+
 local function buildGloomwood()
 	local center = (GLOOM_MIN + GLOOM_MAX) / 2
 	local depth = GLOOM_MAX.Z - GLOOM_MIN.Z
@@ -926,10 +1033,7 @@ local function buildGloomwood()
 	}, world)
 	gate:SetAttribute("RequiresUpgrade", "gate_gloomwood")
 	CollectionService:AddTag(gate, Tags.GATE)
-	for _, x in { -GATE_HALF - 1.5, GATE_HALF + 1.5 } do
-		cylinder("GatePillar", Vector3.new(x, -1, GATE_Z), 24, 3, COLORS.stone, M.Slate, world)
-		blob("GateOrb", Vector3.new(x, 24.5, GATE_Z), Vector3.one * 3, COLORS.gate, M.Neon)
-	end
+	gateway(Vector3.new(0, 0, GATE_Z), 0, COLORS.gate, "gloom")
 	sign("Gloomwood Gate — buy in Shop", Vector3.new(GATE_HALF + 10, 0, -372), world)
 
 	-- Гигантский гриб — ориентир.
@@ -982,22 +1086,6 @@ local function ashTree(position: Vector3, scale: number)
 	end
 end
 
--- Тлеющий выход жара: светящаяся «капля» в каменном кольце, тёплый свет.
-local function emberVent(position: Vector3)
-	local base = onGround(position)
-	for i = 1, 5 do
-		local angle = i / 5 * math.pi * 2
-		blob("VentStone", base + Vector3.new(math.cos(angle) * 1.6, 0.3, math.sin(angle) * 1.6), Vector3.new(1.4, 0.9, 1.2), Color3.fromHex("3A2F2C"), M.Slate)
-	end
-	local glow = blob("VentGlow", base + Vector3.new(0, 0.2, 0), Vector3.new(2.4, 0.8, 2.4), Color3.fromHex("FF7A2E"), M.Neon)
-	glow.CastShadow = false
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromHex("FF8A3D")
-	light.Range = 14
-	light.Brightness = 1.4
-	light.Parent = glow
-end
-
 local function buildEmber()
 	local center = (EMBER_MIN + EMBER_MAX) / 2
 	local width = EMBER_MAX.X - EMBER_MIN.X
@@ -1025,10 +1113,7 @@ local function buildEmber()
 	}, world)
 	gate:SetAttribute("RequiresUpgrade", "gate_ember")
 	CollectionService:AddTag(gate, Tags.GATE)
-	for _, z in { -GATE_HALF - 1.5, GATE_HALF + 1.5 } do
-		cylinder("GatePillar", Vector3.new(EMBER_GATE_X, -1, z), 24, 3, Color3.fromHex("5A4A44"), M.Slate, world)
-		blob("GateOrb", Vector3.new(EMBER_GATE_X, 24.5, z), Vector3.one * 3, Color3.fromHex("FF8A3D"), M.Neon)
-	end
+	gateway(Vector3.new(EMBER_GATE_X, 0, 0), -math.pi / 2, Color3.fromHex("FF8A3D"), "ember")
 	sign("Ember Reach Gate — buy in Shop", Vector3.new(EMBER_GATE_X - 30, 0, GATE_HALF + 10), world)
 	sign("To Ember Reach", Vector3.new(PLOT_RADIUS + PLOT_HALF + 20, 0, 10), world)
 
