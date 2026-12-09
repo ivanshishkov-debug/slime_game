@@ -72,6 +72,8 @@ local REGION_MAX = Vector3.new(864, 176, 480)
 local MAX_HEIGHT = 168
 -- Поверхность Terrain встаёт на ~2 studs выше записанной высоты (замер лучом) — пишем ниже.
 local TERRAIN_LIFT = 2
+local SEA_LEVEL = -8 -- поверхность моря (кратна VOXEL относительно REGION_MIN.Y)
+local SEA_MARGIN = 320 -- полоса воды Terrain (с волнами) за краем региона; дальше — плоскость Ocean
 
 -- Игровые прямоугольники (внутри — равнина/холмы, снаружи — горы). Между лугом и долиной — хребет с ущельем.
 local PLAYABLE = {
@@ -329,6 +331,10 @@ local function surface(x: number, z: number): (number, Enum.Material, boolean)
 		height = -14 + (height + 14) * smooth(edge / 70)
 	end
 	height = math.min(height, MAX_HEIGHT)
+	-- Побережье: у моря склоны гор — песчаный пляж.
+	if edge < 70 and height < SEA_LEVEL + 5 then
+		return height, M.Sand, false
+	end
 
 	-- Ручей и полянки (только на лугу): земля вокруг выравнивается к уровню воды / ровной площадке.
 	if not gloom and not ember and inside > -12 then
@@ -411,11 +417,11 @@ local function buildTerrain()
 	for material, color in TERRAIN_COLORS do
 		terrain:SetMaterialColor(material, color)
 	end
-	terrain.WaterColor = Color3.fromHex("3BA6DC")
-	terrain.WaterTransparency = 0.55
-	terrain.WaterReflectance = 0.6
-	terrain.WaterWaveSize = 0.08
-	terrain.WaterWaveSpeed = 6
+	terrain.WaterColor = Color3.fromHex("2FA4D8")
+	terrain.WaterTransparency = 0.6
+	terrain.WaterReflectance = 0.55
+	terrain.WaterWaveSize = 0.15
+	terrain.WaterWaveSpeed = 9
 
 	local cells = CHUNK / VOXEL
 	for chunkX = REGION_MIN.X, REGION_MAX.X - 1, CHUNK do
@@ -446,7 +452,7 @@ local function buildTerrain()
 						if fill > 0 then
 							materialRow[k] = materials[i][k]
 							occupancyRow[k] = fill
-						elseif waters[i][k] and bottom + VOXEL <= 0 then
+						elseif (waters[i][k] and bottom + VOXEL <= 0) or bottom + VOXEL <= SEA_LEVEL then
 							materialRow[k] = M.Water
 							occupancyRow[k] = 1
 						else
@@ -463,6 +469,23 @@ local function buildTerrain()
 			)
 			terrain:WriteVoxels(region, VOXEL, materialGrid, occupancyGrid)
 		end
+	end
+	-- Море вокруг региона: 4 полосы воды Terrain (волны и отражения), дно — Seabed из buildSky.
+	local depth = 16
+	local y = SEA_LEVEL - depth / 2
+	local sizeX = REGION_MAX.X - REGION_MIN.X
+	local midX = (REGION_MIN.X + REGION_MAX.X) / 2
+	local midZ = (REGION_MIN.Z + REGION_MAX.Z) / 2
+	local fullX = sizeX + SEA_MARGIN * 2
+	local sizeZ = REGION_MAX.Z - REGION_MIN.Z
+	local slabs = {
+		{ Vector3.new(midX, y, REGION_MIN.Z - SEA_MARGIN / 2), Vector3.new(fullX, depth, SEA_MARGIN) },
+		{ Vector3.new(midX, y, REGION_MAX.Z + SEA_MARGIN / 2), Vector3.new(fullX, depth, SEA_MARGIN) },
+		{ Vector3.new(REGION_MIN.X - SEA_MARGIN / 2, y, midZ), Vector3.new(SEA_MARGIN, depth, sizeZ) },
+		{ Vector3.new(REGION_MAX.X + SEA_MARGIN / 2, y, midZ), Vector3.new(SEA_MARGIN, depth, sizeZ) },
+	}
+	for _, slab in slabs do
+		terrain:FillBlock(CFrame.new(slab[1]), slab[2], M.Water)
 	end
 end
 
@@ -998,6 +1021,38 @@ local function campfire(position: Vector3)
 	end
 end
 
+-- Ветряная мельница: башня из трёх ярусов, крыша, дверь к position→lookAt; лопасти крутит клиент
+-- (WorldAnimController: атрибуты SpinCenter, SpinAxis, SpinSpeed у каждой детали ротора).
+local function windmill(position: Vector3, lookAt: Vector3)
+	local base = onGround(position)
+	local facing = CFrame.lookAt(base, Vector3.new(lookAt.X, base.Y, lookAt.Z))
+	local plaster = Color3.fromHex("F4E9D8")
+	cylinder("MillTower", base - Vector3.new(0, 0.5, 0), 7, 8, plaster, M.Plaster).CanCollide = true
+	cylinder("MillTower", base + Vector3.new(0, 6.5, 0), 6, 6.8, plaster, M.Plaster).CanCollide = true
+	cylinder("MillTower", base + Vector3.new(0, 12.5, 0), 4, 5.8, plaster, M.Plaster).CanCollide = true
+	cylinder("MillBand", base + Vector3.new(0, 6.2, 0), 0.6, 7.4, COLORS.woodDark, M.Wood)
+	cylinder("MillBand", base + Vector3.new(0, 12.2, 0), 0.6, 6.3, COLORS.woodDark, M.Wood)
+	blob("MillRoof", base + Vector3.new(0, 17, 0), Vector3.new(7.4, 5.5, 7.4), COLORS.red, M.SmoothPlastic)
+	deco({ Name = "MillDoor", Size = Vector3.new(2.4, 3.8, 0.4), CFrame = facing * CFrame.new(0, 1.9, -3.95), Color = COLORS.woodDark, Material = M.WoodPlanks })
+	deco({ Name = "MillWindow", Size = Vector3.new(1.4, 1.4, 0.3), CFrame = facing * CFrame.new(0, 9.5, -3.35), Color = Color3.fromHex("8FD3FF"), Material = M.Glass })
+
+	local center = (facing * CFrame.new(0, 14, -3.4)).Position
+	local axis = facing.LookVector
+	local function rotor(p: BasePart)
+		p:SetAttribute("SpinCenter", center)
+		p:SetAttribute("SpinAxis", axis)
+		p:SetAttribute("SpinSpeed", 0.7)
+		p.CastShadow = true
+	end
+	local hubPart = blob("MillHub", center, Vector3.one * 1.6, COLORS.woodDark, M.Wood)
+	rotor(hubPart)
+	for i = 0, 3 do
+		local arm = CFrame.new(center) * facing.Rotation * CFrame.Angles(0, 0, i * math.pi / 2)
+		rotor(deco({ Name = "MillSpar", Size = Vector3.new(0.4, 10, 0.35), CFrame = arm * CFrame.new(0, 5.2, -0.5), Color = COLORS.woodDark, Material = M.Wood }))
+		rotor(deco({ Name = "MillBlade", Size = Vector3.new(2, 8, 0.15), CFrame = arm * CFrame.new(1.15, 6, -0.6), Color = COLORS.cream, Material = M.Fabric }))
+	end
+end
+
 local function buildGlades()
 	for _, glade in GLADES do
 		local c = glade.at
@@ -1043,6 +1098,7 @@ local function buildGlades()
 			around(glade.radius * 0.95, 5, function(p)
 				placeAsset("Sunflowers", p, 1, "none")
 			end)
+			windmill(c + Vector3.new(-13, 0, 15), c)
 		end
 	end
 end
@@ -1123,6 +1179,24 @@ local function buildMeadow()
 		for _ = 1, 3 do
 			local reed = spot + Vector3.new(random:NextNumber(-1.5, 1.5), 0, random:NextNumber(-1.5, 1.5))
 			cylinder("Reed", reed, random:NextNumber(2.5, 4), 0.25, Color3.fromHex("5E9E3A"), M.SmoothPlastic).CanCollide = false
+		end
+	end
+	-- Кувшинки на воде (покачивает клиент — WorldAnimController).
+	local padColors = { Color3.fromHex("5DAA3C"), Color3.fromHex("4E9A34"), Color3.fromHex("6CB84A") }
+	for _ = 1, 18 do
+		local angle, r = random:NextNumber(0, math.pi * 2), math.sqrt(random:NextNumber(0.04, 0.75))
+		local spot = POND_CENTER + Vector3.new(math.cos(angle) * POND_RADII.X * r, 0.06, math.sin(angle) * POND_RADII.Y * r)
+		local d = random:NextNumber(1.8, 3.4)
+		deco({
+			Name = "LilyPad",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.12, d, d),
+			CFrame = CFrame.new(spot) * CFrame.Angles(0, random:NextNumber(0, math.pi * 2), math.rad(90)),
+			Color = pick(padColors),
+			CastShadow = false,
+		})
+		if random:NextNumber() < 0.35 then
+			blob("LilyFlower", spot + Vector3.new(0, 0.3, 0), Vector3.new(0.9, 0.55, 0.9), Color3.fromHex("FF9CC8")).CastShadow = false
 		end
 	end
 end
@@ -1379,7 +1453,7 @@ end
 
 local function buildSky()
 	-- Море до горизонта: мир — остров.
-	part({ Name = "Ocean", Size = Vector3.new(6000, 1, 6000), Position = Vector3.new(0, -10, -160), Color = Color3.fromHex("2E8FD6"), Material = M.Glass, Transparency = 0.15, CanQuery = false, CastShadow = false }, world)
+	part({ Name = "Ocean", Size = Vector3.new(6000, 1, 6000), Position = Vector3.new(0, SEA_LEVEL - 0.9, -160), Color = Color3.fromHex("2A93CF"), Material = M.Glass, Transparency = 0.15, CanQuery = false, CastShadow = false }, world)
 	part({ Name = "Seabed", Size = Vector3.new(6000, 1, 6000), Position = Vector3.new(0, -30, -160), Color = Color3.fromHex("1C5E99"), CanCollide = false, CanQuery = false, CastShadow = false }, world)
 	for _ = 1, 26 do
 		cloud(Vector3.new(random:NextInteger(-650, 650), random:NextInteger(150, 200), random:NextInteger(-850, 500)))

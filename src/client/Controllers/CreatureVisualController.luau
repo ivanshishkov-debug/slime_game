@@ -2,6 +2,7 @@
 --[[
 	CreatureVisualController — процедурная анимация существ на клиенте (ADR-004):
 	squash & stretch по вертикальной скорости + «дыхание» в покое. Только для существ ближе VISUAL_RADIUS.
+	Сжатие «от земли»: низ желе остаётся на месте (SpecialMesh.Offset). Приземление — дрожь и облачко пыли.
 	Физика (шар Body) не меняется: клиент масштабирует SpecialMesh видимого эллипсоида Shell (или свою, если её нет).
 ]]
 
@@ -9,6 +10,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Gameplay = require(Shared:WaitForChild("Config"):WaitForChild("Gameplay"))
@@ -31,8 +33,11 @@ local MOOD_ICONS: { [string]: { text: string, color: Color3 } } = {
 	hungry = { text = "...", color = Color3.fromHex("FFFFFF") },
 }
 local ICON_DISTANCE = 70
+local DUST_DISTANCE = 60
+local DUST_COLOR = Color3.fromHex("F3E6CF")
+local DUST_TWEEN = TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
-type Tracked = { body: BasePart, mesh: SpecialMesh, base: Vector3, owned: boolean, stretch: number, phase: number, eyes: { SpecialMesh }, nextBlink: number, rainbow: { BasePart }?, wobble: number, lastVy: number, icon: BillboardGui?, iconLabel: TextLabel?, iconMood: string? }
+type Tracked = { body: BasePart, mesh: SpecialMesh, base: Vector3, baseOffset: Vector3, owned: boolean, stretch: number, phase: number, eyes: { SpecialMesh }, nextBlink: number, rainbow: { BasePart }?, wobble: number, lastVy: number, icon: BillboardGui?, iconLabel: TextLabel?, iconMood: string? }
 
 local CreatureVisualController = {
 	Name = "CreatureVisualController",
@@ -79,6 +84,7 @@ local function track(instance: Instance)
 		body = body,
 		mesh = mesh,
 		base = mesh.Scale,
+		baseOffset = mesh.Offset,
 		owned = existing == nil,
 		stretch = 0,
 		phase = math.random() * math.pi * 2,
@@ -87,6 +93,46 @@ local function track(instance: Instance)
 		wobble = 0,
 		lastVy = 0,
 	}
+end
+
+local dustFolder: Folder? = nil
+
+-- Облачко пыли из-под желе при приземлении: несколько шариков разлетаются по земле и тают.
+local function dust(position: Vector3, strength: number)
+	if dustFolder == nil then
+		local folder = Instance.new("Folder")
+		folder.Name = "CreatureDust"
+		folder.Parent = workspace
+		dustFolder = folder
+	end
+	local count = 3 + math.floor(strength * 4)
+	for i = 1, count do
+		local angle = (i / count + math.random() * 0.15) * math.pi * 2
+		local direction = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local size = 0.5 + math.random() * 0.5 * (0.5 + strength)
+		local puff = Instance.new("Part")
+		puff.Shape = Enum.PartType.Ball
+		puff.Anchored = true
+		puff.CanCollide = false
+		puff.CanQuery = false
+		puff.CanTouch = false
+		puff.CastShadow = false
+		puff.Material = Enum.Material.SmoothPlastic
+		puff.Color = DUST_COLOR
+		puff.Transparency = 0.25
+		puff.Size = Vector3.one * size
+		puff.Position = position + direction * 0.6
+		puff.Parent = dustFolder
+		local tween = TweenService:Create(puff, DUST_TWEEN, {
+			Position = position + direction * (1.6 + strength * 1.8) + Vector3.new(0, 0.5 + math.random() * 0.5, 0),
+			Size = Vector3.one * size * 2,
+			Transparency = 1,
+		})
+		tween.Completed:Once(function()
+			puff:Destroy()
+		end)
+		tween:Play()
+	end
 end
 
 local function untrack(instance: Instance)
@@ -178,6 +224,9 @@ local function update(dt: number)
 		local vy = body.AssemblyLinearVelocity.Y
 		if entry.lastVy < -8 and vy > entry.lastVy + 8 then
 			entry.wobble = math.min(1, -entry.lastVy / 30)
+			if entry.wobble > 0.25 and (body.Position - origin).Magnitude < DUST_DISTANCE then
+				dust(body.Position - Vector3.new(0, body.Size.Y * entry.base.Y * 0.5, 0), entry.wobble)
+			end
 		end
 		entry.lastVy = vy
 		entry.wobble = math.max(0, entry.wobble - dt * 1.6)
@@ -213,7 +262,16 @@ local function update(dt: number)
 		end
 		-- Радость: ещё и покачивание из стороны в сторону (разные X и Z).
 		local sway = if mood == "happy" then math.sin(now * 3.5 + entry.phase) * 0.06 else 0
-		entry.mesh.Scale = entry.base * Vector3.new(1 - s * 0.5 + sway, 1 + s, 1 - s * 0.5 - sway)
+		-- В полёте желе вытягивается по направлению прыжка (в осях тела) и чуть сужается поперёк.
+		local lx, lz = 0, 0
+		if math.abs(vy) > 2 then
+			local localVelocity = body.CFrame:VectorToObjectSpace(body.AssemblyLinearVelocity)
+			lx = math.clamp(math.abs(localVelocity.X) / 50, 0, 0.16)
+			lz = math.clamp(math.abs(localVelocity.Z) / 50, 0, 0.16)
+		end
+		entry.mesh.Scale = entry.base * Vector3.new(1 - s * 0.5 + sway + lx - lz * 0.5, 1 + s, 1 - s * 0.5 - sway + lz - lx * 0.5)
+		-- Низ желе стоит на земле: при сжатии/растяжении центр смещается на половину изменения высоты.
+		entry.mesh.Offset = entry.baseOffset + Vector3.new(0, body.Size.Y * entry.base.Y * s * 0.5, 0)
 		setIcon(model, entry, mood, (body.Position - origin).Magnitude)
 		-- Радужный вариант: цвет плавно переливается.
 		if entry.rainbow then
