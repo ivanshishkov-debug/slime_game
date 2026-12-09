@@ -13,6 +13,9 @@ local Config = Shared:WaitForChild("Config")
 local Species = require(Config:WaitForChild("Species"))
 local Items = require(Config:WaitForChild("Items"))
 local Zones = require(Config:WaitForChild("Zones"))
+local Rarity = require(Config:WaitForChild("Rarity"))
+local Variants = require(Config:WaitForChild("Variants"))
+local Vacuums = require(Config:WaitForChild("Vacuums"))
 
 local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
 local DataController = require(script.Parent.DataController)
@@ -69,8 +72,18 @@ local function wildHabit(def: any): string
 	return "calm"
 end
 
-local function card(def: any, caught: boolean, order: number, shimmer: boolean)
+local function card(def: any, entry: any, order: number)
+	local caught = entry ~= nil and entry.caught == true
+	local rarity = Rarity.get(def.rarity)
 	local panel = Theme.panel(list, if caught then C.card else C.panelDark, { LayoutOrder = order })
+	-- Редкость видна и у непойманных: рамка и плашка её цвета.
+	Theme.stroke(panel, if caught then 3 else 2, rarity.color)
+	local tag = Theme.panel(panel, rarity.color, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -8, 0, 8),
+		Size = UDim2.fromOffset(92, 22),
+	})
+	Theme.label(tag, rarity.displayName, 14, { Size = UDim2.fromScale(1, 1), TextColor3 = C.ink })
 	local icon = Theme.cube(panel, if caught then def.color else C.gray, 64)
 	icon.Position = UDim2.fromOffset(10, 10)
 	for _, x in { 0.32, 0.6 } do
@@ -84,24 +97,37 @@ local function card(def: any, caught: boolean, order: number, shimmer: boolean)
 	end
 
 	local zone = Zones[def.zoneId]
-	Theme.label(panel, if caught then def.displayName .. (if shimmer then " · Rare!" else "") else "???", 22, {
+	Theme.label(panel, if caught then def.displayName else "???", 22, {
 		Position = UDim2.fromOffset(84, 8),
-		Size = UDim2.new(1, -92, 0, 26),
+		Size = UDim2.new(1, -192, 0, 26),
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
 	local lines: { string }
 	if caught then
 		local food = Items[def.favoriteFood]
 		local resource = Items[def.resourceId]
+		local found = {}
+		for _, id in Variants.ORDER do
+			if entry.variants and entry.variants[id] then
+				table.insert(found, (Variants.get(id) :: any).displayName)
+			end
+		end
+		if #found == 0 and entry.shimmer then
+			found = { "Rare" }
+		end
+		local need = Vacuums.list[math.clamp(def.resist, 1, #Vacuums.list)]
 		lines = {
+			def.description or "",
+			`Caught x{entry.count or 1} · needs {need.displayName}+`,
 			`{def.temperament} · {wildHabit(def)} · {if zone then zone.displayName else def.zoneId}{if def.nightOnly then " (night)" else ""}`,
 			`Eats: {def.diet} · loves {if food then food.displayName else def.favoriteFood}`,
 			`Drops: {if resource then resource.displayName else def.resourceId}`,
 			`Friends: {names(def.likes)}`,
 			`Dislikes: {names(def.dislikes)}{if def.loner then " · prefers own kind" else ""}`,
+			`Variants found: {if #found > 0 then table.concat(found, ", ") else "none yet"}`,
 		}
 	else
-		lines = { `Not caught yet`, `Found in: {if zone then zone.displayName else def.zoneId}{if def.nightOnly then " · only at night" else ""}` }
+		lines = { `Not caught yet · needs {Vacuums.list[math.clamp(def.resist, 1, #Vacuums.list)].displayName}+`, `Found in: {if zone then zone.displayName else def.zoneId}{if def.nightOnly then " · only at night" else ""}` }
 	end
 	Theme.label(panel, table.concat(lines, "\n"), 15, {
 		Position = UDim2.fromOffset(84, 36),
@@ -207,7 +233,7 @@ render = function()
 		progress.Text = `Places open {opened} / {#PLACES}`
 		return
 	end
-	grid.CellSize = UDim2.new(0.5, -8, 0, 150)
+	grid.CellSize = UDim2.new(0.5, -8, 0, 214)
 	local total, caughtCount = 0, 0
 	for order, def in sortedSpecies() do
 		local entry = data.mellowdex[def.id]
@@ -216,7 +242,7 @@ render = function()
 		if caught then
 			caughtCount += 1
 		end
-		card(def, caught, order, entry ~= nil and entry.shimmer == true)
+		card(def, entry, order)
 	end
 	progress.Text = `Caught {caughtCount} / {total}`
 end

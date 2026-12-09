@@ -153,6 +153,11 @@ local function onCapture(player: Player, targetId: string)
 				caught = true,
 				shimmer = (old and old.shimmer) or variant ~= nil or nil,
 				count = ((old and old.count) or 0) + 1,
+				variants = if variant then (function()
+					local found = table.clone((old and old.variants) or {})
+					found[variant] = true
+					return found
+				end)() else (old and old.variants),
 			}
 		end)
 		-- Окно поимки на клиенте (CatchShowcaseController): новый вид, высокая редкость или редкий вариант.

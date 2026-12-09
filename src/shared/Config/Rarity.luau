@@ -32,4 +32,19 @@ return table.freeze({
 	get = function(id: string?): RarityDef
 		return defs[id or "Common"] or defs.Common
 	end,
+	-- Выбор из списка с весом spawnWeight редкости каждого элемента; r в [0, 1).
+	pick = function(ids: { string }, rarityOf: (string) -> string, r: number): string?
+		local total = 0
+		for _, id in ids do
+			total += (defs[rarityOf(id)] or defs.Common).spawnWeight
+		end
+		local x = r * total
+		for _, id in ids do
+			x -= (defs[rarityOf(id)] or defs.Common).spawnWeight
+			if x < 0 then
+				return id
+			end
+		end
+		return ids[#ids]
+	end,
 })

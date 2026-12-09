@@ -36,6 +36,7 @@ local SpawnService = {
 
 local zones: { [BasePart]: ZoneRuntime } = {}
 local Variants = require(Shared.Config.Variants)
+local Rarity = require(Shared.Config.Rarity)
 local random = Random.new()
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -133,7 +134,10 @@ local function spawnCreature(zone: ZoneRuntime): boolean
 	if #eligible == 0 then
 		return false
 	end
-	local speciesId = eligible[random:NextInteger(1, #eligible)]
+	-- Редкие виды появляются реже (Rarity.spawnWeight: Common 40 … Mythic 1).
+	local speciesId = Rarity.pick(eligible, function(id)
+		return Species[id].rarity
+	end, random:NextNumber()) :: string
 	local yaw = CFrame.Angles(0, random:NextNumber(0, math.pi * 2), 0)
 	local hunger = random:NextNumber(0, 50)
 	return CreatureService:Spawn(speciesId, CFrame.new(point + Vector3.new(0, 2.5, 0)) * yaw, {

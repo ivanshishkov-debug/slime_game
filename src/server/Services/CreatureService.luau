@@ -49,6 +49,11 @@ export type Creature = {
 	foodTargetUid: string?,
 	produceAt: number?,
 	produceCount: number,
+	-- настроение (Logic/Mood)
+	reaction: string?,
+	eatUntil: number?,
+	happyUntil: number?,
+	mood: string?,
 }
 
 export type SpawnOptions = {

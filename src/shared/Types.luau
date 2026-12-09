@@ -25,6 +25,7 @@ export type SpeciesDef = {
 	nightOnly: boolean?, -- дикие появляются только ночью и тают на рассвете
 	resist: number, -- 1..7: нужная мощность пылесоса (Logic/Suction)
 	rarity: string, -- Config/Rarity: частота появления и оформление
+	description: string?, -- описание для Mellowdex
 	color: Color3,
 }
 
@@ -99,7 +100,7 @@ export type PlayerData = {
 	upgrades: { [string]: number },
 	unlockedZones: { [string]: boolean },
 	ranch: { corrals: { CorralData } },
-	mellowdex: { [string]: { seen: boolean, caught: boolean, shimmer: boolean?, count: number? } },
+	mellowdex: { [string]: { seen: boolean, caught: boolean, shimmer: boolean?, count: number?, variants: { [string]: boolean }? } },
 	requests: { { itemId: string, count: number, reward: number } },
 	lanterns: { [string]: boolean },
 	guideStep: number,

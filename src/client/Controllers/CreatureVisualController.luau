@@ -21,7 +21,18 @@ local BREATH_AMPLITUDE = 0.04
 local BREATH_SPEED = 2.2
 local SMOOTHING = 12
 
-type Tracked = { body: BasePart, mesh: SpecialMesh, base: Vector3, owned: boolean, stretch: number, phase: number, eyes: { SpecialMesh }, nextBlink: number, rainbow: { BasePart }?, wobble: number, lastVy: number }
+-- Настроение (атрибут Mood от CreatureAI, Logic/Mood): значок над головой, глаза, «дыхание».
+local MOOD_ICONS: { [string]: { text: string, color: Color3 } } = {
+	scared = { text = "!", color = Color3.fromHex("FF5A5A") },
+	curious = { text = "?", color = Color3.fromHex("FFE27A") },
+	happy = { text = "{2665}", color = Color3.fromHex("FF7FB6") },
+	eat = { text = "nom", color = Color3.fromHex("FFD08A") },
+	sleep = { text = "z Z", color = Color3.fromHex("BFD4FF") },
+	hungry = { text = "...", color = Color3.fromHex("FFFFFF") },
+}
+local ICON_DISTANCE = 70
+
+type Tracked = { body: BasePart, mesh: SpecialMesh, base: Vector3, owned: boolean, stretch: number, phase: number, eyes: { SpecialMesh }, nextBlink: number, rainbow: { BasePart }?, wobble: number, lastVy: number, icon: BillboardGui?, iconLabel: TextLabel?, iconMood: string? }
 
 local CreatureVisualController = {
 	Name = "CreatureVisualController",
@@ -83,7 +94,60 @@ local function untrack(instance: Instance)
 	if entry and entry.owned then
 		entry.mesh:Destroy()
 	end
+	if entry and entry.icon then
+		entry.icon:Destroy()
+	end
 	tracked[instance :: Model] = nil
+end
+
+local function setIcon(model: Model, entry: Tracked, mood: string?, distance: number)
+	local def = if mood and distance < ICON_DISTANCE then MOOD_ICONS[mood] else nil
+	if def == nil then
+		if entry.icon then
+			entry.icon.Enabled = false
+		end
+		entry.iconMood = nil
+		return
+	end
+	if entry.icon == nil then
+		local gui = Instance.new("BillboardGui")
+		gui.Name = "MoodIcon"
+		gui.Size = UDim2.fromOffset(46, 34)
+		gui.StudsOffsetWorldSpace = Vector3.new(0, entry.body.Size.Y * 0.5 + 1.6, 0)
+		gui.LightInfluence = 0
+		gui.Adornee = entry.body
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(1, 1)
+		label.Font = Enum.Font.FredokaOne
+		label.TextScaled = true
+		label.TextStrokeTransparency = 0.2
+		label.TextStrokeColor3 = Color3.fromHex("1A2233")
+		label.Parent = gui
+		gui.Parent = model
+		entry.icon = gui
+		entry.iconLabel = label
+	end
+	local gui = entry.icon :: BillboardGui
+	local label = entry.iconLabel :: TextLabel
+	gui.Enabled = true
+	if entry.iconMood ~= mood then
+		entry.iconMood = mood
+		label.Text = def.text
+		label.TextColor3 = def.color
+	end
+	-- Значок покачивается; «z Z» уплывает вверх и повторяется.
+	local now = os.clock()
+	local base = entry.body.Size.Y * 0.5 + 1.6
+	if mood == "sleep" then
+		local t = (now * 0.5 + entry.phase) % 1
+		gui.StudsOffsetWorldSpace = Vector3.new(t * 0.8, base + t * 1.2, 0)
+		label.TextTransparency = t * 0.8
+	else
+		gui.StudsOffsetWorldSpace = Vector3.new(0, base + math.sin(now * 4 + entry.phase) * 0.15, 0)
+		label.TextTransparency = 0
+		label.Rotation = if mood == "scared" then math.sin(now * 30) * 8 else 0
+	end
 end
 
 local function update(dt: number)
@@ -103,6 +167,9 @@ local function update(dt: number)
 			continue
 		end
 		if (body.Position - origin).Magnitude > RADIUS then
+			if entry.icon then
+				entry.icon.Enabled = false
+			end
 			continue
 		end
 		local targetStretch = math.clamp(body.AssemblyLinearVelocity.Y * STRETCH_SCALE, -MAX_STRETCH, MAX_STRETCH)
@@ -115,7 +182,23 @@ local function update(dt: number)
 		entry.lastVy = vy
 		entry.wobble = math.max(0, entry.wobble - dt * 1.6)
 		local jiggle = math.sin(now * 22) * entry.wobble * 0.18
-		local s = entry.stretch + math.sin(now * BREATH_SPEED + entry.phase) * BREATH_AMPLITUDE + jiggle
+		local moodAttr = model:GetAttribute("Mood")
+		local mood = if type(moodAttr) == "string" then moodAttr else nil
+		local breathSpeed, breathAmp, offset = BREATH_SPEED, BREATH_AMPLITUDE, 0
+		if mood == "sleep" then
+			breathSpeed, breathAmp, offset = 1.1, 0.08, -0.06 -- глубокое медленное дыхание, распластался
+		elseif mood == "hungry" then
+			breathSpeed, offset = 1.6, -0.05 -- поник
+		elseif mood == "scared" then
+			breathSpeed, breathAmp, offset = 32, 0.035, -0.04 -- дрожит, сжался
+		elseif mood == "eat" then
+			breathSpeed, breathAmp = 15, 0.11 -- жуёт
+		elseif mood == "happy" then
+			breathSpeed, breathAmp, offset = 7, 0.09, 0.03 -- пружинит от радости
+		elseif mood == "curious" then
+			offset = 0.07 -- тянется вверх
+		end
+		local s = entry.stretch + offset + math.sin(now * breathSpeed + entry.phase) * breathAmp + jiggle
 		-- Пылесос тянет (атрибуты Attract 0..1 и Resist ставит VacuumFxController): тело вытягивается и дрожит,
 		-- «сильная» цель упирается — сплющивается и мелко трясётся.
 		local attract = model:GetAttribute("Attract")
@@ -128,7 +211,10 @@ local function update(dt: number)
 				s = attract * 0.35 + tremble
 			end
 		end
-		entry.mesh.Scale = entry.base * Vector3.new(1 - s * 0.5, 1 + s, 1 - s * 0.5)
+		-- Радость: ещё и покачивание из стороны в сторону (разные X и Z).
+		local sway = if mood == "happy" then math.sin(now * 3.5 + entry.phase) * 0.06 else 0
+		entry.mesh.Scale = entry.base * Vector3.new(1 - s * 0.5 + sway, 1 + s, 1 - s * 0.5 - sway)
+		setIcon(model, entry, mood, (body.Position - origin).Magnitude)
 		-- Радужный вариант: цвет плавно переливается.
 		if entry.rainbow then
 			for index, part in entry.rainbow do
@@ -141,8 +227,16 @@ local function update(dt: number)
 			entry.nextBlink = now + 2 + math.random() * 3
 			blinking = false
 		end
+		-- Глаза по настроению: сон — закрыты, радость — прищур, испуг и любопытство — шире, еда — полуприкрыты.
+		local eyeScale = if mood == "sleep" then Vector3.new(1, 0.1, 1)
+			elseif blinking then Vector3.new(1, 0.12, 1)
+			elseif mood == "happy" then Vector3.new(1.05, 0.35, 1)
+			elseif mood == "eat" then Vector3.new(1, 0.55, 1)
+			elseif mood == "scared" then Vector3.one * 1.3
+			elseif mood == "curious" then Vector3.one * 1.15
+			else Vector3.one
 		for _, eye in entry.eyes do
-			eye.Scale = if blinking then Vector3.new(1, 0.12, 1) else Vector3.one
+			eye.Scale = eyeScale
 		end
 	end
 end

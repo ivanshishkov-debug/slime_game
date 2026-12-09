@@ -20,6 +20,7 @@ local Diet = require(Shared.Logic.Diet)
 local Hop = require(Shared.Logic.Hop)
 local Variants = require(Shared.Config.Variants)
 local Behavior = require(Shared.Logic.Behavior)
+local Mood = require(Shared.Logic.Mood)
 local Players = game:GetService("Players")
 local Net = require(Shared.Net)
 
@@ -92,6 +93,7 @@ local function eat(creature: CreatureService.Creature, item: ItemService.WorldIt
 	CreatureService:SetHunger(creature, 0)
 	creature.foodTargetUid = nil
 	creature.produceAt = now + C.PRODUCE_DELAY
+	creature.eatUntil = now + Mood.EAT_TIME
 	creature.produceCount = (if favorite then C.FAVORITE_FOOD_DROPS else 1) * (if Variants.get(creature.variant) then (Variants.get(creature.variant) :: any).produce else 1)
 end
 
@@ -100,6 +102,7 @@ local function produce(creature: CreatureService.Creature)
 	local countToMake = creature.produceCount
 	creature.produceAt = nil
 	creature.produceCount = 0
+	creature.happyUntil = os.clock() + Mood.HAPPY_TIME
 	CreatureAI.Produced:Fire(creature, resourceId, countToMake)
 	local outputs = if produceHook then produceHook(creature, resourceId, countToMake) else { [resourceId] = countToMake }
 	if next(outputs) then
@@ -117,6 +120,7 @@ end
 
 -- Позиции игроков — один раз за тик.
 local playerPositions: { Vector3 } = {}
+local night = false
 
 local function nearestPlayer(position: Vector3): (Vector3?, number)
 	local best, bestDistance = nil, math.huge
@@ -131,6 +135,7 @@ end
 
 -- Дикое существо реагирует на игрока (Logic/Behavior). true — прыжок сделан.
 local function reactToPlayer(creature: CreatureService.Creature, now: number): boolean
+	creature.reaction = nil
 	if creature.state ~= "Wild" or #playerPositions == 0 then
 		return false
 	end
@@ -139,6 +144,7 @@ local function reactToPlayer(creature: CreatureService.Creature, now: number): b
 		return false
 	end
 	local reaction, speed = Behavior.react(creature.species, creature.variant, distance)
+	creature.reaction = reaction
 	if reaction == "flee" then
 		if isGrounded(creature, now) and now >= creature.lastHopAt + 0.5 then
 			hop(creature, Behavior.fleeDirection(creature.root.Position, threat, random:NextNumber(-0.6, 0.6)), speed, now)
@@ -152,7 +158,12 @@ local function reactToPlayer(creature: CreatureService.Creature, now: number): b
 	return false
 end
 
+local function isSleeping(creature: CreatureService.Creature): boolean
+	return night and not creature.species.nightOnly and creature.hunger < C.HUNGRY_FROM and creature.reaction ~= "flee"
+end
+
 local function updateCreature(creature: CreatureService.Creature, dt: number, now: number)
+	creature.reaction = nil
 	if not creature.root:IsDescendantOf(workspace) then
 		CreatureService:Despawn(creature.id)
 		return
@@ -195,6 +206,10 @@ local function updateCreature(creature: CreatureService.Creature, dt: number, no
 	if reactToPlayer(creature, now) then
 		return
 	end
+	-- Ночью сытые дневные существа спят на месте.
+	if isSleeping(creature) then
+		return
+	end
 	if now >= creature.nextHopAt and isGrounded(creature, now) then
 		local direction = Hop.wanderDirection(creature.root.Position, creature.home, creature.wanderRadius, random)
 		hop(creature, direction, 1, now)
@@ -211,8 +226,24 @@ local function tick(dt: number)
 			table.insert(playerPositions, root.Position)
 		end
 	end
+	night = workspace:GetAttribute("IsNight") == true
 	for _, creature in CreatureService:All() do
 		updateCreature(creature, dt, started)
+		if creature.root.Parent then
+			local mood = Mood.pick({
+				now = started,
+				reaction = creature.reaction,
+				eatUntil = creature.eatUntil,
+				happyUntil = creature.happyUntil,
+				hungry = creature.hunger >= C.HUNGRY_FROM,
+				night = night,
+				nightOnly = creature.species.nightOnly == true,
+			})
+			if mood ~= creature.mood then
+				creature.mood = mood
+				creature.model:SetAttribute("Mood", mood)
+			end
+		end
 	end
 	local elapsedMs = (os.clock() - started) * 1000
 	statsTotal += elapsedMs
