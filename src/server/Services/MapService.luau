@@ -75,7 +75,7 @@ local M = Enum.Material
 
 local TERRAIN_COLORS: { [Enum.Material]: Color3 } = {
 	[M.LeafyGrass] = Color3.fromHex("7CC544"),
-	[M.Grass] = Color3.fromHex("86CC4A"),
+	[M.Grass] = Color3.fromHex("62AE3C"), -- луг: Grass даёт объёмные травинки (Terrain.Decoration)
 	[M.Ground] = Color3.fromHex("B58A55"),
 	[M.Cobblestone] = Color3.fromHex("C7B08E"),
 	[M.Sand] = Color3.fromHex("EBD59C"),
@@ -330,7 +330,7 @@ local function surface(x: number, z: number): (number, Enum.Material, boolean)
 	if path < 4.5 then
 		return height, M.Ground, false
 	end
-	return height, M.LeafyGrass, false
+	return height, M.Grass, false
 end
 
 local function groundHeight(x: number, z: number): number

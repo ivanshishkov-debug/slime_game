@@ -22,6 +22,24 @@
 				"$path": "ServerPackages"
 			}
 		},
+		"Workspace": {
+			"$className": "Workspace",
+			"$ignoreUnknownInstances": true,
+			"Terrain": {
+				"$className": "Terrain",
+				"$ignoreUnknownInstances": true,
+				"$properties": {
+					"Decoration": true
+				}
+			}
+		},
+		"Lighting": {
+			"$className": "Lighting",
+			"$ignoreUnknownInstances": true,
+			"$properties": {
+				"Technology": "Future"
+			}
+		},
 		"StarterPlayer": {
 			"$className": "StarterPlayer",
 			"$ignoreUnknownInstances": true,
