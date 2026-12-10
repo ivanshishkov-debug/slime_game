@@ -126,6 +126,7 @@ local Music: { [string]: { Track } } = {
 	boss = { track(1845205138, 0.4), track(1837824826, 0.4) }, -- бой с боссом: APM Forest Chase, Ultimate Travesty (A) (CombatController)
 	gloomwood = { track(1837211641), track(1839883317), track(9039581164, 0.3), track(131046029665764, 0.4) }, -- The Enchanted Forest, Mystical Nature, Forest Light
 	ember = { track(1836031777), track(9045937895, 0.3), track(1836855069), track(100585407454746, 0.3) }, -- Volcano, Volcanoes On Mars (underscore), Blue Volcano
+	frostveil = { track(1839883317, 0.3), track(15675069601, 0.35), track(9039581164, 0.3) }, -- PROMPT 05: спокойные треки из уже используемых (Mystical Nature, Calm Loop, Forest Light)
 	shop = { track(1842071889, 0.3), track(9046599262, 0.3) }, -- Whimsical Carousel, Pizzicato Spritz
 }
 
@@ -147,6 +148,12 @@ local Ambient: { [string]: { layers: { AmbientLayer }, emitters: { AmbientEmitte
 		emitters = {
 			{ id = rbx(1843343924), volume = 0.35, at = Vector3.new(70, 2, -520), range = 60 }, -- Лунный пруд
 			{ id = rbx(1838853206), volume = 0.15, at = Vector3.new(-95, 6, -465), range = 50 }, -- поляна фонарей (Aquarium Celesta)
+		},
+	},
+	frostveil = {
+		layers = { { id = rbx(1837463526), volume = 0.1, pitch = 1.15 } }, -- APM Ethereal Drone (выше, «холоднее»)
+		emitters = {
+			{ id = rbx(1843285048), volume = 0.25, at = Vector3.new(-538, 2, 304), range = 50 }, -- горячие источники (APM Waterfall)
 		},
 	},
 	ember = {

@@ -161,16 +161,18 @@ local function card(def: any, entry: any, order: number)
 end
 
 -- Вкладка Places: индекс локаций — открыта ли, сколько видов поймано, какая еда растёт.
-local PLACES = { "mossmeadow", "gloomwood", "ember" }
+local PLACES = { "mossmeadow", "gloomwood", "frostveil", "ember" }
 local PLACE_BLURB: { [string]: string } = {
 	mossmeadow = "Sunny meadow around the hub. Gentle Mellows, berries and roots.",
 	gloomwood = "Misty violet forest beyond the north ridge. Glowing mushrooms.",
 	ember = "Warm volcanic valley to the east. Lava pools and ash trees.",
+	frostveil = "Snowy valley past the western pass. Frozen lake, hot springs and the aurora.",
 }
 local PLACE_COLOR: { [string]: Color3 } = {
 	mossmeadow = Color3.fromHex("7CC544"),
 	gloomwood = Color3.fromHex("8A6BD1"),
 	ember = Color3.fromHex("FF6A2B"),
+	frostveil = Color3.fromHex("5FB8E8"),
 }
 
 local function placeCard(zoneId: string, data: any, order: number): (number, number)

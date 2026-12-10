@@ -54,6 +54,17 @@ local SIZES: { [string]: number } = {
 	scorchwing = 2.6,
 	pyreheart = 4.4,
 	solflare = 2.4,
+	-- PROMPT 05
+	drifflet = 2.8,
+	pinepuff = 2.7,
+	shardle = 2.6,
+	brrbble = 2.6,
+	glimmerfrost = 2.5,
+	yetling = 3.6,
+	polaris = 3,
+	cloverkin = 2.6,
+	lumiwick = 2.5,
+	geyserling = 2.6,
 }
 
 local function piece(model: Model, body: BasePart, name: string, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material?, transparency: number?): Part
@@ -155,7 +166,7 @@ local function build(speciesId: string): Model
 	shell.CastShadow = true
 	shell.Reflectance = 0.08
 	-- Желе: полупрозрачная глянцевая оболочка поверх плотного ядра (глубина цвета, как у мармелада).
-	local clear = { fizzpip = true, puddlepuff = true, glimmerwisp = true, boulderbub = true, dandelune = true, inkpuddle = true, veilshade = true, aurelith = true, ashling = true, magmallow = true, pyreheart = true, solflare = true }
+	local clear = { fizzpip = true, puddlepuff = true, glimmerwisp = true, boulderbub = true, dandelune = true, inkpuddle = true, veilshade = true, aurelith = true, ashling = true, magmallow = true, pyreheart = true, solflare = true, shardle = true, glimmerfrost = true, polaris = true, geyserling = true }
 	if not clear[speciesId] then
 		shell.Material = Enum.Material.Glass
 		shell.Transparency = 0.18
@@ -569,6 +580,126 @@ local function build(speciesId: string): Model
 			orb(model, body, "Drip", Vector3.new(0.1, 0.16, 0.1) * size, CFrame.new(math.cos(a) * 0.4 * size, -0.2 * size, math.sin(a) * 0.36 * size), goo, Enum.Material.Glass, 0.25)
 		end
 		orb(model, body, "GooCore", Vector3.new(0.36, 0.36, 0.36) * size, CFrame.new(0, -0.08 * size, 0.04 * size), Color3.fromHex("E1FF7A"), Enum.Material.Neon, 0.5)
+	-- ===== PROMPT 05: Frostveil и новые виды =====
+	elseif speciesId == "drifflet" then
+		-- Снежок: пушистая «шапка» из снежных комков и румяные щёчки.
+		shell.Material = Enum.Material.Snow
+		shell.Transparency = 0
+		for i = 1, 5 do
+			local a = i / 5 * math.pi * 2
+			orb(model, body, "Fluff", Vector3.new(0.34, 0.24, 0.34) * size, CFrame.new(math.cos(a) * 0.2 * size, top - 0.02 * size, math.sin(a) * 0.2 * size + 0.04 * size), Color3.fromHex("FFFFFF"), Enum.Material.Snow)
+		end
+		orb(model, body, "Fluff", Vector3.new(0.3, 0.26, 0.3) * size, CFrame.new(0, top + 0.1 * size, 0.04 * size), Color3.fromHex("FFFFFF"), Enum.Material.Snow)
+		face(model, body, size)
+	elseif speciesId == "pinepuff" then
+		-- Хвойная корона: зелёные иглы веером и шишечка.
+		for i = 1, 9 do
+			local a = i / 9 * math.pi * 2
+			piece(model, body, "Needle", Vector3.new(0.07, 0.34, 0.07) * size, CFrame.new(math.cos(a) * 0.2 * size, top + 0.08 * size, math.sin(a) * 0.2 * size + 0.04 * size) * CFrame.Angles(math.sin(a) * 0.7, 0, -math.cos(a) * 0.7), Color3.fromHex("2E6B4A"))
+		end
+		orb(model, body, "Cone", Vector3.new(0.18, 0.24, 0.18) * size, CFrame.new(0, top + 0.12 * size, 0.04 * size), Color3.fromHex("8A5A32"), Enum.Material.Wood)
+		orb(model, body, "SnowDust", Vector3.new(0.5, 0.08, 0.5) * size, CFrame.new(0, top + 0.02 * size, 0.04 * size), Color3.fromHex("F4F8FF"), Enum.Material.Snow)
+		face(model, body, size)
+	elseif speciesId == "shardle" then
+		-- Ледышка: прозрачное тело, гребень ледяных кристаллов.
+		shell.Material = Enum.Material.Glass
+		shell.Transparency = 0.3
+		orb(model, body, "Core", Vector3.one * 0.44 * size, CFrame.new(0, -0.06 * size, 0.05 * size), Color3.fromHex("CFF4FF"), Enum.Material.Neon, 0.4)
+		for i = -2, 2 do
+			local h = (0.42 - math.abs(i) * 0.08) * size
+			piece(model, body, "Shard", Vector3.new(0.12 * size, h, 0.12 * size), CFrame.new(i * 0.1 * size, top + h * 0.25, 0.12 * size + math.abs(i) * 0.04 * size) * CFrame.Angles(math.rad(-15), math.rad(45), math.rad(-i * 12)), Color3.fromHex("BDEBFF"), Enum.Material.Glass, 0.15)
+		end
+		face(model, body, size)
+	elseif speciesId == "brrbble" then
+		-- Банщик: тёплое розовое тело, полотенце-тюрбан, пузырьки пара.
+		orb(model, body, "Towel", Vector3.new(0.62, 0.26, 0.62) * size, CFrame.new(0, top + 0.02 * size, 0.04 * size), Color3.fromHex("FFFFFF"), Enum.Material.Fabric)
+		orb(model, body, "TowelTop", Vector3.new(0.3, 0.22, 0.3) * size, CFrame.new(0.06 * size, top + 0.16 * size, 0.02 * size), Color3.fromHex("FFFFFF"), Enum.Material.Fabric)
+		for index, offset in { Vector3.new(0.38, 0.25, 0.1), Vector3.new(-0.42, 0.32, 0), Vector3.new(0.3, 0.5, -0.05) } do
+			orb(model, body, `Bubble{index}`, Vector3.one * (0.1 + index * 0.02) * size, CFrame.new(offset * size), Color3.fromHex("DFF6FF"), Enum.Material.Glass, 0.4)
+		end
+		face(model, body, size, 0.02)
+	elseif speciesId == "glimmerfrost" then
+		-- Сияние: мятное светящееся ядро, рожки-ленты (мята и сирень).
+		shell.Material = Enum.Material.Glass
+		shell.Transparency = 0.35
+		orb(model, body, "Core", Vector3.one * 0.5 * size, CFrame.new(0, -0.05 * size, 0.04 * size), Color3.fromHex("7DFFC4"), Enum.Material.Neon)
+		for _, side in { -1, 1 } do
+			for k = 0, 2 do
+				piece(model, body, "Ribbon", Vector3.new(0.06, 0.16, 0.06) * size, CFrame.new(side * (0.16 + k * 0.05) * size, top + (0.06 + k * 0.12) * size, 0.08 * size) * CFrame.Angles(0, 0, math.rad(-side * (15 + k * 18))), if k == 1 then Color3.fromHex("B48CFF") else Color3.fromHex("7DFFC4"), Enum.Material.Neon)
+			end
+		end
+		local glow = Instance.new("PointLight")
+		glow.Color = Color3.fromHex("7DFFC4")
+		glow.Range = 12
+		glow.Brightness = 1.3
+		glow.Parent = shell
+		face(model, body, size)
+	elseif speciesId == "yetling" then
+		-- Йети: косматая шуба из клочков, рожки, синяя мордашка, клыки.
+		shell.Material = Enum.Material.Fabric
+		shell.Transparency = 0
+		for i = 1, 12 do
+			local a = i / 12 * math.pi * 2
+			local y = (i % 3) * 0.12 - 0.15
+			if math.sin(a) < -0.25 then
+				continue -- спереди (−Z) мордочка открыта
+			end
+			orb(model, body, "Fur", Vector3.new(0.3, 0.26, 0.3) * size, CFrame.new(math.cos(a) * 0.4 * size, y * size, math.sin(a) * 0.4 * size), Color3.fromHex("EAF0F8"), Enum.Material.Fabric)
+		end
+		for _, side in { -1, 1 } do
+			piece(model, body, "Horn", Vector3.new(0.08, 0.26, 0.08) * size, CFrame.new(side * 0.22 * size, top + 0.08 * size, 0.08 * size) * CFrame.Angles(0, 0, math.rad(-side * 30)), Color3.fromHex("C9B8A0"))
+			piece(model, body, "Fang", Vector3.new(0.05, 0.08, 0.03) * size, CFrame.new(side * 0.06 * size, -0.14 * size, surfaceZ(size, side * 0.06, -0.14) - 0.01 * size), Color3.fromHex("FFFFFF"))
+		end
+		face(model, body, size, 0.08)
+	elseif speciesId == "polaris" then
+		-- Полярная звезда: прозрачное тело, звезда-ядро из лучей, нимб.
+		shell.Material = Enum.Material.Glass
+		shell.Transparency = 0.3
+		-- Звезда внутри, за мордочкой (сдвинута назад), лучи короче — не закрывают глаза.
+		orb(model, body, "StarCore", Vector3.one * 0.24 * size, CFrame.new(0, -0.1 * size, 0.16 * size), Color3.fromHex("FFFFFF"), Enum.Material.Neon)
+		for i = 1, 5 do
+			local a = i / 5 * math.pi * 2
+			piece(model, body, "StarRay", Vector3.new(0.07, 0.2, 0.07) * size, CFrame.new(0, -0.1 * size, 0.16 * size) * CFrame.Angles(0, 0, a) * CFrame.new(0, 0.11 * size, 0), Color3.fromHex("CFF1FF"), Enum.Material.Neon)
+		end
+		local halo = piece(model, body, "Halo", Vector3.new(0.06, 0.6, 0.6) * size, CFrame.new(0, top + 0.18 * size, 0.04 * size) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromHex("BFE8FF"), Enum.Material.Neon, 0.2)
+		halo.Shape = Enum.PartType.Cylinder
+		local glow = Instance.new("PointLight")
+		glow.Color = Color3.fromHex("BFE8FF")
+		glow.Range = 16
+		glow.Brightness = 1.6
+		glow.Parent = shell
+		face(model, body, size)
+	elseif speciesId == "cloverkin" then
+		-- Клеверок: четырёхлистник на стебельке.
+		piece(model, body, "Stem", Vector3.new(0.05, 0.24, 0.05) * size, CFrame.new(0, top + 0.08 * size, 0.04 * size), Color3.fromHex("3E8F3A"))
+		for i = 1, 4 do
+			local a = i / 4 * math.pi * 2 + math.rad(45)
+			orb(model, body, "Leaf", Vector3.new(0.2, 0.05, 0.16) * size, CFrame.new(math.cos(a) * 0.09 * size, top + 0.2 * size, math.sin(a) * 0.09 * size + 0.04 * size) * CFrame.Angles(0, -a, 0), Color3.fromHex("3FBF5A"))
+		end
+		face(model, body, size)
+	elseif speciesId == "lumiwick" then
+		-- Свечка: восковые потёки, фитиль и огонёк.
+		for index, x in { -0.24, 0.05, 0.28 } do
+			orb(model, body, `Drip{index}`, Vector3.new(0.1, 0.22, 0.1) * size, CFrame.new(x * size, top - 0.12 * size, surfaceZ(size, x, 0.2) + 0.05 * size), Color3.fromHex("FFF4D6"))
+		end
+		piece(model, body, "Wick", Vector3.new(0.04, 0.14, 0.04) * size, CFrame.new(0, top + 0.05 * size, 0.04 * size), Color3.fromHex("3A2A22"))
+		orb(model, body, "Flame", Vector3.new(0.14, 0.24, 0.14) * size, CFrame.new(0, top + 0.2 * size, 0.04 * size), Color3.fromHex("FFC24A"), Enum.Material.Neon)
+		local warmth = Instance.new("PointLight")
+		warmth.Color = Color3.fromHex("FFC27A")
+		warmth.Range = 10
+		warmth.Brightness = 1
+		warmth.Parent = shell
+		face(model, body, size)
+	elseif speciesId == "geyserling" then
+		-- Гейзер: прозрачное голубое тело, кратер-носик на макушке и облачко пара.
+		shell.Material = Enum.Material.Glass
+		shell.Transparency = 0.25
+		orb(model, body, "Core", Vector3.one * 0.42 * size, CFrame.new(0, -0.06 * size, 0.05 * size), Color3.fromHex("E6FBFF"), Enum.Material.Neon, 0.45)
+		piece(model, body, "Vent", Vector3.new(0.22, 0.12, 0.22) * size, CFrame.new(0, top + 0.02 * size, 0.04 * size), Color3.fromHex("6B5A50"), Enum.Material.Slate)
+		for index, offset in { Vector3.new(0, 0.22, 0.04), Vector3.new(0.08, 0.34, 0), Vector3.new(-0.06, 0.42, 0.06) } do
+			orb(model, body, `Steam{index}`, Vector3.one * (0.14 + index * 0.04) * size, CFrame.new(offset.X * size, top + offset.Y * size, offset.Z * size), Color3.fromHex("FFFFFF"), nil, 0.35)
+		end
+		face(model, body, size)
 	end
 
 	return model

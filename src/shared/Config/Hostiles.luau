@@ -116,6 +116,7 @@ return table.freeze({
 	ZONES = table.freeze({
 		mossmeadow = table.freeze({ cap = 2, chance = 0.3, tint = Color3.fromHex("5E7A3A"), mix = { gnashling = 0.65, zipling = 0.35 } }),
 		gloomwood = table.freeze({ cap = 4, chance = 0.55, tint = Color3.fromHex("5A3E8A"), mix = { gnashling = 0.35, gloopert = 0.35, zipling = 0.15, thudmaw = 0.15 } }),
+		frostveil = table.freeze({ cap = 4, chance = 0.5, tint = Color3.fromHex("5C7FA8"), mix = { gnashling = 0.35, zipling = 0.35, gloopert = 0.3 } }),
 		ember = table.freeze({ cap = 6, chance = 0.75, tint = Color3.fromHex("8A3A22"), mix = { gnashling = 0.25, thudmaw = 0.3, gloopert = 0.3, zipling = 0.15 } }),
 	}) :: { [string]: ZoneDef },
 	CHECK_INTERVAL = 20, -- секунд между попытками появиться

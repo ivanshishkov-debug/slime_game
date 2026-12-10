@@ -1,7 +1,7 @@
 --!strict
 --[[
 	Погода (чистая логика и конфиг; сервер — WeatherService, клиент — WeatherController).
-	Три погодных региона: meadow (хаб, участки ранчо, Mossmeadow), gloomwood, ember.
+	Четыре погодных региона: meadow (хаб, участки ранчо, Mossmeadow), gloomwood, ember, frostveil.
 	У каждого — набор состояний с весом выбора и длительностью; «ясно» возвращается между событиями.
 
 	Влияние на игру (сервер):
@@ -26,7 +26,7 @@ export type WeatherDef = {
 
 local Weather = {}
 
-Weather.REGIONS = { "meadow", "gloomwood", "ember" }
+Weather.REGIONS = { "meadow", "gloomwood", "ember", "frostveil" }
 
 local list: { WeatherDef } = {
 	-- Луг и ранчо
@@ -42,6 +42,10 @@ local list: { WeatherDef } = {
 	{ id = "clear", region = "ember", displayName = "Calm", weight = 4, duration = { 240, 420 }, produceMult = 1, rareMult = 1, rainbowMult = 1, description = "" },
 	{ id = "ashfall", region = "ember", displayName = "Ashfall", weight = 3, duration = { 150, 240 }, produceMult = 1, rareMult = 1.6, rainbowMult = 1, description = "Ashfall over Ember Reach." },
 	{ id = "emberstorm", region = "ember", displayName = "Ember Storm", weight = 1, duration = { 90, 150 }, produceMult = 1, rareMult = 2.5, rainbowMult = 1, description = "Ember Storm! The rarest fire Mellows are stirring." },
+	-- Frostveil (PROMPT 05)
+	{ id = "clear", region = "frostveil", displayName = "Crisp", weight = 4, duration = { 240, 420 }, produceMult = 1, rareMult = 1, rainbowMult = 1, description = "" },
+	{ id = "snowfall", region = "frostveil", displayName = "Snowfall", weight = 3, duration = { 150, 240 }, produceMult = 1, rareMult = 1.5, rainbowMult = 1, description = "Snowfall in Frostveil: fluffy Mellows come out to play." },
+	{ id = "aurora", region = "frostveil", displayName = "Aurora", weight = 1, duration = { 90, 150 }, produceMult = 1, rareMult = 2.5, rainbowMult = 3, description = "Aurora over Frostveil! The rarest frost Mellows glow." },
 }
 
 local byRegion: { [string]: { [string]: WeatherDef } } = {}
@@ -60,6 +64,7 @@ local ZONE_REGION: { [string]: string } = {
 	mossmeadow = "meadow",
 	gloomwood = "gloomwood",
 	ember = "ember",
+	frostveil = "frostveil",
 }
 function Weather.regionOf(zoneId: string?): string
 	return ZONE_REGION[zoneId or ""] or "meadow"

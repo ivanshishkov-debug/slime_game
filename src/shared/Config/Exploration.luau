@@ -129,6 +129,14 @@ local CHESTS: { ChestDef } = {
 	{ id = "g_root_den", tier = "gilded", zone = "gloomwood", at = Vector3.new(-132, 0, -704), cave = "root_den", relic = "moonlit_bell", hint = "Beneath the Elder Roots." },
 	{ id = "g_veiled_crystal", tier = "gilded", zone = "gloomwood", at = Vector3.new(132, 0, -712), veiled = true, requires = { lens = true }, hint = "Crystal Hollow keeps an unseen treasure." },
 	{ id = "g_echo", tier = "starlit", zone = "gloomwood", at = Vector3.new(-306, 0, -506), requires = { rite = "echo_stones" }, relic = "bog_lantern", hint = "The echo stones guard it. Low to high." },
+	-- ===== Frostveil (PROMPT 05) =====
+	{ id = "f_drift", tier = "mossy", zone = "frostveil", at = Vector3.new(-548, 0, 86), hint = "Half buried in the Drift Fields." },
+	{ id = "f_pines", tier = "mossy", zone = "frostveil", at = Vector3.new(-722, 0, 140), hint = "Under the snowiest pine in Whitepine Wood." },
+	{ id = "f_springs", tier = "mossy", zone = "frostveil", at = Vector3.new(-512, 0, 318), hint = "Warm and steamy by the springs." },
+	{ id = "f_glassmere", tier = "bronze", zone = "frostveil", at = Vector3.new(-640, 0, 222), hint = "In the middle of the frozen lake." },
+	{ id = "f_spires", tier = "bronze", zone = "frostveil", at = Vector3.new(-612, 0, 342), hint = "Between the Icicle Spires." },
+	{ id = "f_veiled_ridge", tier = "bronze", zone = "frostveil", at = Vector3.new(-752, 0, 312), veiled = true, requires = { lens = true }, hint = "The aurora shows what the eye cannot." },
+	{ id = "f_peak", tier = "gilded", zone = "frostveil", at = Vector3.new(-745, 0, 62), relic = "aurora_bell", hint = "On top of Polar Peak. Climb the icy steps." },
 	-- ===== Ember Reach =====
 	{ id = "e_ash_forest", tier = "mossy", zone = "ember", at = Vector3.new(498, 0, 122), hint = "Between the ash trees." },
 	{ id = "e_cinder_flats", tier = "mossy", zone = "ember", at = Vector3.new(542, 0, -112), hint = "On the cinder flats." },
@@ -156,6 +164,10 @@ local SECRETS: { SecretDef } = {
 	{ id = "s_hollow", zone = "gloomwood", displayName = "Lantern Hollow", at = Vector3.new(0, 0, -784), radius = 34, sparks = 90, lore = "Every stone here once held a lantern." },
 	{ id = "s_shrine", zone = "gloomwood", displayName = "Sunken Shrine", at = Vector3.new(-300, 0, -664), radius = 10, sparks = 70, lore = "Half swallowed by the bog, still glowing." },
 	{ id = "s_crystal_heart", zone = "gloomwood", displayName = "Crystal Heart", at = Vector3.new(135, 0, -700), radius = 7, sparks = 60, lore = "The crystals hum the same note as the Moonpool." },
+	-- Frostveil
+	{ id = "s_glassmere", zone = "frostveil", displayName = "Glassmere", at = Vector3.new(-635, 0, 225), radius = 30, sparks = 80, lore = "The lake froze so clear you can see fish napping." },
+	{ id = "s_springs", zone = "frostveil", displayName = "Steamwell Springs", at = Vector3.new(-535, 0, 300), radius = 20, sparks = 70, lore = "Warm water in the coldest valley. Brrbbles love it." },
+	{ id = "s_peak", zone = "frostveil", displayName = "Polar Peak", at = Vector3.new(-745, 0, 62), radius = 8, sparks = 110, lore = "On a clear night the aurora touches the summit." },
 	-- Ember Reach
 	{ id = "s_shelf", zone = "ember", displayName = "Obsidian Shelf", at = Vector3.new(595, 0, -245), radius = 40, sparks = 90, lore = "Glass fields, still warm underfoot." },
 	{ id = "s_lava_tube", zone = "ember", displayName = "Lava Tube", at = Vector3.new(540, 0, -336), cave = "lava_tube", radius = 12, sparks = 90, lore = "Lava once ran here. Now only crystals glow." },
@@ -171,6 +183,7 @@ local RELICS: { RelicDef } = {
 	{ id = "moonlit_bell", zone = "gloomwood", displayName = "Moonlit Bell", color = Color3.fromHex("BFD7FF"), description = "Rings by itself when the Moonpool is still." },
 	{ id = "bog_lantern", zone = "gloomwood", displayName = "Bog Lantern", color = Color3.fromHex("9FFFD0"), description = "A lantern that only lights in fog." },
 	{ id = "matriarch_veil", zone = "gloomwood", displayName = "Matriarch's Veil", color = Color3.fromHex("FFD58A"), description = "A thread of the Lantern Matriarch's glow." },
+	{ id = "aurora_bell", zone = "frostveil", displayName = "Aurora Bell", color = Color3.fromHex("8FFFD6"), description = "Rings in colours instead of notes." },
 	{ id = "obsidian_feather", zone = "ember", displayName = "Obsidian Feather", color = Color3.fromHex("3E3550"), description = "Glass, yet light as a real feather." },
 	{ id = "kiln_key", zone = "ember", displayName = "Kiln Key", color = Color3.fromHex("FF8A3D"), description = "Slagback swallowed it. It opens the Kiln Seals." },
 	{ id = "phoenix_pebble", zone = "ember", displayName = "Phoenix Pebble", color = Color3.fromHex("FF5A2A"), description = "Hatches into nothing. Glows forever." },
@@ -245,7 +258,7 @@ return table.freeze({
 	secrets = table.freeze(secretsById),
 	relics = table.freeze(relicsById),
 	rites = table.freeze(ritesById),
-	ZONE_ORDER = { "mossmeadow", "gloomwood", "ember" },
+	ZONE_ORDER = { "mossmeadow", "gloomwood", "frostveil", "ember" },
 	-- Все реликвии зоны → бонус; все 9 → эксклюзивный скин.
 	ZONE_RELIC_BONUS = 750,
 	ALL_RELICS_SKIN = "cartographer",

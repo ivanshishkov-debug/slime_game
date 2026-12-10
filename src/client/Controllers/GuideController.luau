@@ -156,6 +156,14 @@ local function goal(data: any, origin: Vector3): Goal?
 		local target = gatePosition()
 		return if target then { position = target, text = "Gloomwood" } else nil
 	end
+	-- Frostveil (PROMPT 05): после Gloomwood можно открыть западный перевал (дешевле Ember Reach).
+	if data.unlockedZones.gloomwood and not data.unlockedZones.frostveil and Shop.check(data, "gate_frostveil", 0) then
+		local target = marketPosition()
+		return if target then { position = target, text = "Buy the Frostveil Pass" } else nil
+	elseif data.unlockedZones.frostveil and not (data.mellowdex.drifflet and data.mellowdex.drifflet.caught) then
+		local target = gatePosition("FrostveilGate")
+		return if target then { position = target, text = "Frostveil" } else nil
+	end
 	-- Путь к Ember Reach: после Gloomwood — купить врата → войти, пока не пойман Emberkin.
 	if data.unlockedZones.gloomwood and not data.unlockedZones.ember then
 		local canBuy = Shop.check(data, "gate_ember", 0)

@@ -4,7 +4,7 @@
 	плавно меняются, когда игрок входит в Gloomwood (сиреневый туман) или Ember Reach (тёплое марево).
 	Границы зон повторяют раскладку MapService (MAP_DESIGN.md): Gloomwood — z < −400, Ember Reach — x > 404, |z| < 300.
 	Меняются только свойства эффектов, созданных сервером (MapService.buildSky), и только у этого клиента.
-	API: AmbienceController:GetZone() -> "meadow" | "gloomwood" | "ember" | "" (до первой проверки).
+	API: AmbienceController:GetZone() -> "meadow" | "gloomwood" | "ember" | "frostveil" | "" (до первой проверки).
 ]]
 
 local Lighting = game:GetService("Lighting")
@@ -36,6 +36,14 @@ local PROFILES: { [string]: Profile } = {
 		tint = Color3.fromHex("F1E8FF"),
 		saturation = 0.18,
 	},
+	frostveil = {
+		color = Color3.fromHex("DCEBFF"),
+		decay = Color3.fromHex("8FB4E0"),
+		density = 0.36,
+		haze = 1.6,
+		tint = Color3.fromHex("F2F8FF"),
+		saturation = 0.05,
+	},
 	ember = {
 		color = Color3.fromHex("FFCBA4"),
 		decay = Color3.fromHex("B8563A"),
@@ -57,6 +65,8 @@ local function zoneAt(position: Vector3): string
 		return "gloomwood"
 	elseif position.X > 404 and math.abs(position.Z) < 300 then
 		return "ember"
+	elseif position.X < -420 and position.Z > 0 and position.Z < 430 then
+		return "frostveil" -- PROMPT 05: западный перевал и снежная долина
 	end
 	return "meadow"
 end

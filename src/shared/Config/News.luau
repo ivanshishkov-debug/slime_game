@@ -17,6 +17,15 @@ export type NewsItem = {
 
 local News: { NewsItem } = {
 	{
+		id = 5,
+		date = "2026-12-10",
+		category = "Update",
+		title = "Frostveil: a snowy valley opens in the west",
+		summary = "A new land, 10 new Mellows, painted menus and a fresh Market.",
+		body = "Past the western pass lies Frostveil: drift fields, a pine wood, the frozen Glassmere, warm Steamwell Springs and the Aurora Ridge. Seven Mellows live there, each in its own spot — from fluffy Drifflets to Polaris, asleep on top of Polar Peak.\n\nThe older lands got new neighbours too: lucky Cloverkins in Mossmeadow, candle-lit Lumiwicks in Gloomwood and hiccuping Geyserlings in Ember Reach.\n\nBuy the Frostveil Pass in the Market after you open Gloomwood. Watch for Snowfall and the rare Aurora weather!",
+		banner = { kind = "creature", id = "polaris" },
+	},
+	{
 		id = 4,
 		date = "2026-12-09",
 		category = "Update",

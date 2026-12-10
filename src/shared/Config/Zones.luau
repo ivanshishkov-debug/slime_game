@@ -10,7 +10,7 @@ local Zones: { [string]: Types.ZoneDef } = {
 		id = "mossmeadow",
 		displayName = "Mossmeadow",
 		resistCap = 5, -- 5-й пылесос (Aether Relic) ловит всех на лугу
-		creatureBudget = 42, -- 12 видов
+		creatureBudget = 45, -- 13 видов (PROMPT 05: + Cloverkin)
 		foodBudget = 40,
 		foods = { "rootbulb", "sunberry", "glowmite" },
 	},
@@ -27,7 +27,7 @@ local Zones: { [string]: Types.ZoneDef } = {
 			crystal_hollow = { displayName = "Crystal Hollow", center = Vector3.new(135, 0, -700), radius = 12 },
 		},
 		gateUpgrade = "gate_gloomwood",
-		creatureBudget = 26, -- 8 видов
+		creatureBudget = 28, -- 9 видов (PROMPT 05: + Lumiwick)
 		foodBudget = 20,
 		foods = { "crunchcap", "glowmite" },
 	},
@@ -44,9 +44,29 @@ local Zones: { [string]: Types.ZoneDef } = {
 			caldera_ledge = { displayName = "Caldera Ledge", center = Vector3.new(735, 0, -145), radius = 9 },
 		},
 		gateUpgrade = "gate_ember",
-		creatureBudget = 28, -- 8 видов
+		creatureBudget = 30, -- 9 видов (PROMPT 05: + Geyserling)
 		foodBudget = 22,
 		foods = { "cinder_plum", "ashmoth" },
+	},
+	-- Frostveil (PROMPT 05): снежная долина за западным перевалом. Ровные снежные поля, сосновый бор,
+	-- замёрзшее озеро, горячие источники, гребень сияния, ледяные шпили и пик. SlimeWorld/03_WORLD/FROSTVEIL.md.
+	frostveil = {
+		id = "frostveil",
+		displayName = "Frostveil",
+		resistCap = 5, -- открывается до Nova Core: хватает Aether Relic
+		habitats = {
+			snowfield = { displayName = "Drift Fields", center = Vector3.new(-560, 0, 110), radius = 50 },
+			pinewood = { displayName = "Whitepine Wood", center = Vector3.new(-705, 0, 115), radius = 48 },
+			ice_lake = { displayName = "Glassmere", center = Vector3.new(-635, 0, 225), radius = 36 },
+			hot_springs = { displayName = "Steamwell Springs", center = Vector3.new(-535, 0, 300), radius = 28 },
+			aurora_ridge = { displayName = "Aurora Ridge", center = Vector3.new(-735, 0, 300), radius = 30 },
+			ice_spires = { displayName = "Icicle Spires", center = Vector3.new(-625, 0, 330), radius = 22 },
+			frost_peak = { displayName = "Polar Peak", center = Vector3.new(-745, 0, 62), radius = 9 },
+		},
+		gateUpgrade = "gate_frostveil",
+		creatureBudget = 26, -- 7 видов
+		foodBudget = 20,
+		foods = { "snowroot", "frostberry", "glowmite" },
 	},
 }
 

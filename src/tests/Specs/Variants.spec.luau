@@ -30,5 +30,5 @@ return function(t)
 			meadow += 1
 		end
 	end
-	t.check("mossmeadow has 12 friendly species", meadow == 12, tostring(meadow))
+	t.check("mossmeadow has 13 friendly species", meadow == 13, tostring(meadow)) -- PROMPT 05: + Cloverkin
 end

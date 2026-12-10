@@ -57,6 +57,16 @@ local LOOKS: { [string]: { [string]: Look } } = {
 		fog = { icon = "fog", fx = { mist = 18 }, wind = 0.2, look = { density = 0.3, haze = 2.5, color = Color3.fromHex("CFC2EE"), mix = 0.6 } },
 		spores = { icon = "spores", fx = { spores = 90 }, look = { saturation = 0.1, tint = Color3.fromHex("E6FFF2"), mix = 0.3 } },
 	},
+	frostveil = {
+		clear = { icon = "sun" },
+		snowfall = {
+			icon = "snow",
+			fx = { snow = 220 },
+			wind = 0.2,
+			look = { density = 0.18, haze = 1.2, color = Color3.fromHex("E8F0FA"), tint = Color3.fromHex("EEF4FF"), saturation = -0.08, mix = 0.6 },
+		},
+		aurora = { icon = "aurora", fx = { glitter = 20 }, look = { saturation = 0.15, tint = Color3.fromHex("E8FFF6"), mix = 0.35 } },
+	},
 	ember = {
 		clear = { icon = "sun" },
 		ashfall = {
@@ -180,6 +190,19 @@ local function buildEmitters()
 		Color = ColorSequence.new(Color3.fromHex("9CFFD0"), Color3.fromHex("C9A4FF")),
 		LightEmission = 1,
 		LightInfluence = 0,
+	})
+	-- Снегопад (Frostveil): белые хлопья, медленнее дождя, с лёгким сносом.
+	emitter("snow", {
+		EmissionDirection = Enum.NormalId.Bottom,
+		Speed = NumberRange.new(6, 10),
+		Acceleration = Vector3.new(1.5, 0, 0.8),
+		Lifetime = NumberRange.new(4, 6),
+		Size = NumberSequence.new(0.32),
+		Rotation = NumberRange.new(0, 360),
+		RotSpeed = NumberRange.new(-40, 40),
+		Color = ColorSequence.new(Color3.fromHex("FFFFFF"), Color3.fromHex("E3EEFF")),
+		Transparency = NumberSequence.new(0.1),
+		LightInfluence = 0.5,
 	})
 	-- Пепел: серые хлопья падают медленно, кружатся.
 	emitter("ash", {

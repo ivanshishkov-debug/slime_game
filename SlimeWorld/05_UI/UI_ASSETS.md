@@ -38,3 +38,14 @@
 - 256×256 PNG с прозрачным фоном, объект на 80 % кадра, без текста.
 - Стиль: мультяшный, мягкий объём, контур `#3B2A4D` около 6 px при 256, блик слева сверху, палитра из [[UI_DESIGN_SYSTEM]].
 - Набор: те же 15 имён. Загружать от аккаунта владельца игры.
+
+## Атласы картинок (PROMPT 05, `client/UI/ImageAtlas.luau`)
+| Атлас | Asset ID | Источник | Сетка |
+|---|---|---|---|
+| Меню (16 кнопок) | 75526274142459 | Figma AI `generate_image` → `art/menu/menu_sheet_raw.png`, фон вырезан скриптом `art/key_white.py` (Blender Python) | 4×4 по 256 px |
+| Предметы 1 | 74182053027984 | `art/icons/make_icons.py` → `atlas.html` → Chrome headless → `atlas.png` | 8×8 по 128 px (62 занято) |
+| Предметы 2 | 136930851206094 | тот же генератор, `ATLAS2` → `atlas2.png` | 4×4 по 128 px (13 занято) |
+
+- Порядок ячеек в коде (`MENU_ORDER`, `ITEMS_ORDER`, `ITEMS2_ORDER`) и в генераторе должен совпадать.
+- Загрузка: Studio → Asset Manager → Import → путь к PNG → Start Import. ID — в Recent → Uploads.
+- `Icons.draw` сначала берёт картинку из атласа, если её нет — рисует фигурами.

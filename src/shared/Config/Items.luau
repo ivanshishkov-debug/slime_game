@@ -11,6 +11,8 @@ local Items: { [string]: Types.ItemDef } = {
 	glowmite = { id = "glowmite", displayName = "Glowmite", kind = "Food", foodCategory = "Critter", color = Color3.fromHex("D6FF6B") },
 	cinder_plum = { id = "cinder_plum", displayName = "Cinder Plum", kind = "Food", foodCategory = "Fruit", color = Color3.fromHex("C2304A") },
 	ashmoth = { id = "ashmoth", displayName = "Ashmoth", kind = "Food", foodCategory = "Critter", color = Color3.fromHex("FF9A3C") },
+	snowroot = { id = "snowroot", displayName = "Snowroot", kind = "Food", foodCategory = "Veggie", color = Color3.fromHex("DCE8F7") },
+	frostberry = { id = "frostberry", displayName = "Frostberry", kind = "Food", foodCategory = "Fruit", color = Color3.fromHex("5FA8FF") },
 
 	-- Resources
 	moss_dew = { id = "moss_dew", displayName = "Moss Dew", kind = "Resource", basePrice = 8, color = Color3.fromHex("8BD17C") },
@@ -43,6 +45,18 @@ local Items: { [string]: Types.ItemDef } = {
 	buzz_nectar = { id = "buzz_nectar", displayName = "Buzz Nectar", kind = "Resource", basePrice = 15, color = Color3.fromHex("FFE14D") },
 	seed_fluff = { id = "seed_fluff", displayName = "Seed Fluff", kind = "Resource", basePrice = 16, color = Color3.fromHex("F4F7FF") },
 	lily_gem = { id = "lily_gem", displayName = "Lily Gem", kind = "Resource", basePrice = 17, color = Color3.fromHex("4FC27A") },
+	-- Frostveil (PROMPT 05)
+	snow_puff = { id = "snow_puff", displayName = "Snow Puff", kind = "Resource", basePrice = 22, color = Color3.fromHex("F2F7FF") },
+	pine_resin = { id = "pine_resin", displayName = "Pine Resin", kind = "Resource", basePrice = 23, color = Color3.fromHex("E0A646") },
+	frost_shard = { id = "frost_shard", displayName = "Frost Shard", kind = "Resource", basePrice = 30, color = Color3.fromHex("8FE3FF") },
+	spring_salt = { id = "spring_salt", displayName = "Spring Salt", kind = "Resource", basePrice = 31, color = Color3.fromHex("FFD9C7") },
+	aurora_silk = { id = "aurora_silk", displayName = "Aurora Silk", kind = "Resource", basePrice = 55, color = Color3.fromHex("7DFFC4") },
+	yeti_tuft = { id = "yeti_tuft", displayName = "Yeti Tuft", kind = "Resource", basePrice = 80, color = Color3.fromHex("D9E4F2") },
+	polar_star = { id = "polar_star", displayName = "Polar Star", kind = "Resource", basePrice = 140, color = Color3.fromHex("BFE8FF") },
+	-- Новые виды старых земель (PROMPT 05)
+	clover_leaf = { id = "clover_leaf", displayName = "Clover Leaf", kind = "Resource", basePrice = 12, color = Color3.fromHex("3FBF5A") },
+	wick_wax = { id = "wick_wax", displayName = "Wick Wax", kind = "Resource", basePrice = 38, color = Color3.fromHex("FFE7A8") },
+	geyser_pearl = { id = "geyser_pearl", displayName = "Geyser Pearl", kind = "Resource", basePrice = 34, color = Color3.fromHex("BFEFFF") },
 	gnash_fang = { id = "gnash_fang", displayName = "Gnash Fang", kind = "Resource", basePrice = 42, color = Color3.fromHex("F2E6D0") }, -- Gnashling (агрессивный)
 
 	-- Chord Gems

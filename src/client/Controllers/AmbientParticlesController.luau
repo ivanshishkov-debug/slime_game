@@ -104,6 +104,19 @@ local function build()
 		Acceleration = Vector3.new(0, 0.35, 0),
 		Drag = 0.5,
 	})
+	-- Frostveil: редкие крупные снежинки медленно кружатся всегда (метель — погодой).
+	emitter("Flakes", 14, {
+		Color = ColorSequence.new(Color3.fromHex("FFFFFF"), Color3.fromHex("DDEBFF")),
+		LightEmission = 0.4,
+		Brightness = 1.5,
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.5, 0.35), NumberSequenceKeypoint.new(1, 0.2) }),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.1), NumberSequenceKeypoint.new(1, 1) }),
+		Lifetime = NumberRange.new(5, 8),
+		Speed = NumberRange.new(0.4, 1),
+		SpreadAngle = Vector2.new(60, 60),
+		Acceleration = Vector3.new(0.3, -0.9, 0.2),
+		Drag = 0.4,
+	})
 	emitter("Embers", 20, {
 		Color = ColorSequence.new(Color3.fromHex("FFD27A"), Color3.fromHex("FF4A1C")),
 		LightEmission = 1,
@@ -127,6 +140,7 @@ local function refresh()
 		Fireflies = (zone == "meadow" or zone == "gloomwood") and night,
 		Spores = zone == "gloomwood",
 		Embers = zone == "ember",
+		Flakes = zone == "frostveil",
 	}
 	for name, e in emitters do
 		e.Rate = if on[name] then rates[name] else 0

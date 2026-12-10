@@ -25,9 +25,9 @@ local ExplorationController = require(script.Parent.ExplorationController)
 
 local C = Theme.COLORS
 local UNLOCK_REASON = "Atlas"
-local ZONE_TABS = { "Mossmeadow", "Gloomwood", "Ember Reach", "Materials" }
-local ZONE_OF_TAB = { Mossmeadow = "mossmeadow", Gloomwood = "gloomwood", ["Ember Reach"] = "ember" }
-local TAB_COLORS = { Mossmeadow = Color3.fromHex("7FCB5A"), Gloomwood = Color3.fromHex("A98BFF"), ["Ember Reach"] = Color3.fromHex("FF8A4C"), Materials = Color3.fromHex("5DB2FF") }
+local ZONE_TABS = { "Mossmeadow", "Gloomwood", "Frostveil", "Ember Reach", "Materials" }
+local ZONE_OF_TAB = { Mossmeadow = "mossmeadow", Gloomwood = "gloomwood", Frostveil = "frostveil", ["Ember Reach"] = "ember" }
+local TAB_COLORS = { Mossmeadow = Color3.fromHex("7FCB5A"), Gloomwood = Color3.fromHex("A98BFF"), Frostveil = Color3.fromHex("6CC4F0"), ["Ember Reach"] = Color3.fromHex("FF8A4C"), Materials = Color3.fromHex("5DB2FF") }
 
 local AtlasController = {
 	Name = "AtlasController",

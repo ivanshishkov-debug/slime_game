@@ -49,9 +49,9 @@ local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 		print(`[Dev] rebirth: {result.ok} {result.reason or ""}`)
 		return result.ok
 	end,
-	-- gate — открыть Gloomwood без покупки.
-	gate = function(player)
-		return DataService:Update(player, { "unlockedZones", "gloomwood" }, function()
+	-- gate — открыть Gloomwood без покупки; gate frostveil — другую зону.
+	gate = function(player, arg)
+		return DataService:Update(player, { "unlockedZones", if arg and arg ~= "" then arg else "gloomwood" }, function()
 			return true
 		end)
 	end,
@@ -74,8 +74,16 @@ local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 	end,
 	-- tp sunset_cove | tp mossy_grotto — к участку (Config/WorldAreas), в пещере — в зал.
 	tp = function(player, arg)
-		local area = WorldAreas.byId[arg or ""]
+		local area: any = WorldAreas.byId[arg or ""]
 		local character = player.Character
+		if area == nil then
+			-- tp ice_lake | tp frost_peak — места обитания видов (Config/Zones.habitats).
+			for _, zone in require(game:GetService("ReplicatedStorage").Shared.Config.Zones) do
+				if zone.habitats and zone.habitats[arg or ""] then
+					area = { id = arg, center = zone.habitats[arg or ""].center }
+				end
+			end
+		end
 		if area == nil or character == nil then
 			return false
 		end

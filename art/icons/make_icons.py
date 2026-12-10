@@ -643,6 +643,134 @@ def _(i):
     arch_gate(i, "#6A3A26", "#FF7A2E", "M64 48 C72 58 74 66 70 74 C68 80 60 80 58 74 C56 68 60 62 64 48 Z M56 96 H72")
 
 
+# ---------- PROMPT 05: Frostveil и новые виды ----------
+@icon("snowroot")
+def _(i):
+    i.shadow(30)
+    for d, c in [("M64 40 C50 22 40 14 30 16 C40 26 50 36 60 44 Z", "#4F9E8A"), ("M64 40 C64 20 70 8 78 6 C78 20 72 32 66 44 Z", "#6FC4A8"), ("M64 40 C80 22 92 18 100 22 C90 32 78 40 68 46 Z", "#3E8A76")]:
+        i.path(d, i.vol(c), 5)
+    i.path("M64 38 C88 38 104 58 104 78 C104 96 84 106 70 116 C66 118 62 118 58 116 C44 106 24 96 24 78 C24 58 40 38 64 38 Z", i.vol("#DCE8F7"))
+    i.path("M30 66 C40 52 56 46 64 46 C78 46 92 54 98 66 C84 60 44 60 30 66 Z", "#B7A3E8", 0, 'opacity="0.55"')
+    i.line("M40 84 C54 90 74 90 88 84", dark("#DCE8F7", 0.25), 3, 0.6)
+    i.shine(44, 60, 10, 6, -35)
+    i.sparkle(94, 92, 6)
+
+
+@icon("frostberry")
+def _(i):
+    i.shadow(40)
+    for (x, y, r) in [(44, 80, 24), (84, 80, 24), (64, 56, 24)]:
+        i.circle(x, y, r, i.radial("#E6F6FF", "#3F8FE8", 0.35, 0.3, 0.85))
+        i.shine(x - 8, y - 9, 6, 4, -30)
+    i.path("M64 32 C60 20 52 14 44 14 C48 24 56 30 64 34 Z", i.vol("#CFEFFF"), 4)
+    i.path("M64 32 C70 20 80 16 88 18 C84 26 76 32 66 34 Z", i.vol("#A8DDF5"), 4)
+    i.sparkle(100, 46, 7)
+    i.sparkle(26, 58, 5)
+
+
+@icon("snow_puff")
+def _(i):
+    i.shadow(40)
+    for (x, y, r) in [(40, 82, 24), (88, 82, 24), (64, 62, 30), (64, 90, 24)]:
+        i.circle(x, y, r, i.radial("#FFFFFF", "#C9DCF2", 0.4, 0.3, 0.9))
+    i.shine(52, 48, 10, 5, -30)
+    i.sparkle(98, 46, 7, "#BFE3FF")
+
+
+@icon("pine_resin")
+def _(i):
+    i.shadow(30)
+    drop(i, "#E0A646", top=16, bottom=112, w=34)
+    i.path("M56 66 L64 52 L72 66 L68 66 L76 80 L52 80 L60 66 Z", "#4F7A3A", 0, 'opacity="0.55"')
+
+
+@icon("frost_shard")
+def _(i):
+    i.shadow(36)
+    crystal(i, "#8FE3FF", 46, 112, 16, 70, -12)
+    crystal(i, "#BDEBFF", 82, 112, 14, 56, 14)
+    crystal(i, "#6FCFF5", 64, 112, 20, 96, 0)
+    i.sparkle(100, 30, 7)
+
+
+@icon("spring_salt")
+def _(i):
+    pile(i, "#FFD9C7", [(46, 86, 3), (70, 80, 3), (88, 92, 2.5), (60, 96, 2.5)])
+    for x, y in [(40, 36), (60, 24), (80, 34)]:
+        i.add(f'<path d="M{x} {y + 16} C{x - 6} {y + 10} {x + 6} {y + 4} {x} {y}" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" opacity="0.9"/>')
+
+
+@icon("aurora_silk")
+def _(i):
+    i.glow(64, 64, 52, "#7DFFC4")
+    i.shadow(40)
+    i.path("M18 96 C30 60 44 92 58 58 C70 30 86 70 110 34 L114 52 C92 86 76 50 64 78 C50 108 36 80 24 110 Z", i.grad("#7DFFC4", "#B48CFF", "#9AF7FF", True))
+    i.line("M28 98 C38 74 48 96 60 66", "#FFFFFF", 3, 0.7)
+    i.sparkle(100, 92, 7)
+    i.sparkle(30, 40, 6)
+
+
+@icon("yeti_tuft")
+def _(i):
+    i.shadow(38)
+    i.path("M30 110 C22 84 28 54 44 38 C40 56 46 64 52 70 C50 48 56 28 70 16 C68 40 74 54 82 62 C84 48 92 40 102 36 C96 56 106 84 96 110 Z", i.vol("#D9E4F2"))
+    for d in ["M46 104 C42 88 44 76 50 70", "M64 104 C62 84 64 64 70 50", "M84 104 C84 90 86 76 92 66"]:
+        i.line(d, dark("#D9E4F2", 0.2), 3, 0.6)
+    i.shine(48, 52, 7, 12, 20)
+
+
+@icon("polar_star")
+def _(i):
+    i.glow(64, 64, 54, "#BFE8FF")
+    pts = []
+    import math as _m
+    for k in range(10):
+        a = -_m.pi / 2 + k * _m.pi / 5
+        r = 46 if k % 2 == 0 else 20
+        pts.append(f"{64 + r * _m.cos(a):.1f} {66 + r * _m.sin(a):.1f}")
+    i.add(f'<polygon points="{" ".join(pts)}" fill="{i.grad("#FFFFFF", "#7FC8F5", "#CFEFFF")}" stroke="{INK}" stroke-width="6" stroke-linejoin="round"/>')
+    i.shine(54, 50, 8, 5, -30)
+    i.sparkle(104, 26, 7)
+
+
+@icon("clover_leaf")
+def _(i):
+    i.shadow(30)
+    i.path("M64 70 C66 90 74 104 86 114", "none", 6)
+    for rot in (0, 90, 180, 270):
+        i.add(f'<g transform="rotate({rot + 45} 64 62)">')
+        i.path("M64 62 C52 50 50 30 62 26 C66 24 64 30 64 30 C64 30 62 24 66 26 C78 30 76 50 64 62 Z", i.vol("#3FBF5A"), 5)
+        i.add("</g>")
+    i.circle(64, 62, 6, "#2E9E48", 3)
+    i.shine(46, 40, 7, 4, -40)
+
+
+@icon("wick_wax")
+def _(i):
+    i.glow(64, 30, 30, "#FFC24A")
+    i.shadow(34)
+    i.path("M36 52 H92 V108 C92 114 36 114 36 108 Z", i.vol("#FFE7A8"))
+    i.path("M36 52 C36 46 92 46 92 52 C92 58 82 60 82 70 C82 76 76 76 76 70 C76 62 56 60 52 66 C50 72 44 72 44 64 C44 58 36 58 36 52 Z", i.vol("#FFF4D6"), 5)
+    i.line("M64 50 V38", INK, 4)
+    i.path("M64 12 C72 22 74 30 70 36 C68 40 60 40 58 36 C54 30 56 22 64 12 Z", i.grad("#FFF4A8", "#FF8A3D", "#FFC24A"), 4)
+    i.shine(46, 70, 5, 12, 10, 0.7)
+
+
+@icon("geyser_pearl")
+def _(i):
+    i.shadow(36)
+    shell(i, "#8C7A6A", 92)
+    i.circle(64, 70, 26, i.radial("#FFFFFF", "#8FD8F0", 0.35, 0.3, 0.9))
+    i.shine(56, 60, 8, 5, -30)
+    for x, y in [(44, 30), (64, 20), (84, 30)]:
+        i.add(f'<path d="M{x} {y + 18} C{x - 6} {y + 12} {x + 6} {y + 6} {x} {y}" fill="none" stroke="#DFF6FF" stroke-width="5" stroke-linecap="round"/>')
+
+
+@icon("up_gate_frostveil")
+def _(i):
+    arch_gate(i, "#7A8FA8", "#8FE3FF", "M64 50 V90 M47 60 L81 80 M81 60 L47 80")
+
+
 # Order in the atlas (row-major, 8 per row). Must match client/UI/ItemArt.luau.
 ATLAS = [
     # currency / misc (existing Figma icons)
@@ -661,6 +789,13 @@ ATLAS = [
     # upgrades
     "up_corral_2", "up_corral_3", "up_corral_level_2", "up_auto_feeder", "up_high_walls", "up_stamina_plus",
     "up_puffer_pack", "up_seeker_lens", "up_thistle_guard", "up_kiln_nozzle", "up_gate_gloomwood", "up_gate_ember",
+]
+
+
+# PROMPT 05: второй атлас 512x512 (4x4 по 128 px) — первый заполнен (62 из 64).
+ATLAS2 = [
+    "snowroot", "frostberry", "snow_puff", "pine_resin", "frost_shard", "spring_salt", "aurora_silk", "yeti_tuft",
+    "polar_star", "clover_leaf", "wick_wax", "geyser_pearl", "up_gate_frostveil",
 ]
 
 
@@ -683,7 +818,16 @@ def main():
     # Preview sheet on a cream card background (for review only).
     with open(os.path.join(ROOT, "preview.html"), "w", encoding="utf-8") as f:
         f.write('<html><body style="margin:0;background:#FFF6E5;width:1024px;height:1024px;position:relative">' + "".join(cells) + "</body></html>")
-    print(f"{len(ICONS)} generated, atlas {len(ATLAS)} cells")
+    cells2 = []
+    for index, name in enumerate(ATLAS2):
+        assert os.path.exists(os.path.join(SVG_DIR, name + ".svg")), name
+        x, y = (index % 4) * 128, (index // 4) * 128
+        cells2.append(f'<img src="svg/{name}.svg" style="position:absolute;left:{x + 4}px;top:{y + 4}px;width:120px;height:120px">')
+    with open(os.path.join(ROOT, "atlas2.html"), "w", encoding="utf-8") as f:
+        f.write('<html><body style="margin:0;background:transparent;width:512px;height:512px;position:relative">' + "".join(cells2) + "</body></html>")
+    with open(os.path.join(ROOT, "preview2.html"), "w", encoding="utf-8") as f:
+        f.write('<html><body style="margin:0;background:#FFF6E5;width:512px;height:512px;position:relative">' + "".join(cells2) + "</body></html>")
+    print(f"{len(ICONS)} generated, atlas {len(ATLAS)} cells, atlas2 {len(ATLAS2)} cells")
 
 
 if __name__ == "__main__":

@@ -53,6 +53,17 @@ local GATE_Z = -400
 local EMBER_MIN = Vector3.new(432, 0, -160) -- Ember Reach: x ∈ [432, 752], z ∈ [-160, 160]
 local EMBER_MAX = Vector3.new(752, 0, 160)
 local EMBER_GATE_X = 416
+-- Frostveil (PROMPT 05): снежная долина за западным перевалом, x ∈ [-784, -464], z ∈ [40, 360].
+local FROST_MIN = Vector3.new(-784, 0, 40)
+local FROST_MAX = Vector3.new(-464, 0, 360)
+local FROST_GATE_X = -416
+local FROST_GATE_Z = 180 -- на продолжении дикой тропы луга (150°)
+local FROST_LAKE = Vector3.new(-635, 0, 225) -- Glassmere (Zones.frostveil.habitats.ice_lake)
+local FROST_LAKE_R = 30
+local FROST_SPRINGS = { Vector3.new(-542, 6.5, 292), Vector3.new(-524, 5, 312), Vector3.new(-552, 4.5, 318) } -- x, радиус, z
+local FROST_AURORA = Vector3.new(-735, 0, 300)
+local FROST_PEAK = Vector3.new(-745, 0, 62)
+local FROST_SPIRES = Vector3.new(-625, 0, 330)
 local POND_CENTER = Vector3.new(-280, 0, 264)
 local POND_RADII = Vector2.new(44, 34)
 -- Ручей: с западных гор вниз к пруду (ломаная по точкам), вода на уровне 0.
@@ -69,7 +80,7 @@ local FALL_HEIGHT = -100
 -- Terrain
 local VOXEL = 4
 local CHUNK = 64 -- studs на чанк WriteVoxels
-local REGION_MIN = Vector3.new(-560, -16, -944) -- расширено под новые участки (Config/WorldAreas)
+local REGION_MIN = Vector3.new(-896, -16, -944) -- PROMPT 05: на западе — Frostveil -- расширено под новые участки (Config/WorldAreas)
 local REGION_MAX = Vector3.new(864, 176, 576)
 local MAX_HEIGHT = 168
 -- Поверхность Terrain встаёт на ~2 studs выше записанной высоты (замер лучом) — пишем ниже.
@@ -82,6 +93,8 @@ local PLAYABLE = {
 	{ -GATE_HALF, GATE_HALF, -420, -380 }, -- ущелье с вратами
 	{ EMBER_MIN.X, EMBER_MAX.X, EMBER_MIN.Z, EMBER_MAX.Z },
 	{ 380, 444, -GATE_HALF, GATE_HALF }, -- восточное ущелье к Ember Reach
+	{ FROST_MIN.X, FROST_MAX.X, FROST_MIN.Z, FROST_MAX.Z },
+	{ -480, -380, FROST_GATE_Z - GATE_HALF, FROST_GATE_Z + GATE_HALF }, -- западный перевал к Frostveil
 }
 -- Новые участки (PROMPT 03): свой прямоугольник и узкий проход к нему.
 for _, area in WorldAreas.list do
@@ -123,7 +136,7 @@ local TERRAIN_COLORS: { [Enum.Material]: Color3 } = {
 	[M.CrackedLava] = Color3.fromHex("FF6A2B"),
 	[M.Sandstone] = Color3.fromHex("6A3A2C"),
 	[M.Limestone] = Color3.fromHex("7A68C9"), -- Gloomwood: светлый сиреневый мох пятнами
-	[M.Glacier] = Color3.fromHex("63D6C6"), -- берег Лунного пруда: светящийся бирюзовый мох
+	[M.Glacier] = Color3.fromHex("9ADFEF"), -- лёд: замёрзшее озеро Frostveil, берег Лунного пруда
 	[M.Concrete] = Color3.fromHex("5F5552"), -- Ember Reach: пепел
 	[M.Ice] = Color3.fromHex("2B2433"), -- Obsidian Shelf: чёрное вулканическое стекло (Ice — блестящий)
 	[M.Asphalt] = Color3.fromHex("3E312C"), -- тропы Ember Reach
@@ -258,6 +271,11 @@ local function computeLayout()
 	table.insert(paths, { Vector3.new(0, 0, GATE_Z), Vector3.new(0, 0, -640) }) -- тропа через долину
 	table.insert(paths, { Vector3.new(PLOT_RADIUS + PLOT_HALF, 0, 0), Vector3.new(EMBER_GATE_X + 20, 0, 0) }) -- к вратам Ember Reach
 	table.insert(paths, { Vector3.new(EMBER_GATE_X, 0, 0), Vector3.new(700, 0, 0) })
+	table.insert(paths, { Vector3.new(-312, 0, 180), Vector3.new(FROST_GATE_X - 20, 0, FROST_GATE_Z) }) -- к перевалу Frostveil
+	table.insert(paths, { Vector3.new(FROST_GATE_X, 0, FROST_GATE_Z), Vector3.new(-596, 0, FROST_GATE_Z) })
+	table.insert(paths, { Vector3.new(-596, 0, FROST_GATE_Z), Vector3.new(-560, 0, 110) })
+	table.insert(paths, { Vector3.new(-596, 0, FROST_GATE_Z), Vector3.new(-690, 0, 130) })
+	table.insert(paths, { Vector3.new(-560, 0, 190), Vector3.new(-538, 0, 280) })
 end
 
 local function pathDistance(point: Vector3): number
@@ -334,6 +352,7 @@ local function surface(x: number, z: number): (number, Enum.Material, boolean)
 	local point = Vector3.new(x, 0, z)
 	local gloom = z < -400
 	local ember = x > 404 and math.abs(z) < 300
+	local frost = x < -404 and z > 0 and z < 430
 	local inside = playableDistance(x, z)
 	local path = pathDistance(point)
 	local pathFade = smooth((path - 5) / 18)
@@ -341,7 +360,7 @@ local function surface(x: number, z: number): (number, Enum.Material, boolean)
 
 	if inside >= 0 then
 		local radius = math.sqrt(x * x + z * z)
-		local wild = if gloom or ember then 1 else smooth((radius - FLAT_RADIUS) / 70)
+		local wild = if gloom or ember or frost then 1 else smooth((radius - FLAT_RADIUS) / 70)
 		local rolling = math.clamp(noise(x, z, 150, 1.7) + 0.45, 0, 1) ^ 1.5 * 18 + noise(x, z, 45, 3.1) * 2.5
 		height = math.max(rolling, 0) * wild * pathFade
 		-- Предгорья у краёв (кроме троп).
@@ -490,8 +509,64 @@ local function surface(x: number, z: number): (number, Enum.Material, boolean)
 		return hs, if noise(x, z, 20, 21.7) > 0.15 then M.Ice else M.Slate, false
 	end
 
+	-- ===== Frostveil (PROMPT 05): сугробы, замёрзшее озеро, горячие источники, гребень сияния, пик =====
+	if frost and inside >= 0 then
+		local function dist(c: Vector3): number
+			return math.sqrt((x - c.X) ^ 2 + (z - c.Z) ^ 2)
+		end
+		local h = height * 0.75 + math.max(noise(x, z, 24, 31.7), 0) * 3 -- мягкие дюны
+		-- Glassmere: ровный лёд, берег плавно опускается к нему.
+		local dl = dist(FROST_LAKE)
+		if dl < FROST_LAKE_R + 16 then
+			local k = smooth((dl - FROST_LAKE_R) / 16)
+			h = h * k + 0.4 * (1 - k)
+			if dl < FROST_LAKE_R then
+				return 0.4, M.Glacier, false
+			end
+		end
+		-- Steamwell Springs: три тёплые чаши с каменным бортиком.
+		for _, pool in FROST_SPRINGS do
+			local dp = dist(pool)
+			if dp < pool.Y + 10 then
+				local k = smooth((dp - pool.Y) / 10)
+				h = h * k + 1.2 * (1 - k)
+				if dp < pool.Y then
+					local t = dp / pool.Y
+					return -3 * (1 - t * t) - 0.3, M.Rock, true
+				end
+				if dp < pool.Y + 2.5 then
+					return h, M.Rock, false
+				end
+			end
+		end
+		-- Aurora Ridge: плато с пологими склонами, лёд пятнами.
+		local dr = dist(FROST_AURORA)
+		if dr < 48 then
+			h = math.max(h, 14 * smooth((48 - dr) / 18))
+			if dr < 30 then
+				return h, if noise(x, z, 10, 33.3) > 0.25 then M.Glacier else M.Snow, false
+			end
+		end
+		-- Polar Peak: конус уступами по 4 studs (запрыгнуть можно), плоская макушка.
+		local dk = dist(FROST_PEAK)
+		if dk < 49 then
+			local cone = math.floor(34 * smooth((49 - dk) / 40) / 4) * 4
+			if cone > h then
+				return cone, M.Snow, false
+			end
+		end
+		if path < 5 then
+			return h, M.Ground, false
+		end
+		local pine = dist(Vector3.new(-705, 0, 115)) < 60
+		if pine and noise(x, z, 14, 34.9) > 0.35 then
+			return h, M.LeafyGrass, false -- трава проглядывает под соснами
+		end
+		return h, if noise(x, z, 40, 35.5) > 0.5 then M.Glacier else M.Snow, false
+	end
+
 	-- Ручей и полянки (только на лугу): земля вокруг выравнивается к уровню воды / ровной площадке.
-	if not gloom and not ember and inside > -12 then
+	if not gloom and not ember and not frost and inside > -12 then
 		local gladeDistance, glade = gladeAt(x, z)
 		if gladeDistance < 20 then
 			height *= smooth(gladeDistance / 20)
@@ -512,7 +587,7 @@ local function surface(x: number, z: number): (number, Enum.Material, boolean)
 		end
 	end
 	-- Материал.
-	if not gloom and not ember then
+	if not gloom and not ember and not frost then
 		local pond = pondShape(x, z)
 		if pond < 1.35 then
 			if pond < 1 then
@@ -538,6 +613,9 @@ local function surface(x: number, z: number): (number, Enum.Material, boolean)
 	if rocky then
 		if ember then
 			return height, M.Sandstone, false
+		end
+		if frost then
+			return height, if height > 52 then M.Snow else M.Rock, false
 		end
 		if gloom or (z < -390 and math.abs(x) <= GLOOM_MAX.X + 40) then
 			return height, if height > 95 then M.Snow else M.Basalt, false
@@ -595,6 +673,7 @@ local STEEP: { [Enum.Material]: { Enum.Material } } = {
 	[M.Limestone] = { M.Mud, M.Basalt },
 	[M.Slate] = { M.Slate, M.Sandstone },
 	[M.Concrete] = { M.Slate, M.Sandstone },
+	[M.Snow] = { M.Snow, M.Rock },
 }
 -- Подслой: открытые бока холмов и обрывов показывают землю и камень, а не траву.
 local SUBSOIL: { [Enum.Material]: { Enum.Material } } = {
@@ -1345,10 +1424,13 @@ end
 
 local function buildMeadow()
 	-- Невидимые стены по краю; на севере — проём к ущелью.
-	local span = WORLD_HALF * 2
 	local cove = AREAS.sunset_cove.corridor :: { number }
 	wallAlongX(WORLD_HALF + 1, -WORLD_HALF, WORLD_HALF, { { cove[1] - 1, cove[2] + 1 } })
-	wall(Vector3.new(-WORLD_HALF - 1, 100, 0), Vector3.new(2, 200, span))
+	-- Западная стена — с проходом к перевалу Frostveil (PROMPT 05).
+	local southLen = FROST_GATE_Z - GATE_HALF + WORLD_HALF
+	wall(Vector3.new(-WORLD_HALF - 1, 100, -WORLD_HALF + southLen / 2), Vector3.new(2, 200, southLen))
+	local northLen = WORLD_HALF - FROST_GATE_Z - GATE_HALF
+	wall(Vector3.new(-WORLD_HALF - 1, 100, WORLD_HALF - northLen / 2), Vector3.new(2, 200, northLen))
 	local side = (WORLD_HALF - GATE_HALF) / 2
 	-- Восточная стена — с проходом к ущелью Ember Reach.
 	for _, sign_ in { -1, 1 } do
@@ -1697,6 +1779,221 @@ local function crystal(base: Vector3, height: number, width: number, color: Colo
 	})
 	p.CastShadow = false
 	return p
+end
+
+-- ===== Frostveil (PROMPT 05) =====
+
+-- Заснеженная сосна: модель пака (хвоя приглушённо-сизая) и снежные шапки по ярусам; без пака — ярусы из эллипсоидов.
+local SNOW_WHITE = Color3.fromHex("F4F8FF")
+local function snowPine(position: Vector3, scale: number)
+	if not roomForTree(position, scale * 0.8) then
+		return
+	end
+	local model = placeAsset("TallPine", position, scale * random:NextNumber(0.9, 1.25), "trunk", { 0.42, 0.42, 0.5 })
+	if model then
+		local box, size = model:GetBoundingBox()
+		local top = box.Position.Y + size.Y / 2
+		local width = math.min(size.X, size.Z)
+		for i, k in { 0.2, 0.45, 0.7 } do
+			local cap = blob("SnowCap", Vector3.new(box.Position.X, top - size.Y * k * 0.8, box.Position.Z), Vector3.new(width * (0.25 + k * 0.45), size.Y * 0.07, width * (0.25 + k * 0.45)), SNOW_WHITE, M.Snow)
+			cap.CastShadow = i == 3
+		end
+		return
+	end
+	local base = onGround(position)
+	cylinder("Trunk", base - Vector3.new(0, 0.5, 0), 4 * scale, 1.2 * scale, PALETTE.trunk[2], M.Wood).CanCollide = true
+	for i = 0, 3 do
+		local w = (9 - i * 2) * scale
+		local y = (4 + i * 4) * scale
+		blob("Needles", base + Vector3.new(0, y, 0), Vector3.new(w, 4 * scale, w), Color3.fromHex("2F6B57"), M.LeafyGrass)
+		blob("SnowCap", base + Vector3.new(0, y + 1.6 * scale, 0), Vector3.new(w * 0.8, 1.6 * scale, w * 0.8), SNOW_WHITE, M.Snow).CastShadow = false
+	end
+end
+
+-- Ледяной шпиль: стеклянный кристалл со светящейся сердцевиной.
+local function iceSpire(base: Vector3, height: number, width: number, tilt: number)
+	local rotation = CFrame.Angles(random:NextNumber(-tilt, tilt), random:NextNumber(0, math.pi), random:NextNumber(-tilt, tilt))
+	local cf = CFrame.new(base + Vector3.new(0, height * 0.42, 0)) * rotation
+	local outer = part({ Name = "IceSpire", Size = Vector3.new(width, height, width), CFrame = cf, Color = Color3.fromHex("BDEBFF"), Material = M.Glass, Transparency = 0.3, Reflectance = 0.2 }, decor)
+	outer.CanQuery = false
+	local core = deco({ Name = "IceCore", Size = Vector3.new(width * 0.35, height * 0.85, width * 0.35), CFrame = cf, Color = Color3.fromHex("8FE3FF"), Material = M.Neon, Transparency = 0.35 })
+	core.CastShadow = false
+	local tip = deco({ Name = "IceTip", Size = Vector3.new(width * 0.7, width * 0.7, width * 0.7), CFrame = cf * CFrame.new(0, height / 2, 0) * CFrame.Angles(math.rad(45), 0, math.rad(45)), Color = Color3.fromHex("E6F8FF"), Material = M.Glass, Transparency = 0.25 })
+	tip.CastShadow = false
+end
+
+-- Снеговик: три снежных шара, нос-морковка, глаза-угольки, шарф.
+local function snowman(position: Vector3, yaw: number)
+	local base = onGround(position)
+	local frame = CFrame.new(base) * CFrame.Angles(0, yaw, 0)
+	local radii = { 2.6, 1.9, 1.35 }
+	local y = 0
+	for i, r in radii do
+		y += r * (if i == 1 then 0.8 else 1.55)
+		local ball = blob("Snowball", (frame * CFrame.new(0, y, 0)).Position, Vector3.one * r * 2, SNOW_WHITE, M.Snow)
+		ball.CanCollide = i == 1
+	end
+	local head = frame * CFrame.new(0, y, 0)
+	part({ Name = "Carrot", Size = Vector3.new(0.4, 0.4, 1.6), CFrame = head * CFrame.new(0, 0, -1.9), Color = Color3.fromHex("FF8A2A"), CanCollide = false }, decor)
+	for _, side in { -1, 1 } do
+		blob("Coal", (head * CFrame.new(side * 0.5, 0.45, -1.2)).Position, Vector3.one * 0.38, Color3.fromHex("2A2430"))
+	end
+	part({ Name = "Scarf", Size = Vector3.new(3.4, 0.6, 3.4), CFrame = frame * CFrame.new(0, y - 1.3, 0), Color = Color3.fromHex("E8584A"), Material = M.Fabric, CanCollide = false }, decor).Shape = Enum.PartType.Cylinder
+end
+
+local function buildFrostveil()
+	local center = (FROST_MIN + FROST_MAX) / 2
+	local width = FROST_MAX.X - FROST_MIN.X
+	local depth = FROST_MAX.Z - FROST_MIN.Z
+	wall(Vector3.new(center.X, 100, FROST_MIN.Z - 1), Vector3.new(width, 200, 2))
+	wall(Vector3.new(center.X, 100, FROST_MAX.Z + 1), Vector3.new(width, 200, 2))
+	wall(Vector3.new(FROST_MIN.X - 1, 100, center.Z), Vector3.new(2, 200, depth))
+	-- Восточная стенка долины — с проходом перевала.
+	local southLen = FROST_GATE_Z - GATE_HALF - FROST_MIN.Z
+	wall(Vector3.new(FROST_MAX.X + 1, 100, FROST_MIN.Z + southLen / 2), Vector3.new(2, 200, southLen))
+	local northLen = FROST_MAX.Z - FROST_GATE_Z - GATE_HALF
+	wall(Vector3.new(FROST_MAX.X + 1, 100, FROST_MAX.Z - northLen / 2), Vector3.new(2, 200, northLen))
+	for _, dz in { -GATE_HALF - 1, GATE_HALF + 1 } do
+		wall(Vector3.new(-430, 100, FROST_GATE_Z + dz), Vector3.new(100, 200, 2)) -- стенки перевала
+	end
+	zoneVolume("frostveil", center, width - 20, depth - 20)
+
+	local frostBlue = Color3.fromHex("8FE3FF")
+	local gate = part({
+		Name = "FrostveilGate",
+		Size = Vector3.new(2, 20, GATE_HALF * 2),
+		Position = Vector3.new(FROST_GATE_X, 10, FROST_GATE_Z),
+		Color = frostBlue,
+		Material = M.ForceField,
+		Transparency = 0.2,
+	}, world)
+	gate:SetAttribute("RequiresUpgrade", "gate_frostveil")
+	CollectionService:AddTag(gate, Tags.GATE)
+	gateway(Vector3.new(FROST_GATE_X, 0, FROST_GATE_Z), math.pi / 2, frostBlue, "frost")
+	sign("Frostveil Pass — buy in Shop", Vector3.new(FROST_GATE_X + 30, 0, FROST_GATE_Z - GATE_HALF - 10), world)
+	sign("To Frostveil", Vector3.new(-300, 0, 166), world)
+
+	-- Glassmere: трещинки и вмёрзшие камешки на льду, камыш по берегу.
+	for _ = 1, 10 do
+		local a = random:NextNumber(0, math.pi * 2)
+		local r = random:NextNumber(4, FROST_LAKE_R - 4)
+		local at = FROST_LAKE + Vector3.new(math.cos(a) * r, 0.42, math.sin(a) * r)
+		local crack = deco({ Name = "IceCrack", Size = Vector3.new(random:NextNumber(4, 9), 0.05, 0.25), CFrame = CFrame.new(at) * CFrame.Angles(0, random:NextNumber(0, math.pi), 0), Color = Color3.fromHex("E8F9FF"), Material = M.Neon, Transparency = 0.5 })
+		crack.CastShadow = false
+	end
+	for i = 1, 18 do
+		local a = i / 18 * math.pi * 2 + random:NextNumber(-0.1, 0.1)
+		local at = onGround(FROST_LAKE + Vector3.new(math.cos(a), 0, math.sin(a)) * (FROST_LAKE_R + random:NextNumber(2, 6)))
+		for _ = 1, 3 do
+			local h = random:NextNumber(2, 4)
+			deco({ Name = "FrozenReed", Size = Vector3.new(0.25, h, 0.25), CFrame = CFrame.new(at + Vector3.new(random:NextNumber(-1, 1), h / 2, random:NextNumber(-1, 1))) * CFrame.Angles(random:NextNumber(-0.2, 0.2), 0, random:NextNumber(-0.2, 0.2)), Color = Color3.fromHex("B8A77A") }).CastShadow = false
+		end
+	end
+
+	-- Steamwell Springs: пар, тёплый свет, камни.
+	for _, pool in FROST_SPRINGS do
+		local water = Vector3.new(pool.X, 0.4, pool.Z)
+		local steam = deco({ Name = "Steam", Size = Vector3.new(1, 1, 1), Position = water, Transparency = 1 })
+		local smoke = Instance.new("Smoke")
+		smoke.Color = Color3.fromHex("F4F8FF")
+		smoke.Opacity = 0.18
+		smoke.RiseVelocity = 3
+		smoke.Size = pool.Y * 1.4
+		smoke.Parent = steam
+		light(steam, Color3.fromHex("FFC9A8"), pool.Y * 3, 0.6)
+		for i = 1, 5 do
+			local a = i / 5 * math.pi * 2 + random:NextNumber(-0.3, 0.3)
+			boulder(Vector3.new(pool.X + math.cos(a) * (pool.Y + 2.5), 0, pool.Z + math.sin(a) * (pool.Y + 2.5)), M.Rock)
+		end
+	end
+
+	-- Aurora Ridge: сияние — волнистые ленты-Beam с градиентом (низ мятный, верх сиреневый, края тают).
+	local skyAnchor = deco({ Name = "AuroraAnchor", Size = Vector3.one, Position = FROST_AURORA + Vector3.new(0, 80, 0), Transparency = 1 })
+	for i = 0, 4 do
+		-- Прямые ленты с севера на юг, слоями по высоте и чуть веером: без изгибов (изогнутый Beam давал складку-линию).
+		local a0 = Instance.new("Attachment")
+		a0.Position = Vector3.new(i * 12 - 24, i * 7, -100)
+		a0.Parent = skyAnchor
+		local a1 = Instance.new("Attachment")
+		a1.Position = Vector3.new(-(i * 9) + 18, i * 7 + 10, 100)
+		a1.Parent = skyAnchor
+		local beam = Instance.new("Beam")
+		beam.Attachment0 = a0
+		beam.Attachment1 = a1
+		beam.Width0 = 16 + i * 3
+		beam.Width1 = 24 + i * 2
+		beam.Segments = 20
+		beam.FaceCamera = true
+		beam.LightEmission = 1
+		beam.LightInfluence = 0
+		beam.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromHex("7DFFC4")),
+			ColorSequenceKeypoint.new(0.5, if i % 2 == 0 then Color3.fromHex("9AF7FF") else Color3.fromHex("B48CFF")),
+			ColorSequenceKeypoint.new(1, Color3.fromHex("7DFFC4")),
+		})
+		beam.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.3, 0.68),
+			NumberSequenceKeypoint.new(0.7, 0.68),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		beam.Parent = skyAnchor
+	end
+	for _ = 1, 6 do
+		local a = random:NextNumber(0, math.pi * 2)
+		local r = random:NextNumber(6, 24)
+		iceSpire(onGround(FROST_AURORA + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)), random:NextNumber(3, 6), random:NextNumber(1, 1.8), 0.35)
+	end
+
+	-- Icicle Spires: роща высоких ледяных шпилей.
+	for _ = 1, 16 do
+		local a = random:NextNumber(0, math.pi * 2)
+		local r = random:NextNumber(3, 22)
+		iceSpire(onGround(FROST_SPIRES + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)), random:NextNumber(7, 18), random:NextNumber(1.8, 3.4), 0.25)
+	end
+
+	-- Polar Peak: маяк-звезда и каменная пирамидка на макушке.
+	local summit = onGround(FROST_PEAK)
+	local star = blob("PolarStar", summit + Vector3.new(0, 7, 0), Vector3.one * 2.6, Color3.fromHex("CFF1FF"), M.Neon)
+	star.CastShadow = false
+	light(star, Color3.fromHex("BFE8FF"), 40, 2)
+	for i = 1, 4 do
+		blob("Cairn", summit + Vector3.new(3, i * 0.9 - 0.3, 3), Vector3.new(2.6 - i * 0.45, 1, 2.2 - i * 0.35), Color3.fromHex("9AA3B0"), M.Slate).CanCollide = true
+	end
+
+	-- Снеговики у тропы.
+	snowman(Vector3.new(-490, 0, 196), math.rad(-90))
+	snowman(Vector3.new(-600, 0, 164), math.rad(-60))
+	snowman(Vector3.new(-548, 0, 128), math.rad(150))
+
+	local function busy(point: Vector3): boolean
+		if pathDistance(point) < 8 or playableDistance(point.X, point.Z) < 8 then
+			return true
+		end
+		for _, c in { FROST_LAKE, FROST_AURORA, FROST_PEAK, FROST_SPIRES } do
+			if (point - c).Magnitude < 40 then
+				return true
+			end
+		end
+		return (point - Vector3.new(-538, 0, 304)).Magnitude < 30
+	end
+	local margin = 8
+	-- Бор на западе гуще, по долине — одиночные сосны.
+	scatter(-784 + margin, -640, FROST_MIN.Z + margin, 200, 46, function(position)
+		snowPine(position, random:NextNumber(0.9, 1.5))
+	end, busy)
+	scatter(FROST_MIN.X + margin, FROST_MAX.X - margin, FROST_MIN.Z + margin, FROST_MAX.Z - margin, 34, function(position)
+		snowPine(position, random:NextNumber(0.8, 1.3))
+	end, busy)
+	scatter(FROST_MIN.X + margin, FROST_MAX.X - margin, FROST_MIN.Z + margin, FROST_MAX.Z - margin, 24, function(position)
+		boulder(position, M.Snow) -- сугробы-холмики
+	end, busy)
+	scatter(FROST_MIN.X + margin, FROST_MAX.X - margin, FROST_MIN.Z + margin, FROST_MAX.Z - margin, 16, function(position)
+		boulder(position, M.Rock)
+	end, busy)
+	scatter(FROST_MIN.X + margin, FROST_MAX.X - margin, FROST_MIN.Z + margin, FROST_MAX.Z - margin, 18, function(position)
+		iceSpire(onGround(position), random:NextNumber(2, 4), random:NextNumber(0.8, 1.4), 0.5)
+	end, busy)
 end
 
 local function buildGloomHabitats()
@@ -2299,6 +2596,7 @@ function MapService.Init(_self)
 	buildPlots()
 	buildGloomwood()
 	buildEmber()
+	buildFrostveil()
 	buildGloomHabitats()
 	buildEmberHabitats()
 	buildExpansion()

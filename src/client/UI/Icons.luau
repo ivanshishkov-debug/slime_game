@@ -274,6 +274,18 @@ DEFS.fog = with(cloud(P.muted, -0.12), {
 	s(P.muted, 0.56, 0.9, 0.5, 0.07, 0.5, { flat = true, t = 0.3 }),
 })
 
+DEFS.snow = with(cloud(P.paper, -0.12), {
+	s(P.paper, 0.3, 0.84, 0.1, 0.1, 0.3, { rot = 45, shine = true }),
+	s(P.paper, 0.55, 0.92, 0.12, 0.12, 0.3, { rot = 45, shine = true }),
+	s(P.paper, 0.78, 0.82, 0.1, 0.1, 0.3, { rot = 45, shine = true }),
+})
+
+DEFS.aurora = {
+	s(P.mint, 0.3, 0.5, 0.18, 0.8, 0.5, { rot = 12, shine = true }),
+	s(P.purple, 0.5, 0.46, 0.18, 0.84, 0.5, { rot = -6, shine = true }),
+	s(P.mint, 0.7, 0.52, 0.18, 0.78, 0.5, { rot = 10, shine = true }),
+}
+
 DEFS.petals = {
 	s(P.pink, 0.32, 0.36, 0.34, 0.2, 0.5, { rot = -30, shine = true }),
 	s(P.pinkDark, 0.66, 0.5, 0.3, 0.18, 0.5, { rot = 25 }),

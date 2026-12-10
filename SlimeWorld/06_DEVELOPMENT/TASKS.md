@@ -82,6 +82,14 @@
 | P4.5 | Перенос Figma в игру: иконки, окно наград, HUD-монета, Атлас | done (снимок Play), плейтест |
 | P4.6 | Плейтест 7h; баланс Zipling/Thudmaw | todo |
 
+## PROMPT 05 — Frostveil, виды, UI (2026-12-10, код готов, ждёт плейтеста)
+- [x] Меню из Figma AI, атласы иконок, новый магазин
+- [x] Еда — Blender-меши
+- [x] Frostveil: рельеф, декор, 7 видов, погода, атмосфера, сундуки и секреты
+- [x] Cloverkin, Lumiwick, Geyserling
+- [ ] Плейтест [[PLAYTEST_CHECKLIST]] 7i
+- [ ] Blender-меши слаймов
+
 ## Phase 7+ (крупно)
 - См. [[MASTER_PLAN]].
 

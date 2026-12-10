@@ -75,6 +75,9 @@ local MESH_LOOKS: { [string]: { [string]: Look } } = {
 		Tip = { material = NEON },
 	},
 	cinder_plum = { Body = {}, Stalk = { color = hex("3A2A22") }, Leaf = { color = hex("6E7A3A") }, Ember = { color = hex("FFB347"), material = NEON } },
+	-- PROMPT 05: еда Frostveil — те же меши, своя раскраска (MESH_ALIAS).
+	snowroot = { Body = {}, Tail = { color = hex("B9C8DA") }, Leaf = { color = hex("4F9E8A") } },
+	frostberry = { Berry = { material = Enum.Material.Glass, transparency = 0.15 }, Leaf = { color = hex("CFEFFF") }, Stalk = { color = hex("5A6B7A") } },
 	ashmoth = {
 		Body = { color = hex("6A5550") },
 		Head = { color = hex("4A3A40") },
@@ -83,6 +86,8 @@ local MESH_LOOKS: { [string]: { [string]: Look } } = {
 		Antenna = { color = hex("3B2A4D") },
 	},
 }
+
+local MESH_ALIAS: { [string]: string } = { snowroot = "rootbulb", frostberry = "sunberry" }
 
 type MeshGroup = { parts: { MeshPart }, center: Vector3, extent: number }
 local groups: { [string]: MeshGroup }? = nil
@@ -120,7 +125,7 @@ end
 
 -- Собрать еду из мешей поверх корня-шара (корень невидим, только физика). false — мешей нет.
 local function meshFood(root: Part, itemId: string, size: number): boolean
-	local group = meshGroups()[itemId]
+	local group = meshGroups()[MESH_ALIAS[itemId] or itemId]
 	if group == nil then
 		return false
 	end
@@ -159,14 +164,14 @@ local function food(root: Part, itemId: string, size: number)
 	local half = size / 2
 	root.Shape = Enum.PartType.Ball
 	root.Size = Vector3.one * size
-	if itemId == "rootbulb" then
+	if itemId == "rootbulb" or itemId == "snowroot" then
 		-- Корнеплод: вытянутый шар, хвостик снизу, ботва сверху.
 		sphereMesh(root, Vector3.new(0.9, 1.05, 0.9))
 		orb(root, "Tail", Vector3.new(0.25, 0.5, 0.25) * size, CFrame.new(0, -half * 0.95, 0), root.Color)
 		for _, side in { -1, 0, 1 } do
 			orb(root, "Leaf", Vector3.new(0.14, 0.55, 0.3) * size, CFrame.new(side * 0.12 * size, half + 0.22 * size, 0) * CFrame.Angles(0, 0, math.rad(-side * 22)), LEAF)
 		end
-	elseif itemId == "sunberry" then
+	elseif itemId == "sunberry" or itemId == "frostberry" then
 		root.Material = Enum.Material.SmoothPlastic
 		root.Reflectance = 0.1
 		orb(root, "Shine", Vector3.new(0.22, 0.16, 0.1) * size, CFrame.new(-size * 0.18, size * 0.2, -size * 0.36), Color3.fromHex("FFF3B0"), Enum.Material.Neon)

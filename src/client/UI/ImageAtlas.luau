@@ -47,6 +47,17 @@ for index, name in ITEMS_ORDER do
 	cells[name] = { image = ITEMS_IMAGE, x = (i % 8) * 128, y = (i // 8) * 128, size = 128 }
 end
 
+-- PROMPT 05: второй атлас 512x512 (4x4 по 128), art/icons/make_icons.py ATLAS2.
+local ITEMS2_IMAGE = "rbxassetid://136930851206094"
+local ITEMS2_ORDER = {
+	"snowroot", "frostberry", "snow_puff", "pine_resin", "frost_shard", "spring_salt", "aurora_silk", "yeti_tuft",
+	"polar_star", "clover_leaf", "wick_wax", "geyser_pearl", "up_gate_frostveil",
+}
+for index, name in ITEMS2_ORDER do
+	local i = index - 1
+	cells[name] = { image = ITEMS2_IMAGE, x = (i % 4) * 128, y = (i // 4) * 128, size = 128 }
+end
+
 -- Старые имена UI/Icons (материалы и пр.) → ячейки атласа.
 local ALIASES: { [string]: string } = {
 	ore = "glimmer_ore",

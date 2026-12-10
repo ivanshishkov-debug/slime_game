@@ -18,6 +18,7 @@ local Upgrades: { [string]: Types.UpgradeDef } = {
 	kiln_nozzle = { id = "kiln_nozzle", displayName = "Kiln Nozzle", category = "Gear", cost = 3000, materials = { slag_core = 1, ancient_gear = 2 }, perCorral = false, description = "Fired-clay nozzle: drain foes and bosses 40% faster" },
 
 	gate_gloomwood = { id = "gate_gloomwood", displayName = "Gloomwood Gate", category = "Zone", cost = 1500, perCorral = false, description = "Open the gate to the purple Gloomwood valley", requires = { caughtSpecies = 3, vacuum = "aether" }, unlocksZone = "gloomwood" },
+	gate_frostveil = { id = "gate_frostveil", displayName = "Frostveil Pass", category = "Zone", cost = 2500, perCorral = false, description = "Open the western pass to the snowy Frostveil valley", requires = { caughtSpecies = 4, upgrades = { "gate_gloomwood" }, vacuum = "aether" }, unlocksZone = "frostveil" },
 	gate_ember = { id = "gate_ember", displayName = "Ember Reach Gate", category = "Zone", cost = 4000, perCorral = false, description = "Open the eastern pass to the volcanic Ember Reach", requires = { caughtSpecies = 4, upgrades = { "gate_gloomwood" }, vacuum = "nova" }, unlocksZone = "ember" },
 }
 
