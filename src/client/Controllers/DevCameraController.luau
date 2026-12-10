@@ -134,6 +134,28 @@ function DevCameraController.Start(_self)
 			dev("time 22")
 		elseif key == Enum.KeyCode.U then -- день (M занята главным меню)
 			dev("time 14")
+		-- Босс Old Thistlehide: G — к арене, T — разбудить, Y — атака (по кругу), Z — победить, R — сбросить.
+		elseif key == Enum.KeyCode.G then
+			dev("lab go thistlehide")
+		elseif key == Enum.KeyCode.T then
+			dev("lab start thistlehide")
+		elseif key == Enum.KeyCode.Y then
+			dev("lab attack thistlehide")
+		elseif key == Enum.KeyCode.Z then
+			dev("lab kill thistlehide")
+		elseif key == Enum.KeyCode.R then
+			dev("lab reset thistlehide")
+		elseif key == Enum.KeyCode.C then
+			-- Камера на Old Thistlehide спереди-сбоку; босс в левой части кадра. Повтор — обновить.
+			local folder = workspace:FindFirstChild("Bosses")
+			local boss = folder and folder:FindFirstChild("Boss_thistlehide") :: Model?
+			local body = boss and boss.PrimaryPart
+			if body then
+				local look = body.CFrame.LookVector * Vector3.new(1, 0, 1)
+				local front = if look.Magnitude > 1e-3 then look.Unit else Vector3.zAxis
+				local eye = body.Position + front * 20 + front:Cross(Vector3.yAxis) * 9 + Vector3.new(0, 6, 0)
+				active = CFrame.lookAt(eye, body.Position) * CFrame.Angles(0, math.rad(-14), 0)
+			end
 		end
 	end)
 

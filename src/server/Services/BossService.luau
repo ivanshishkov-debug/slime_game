@@ -23,6 +23,8 @@ local WorldAreas = require(Shared.Config.WorldAreas)
 local Loot = require(Shared.Logic.Loot)
 local Net = require(Shared.Net)
 
+local BossModels = require(script.Parent.Parent.Assets.BossModels)
+
 local DataService = require(script.Parent.DataService)
 local MapService = require(script.Parent.MapService)
 local CombatService = require(script.Parent.CombatService)
@@ -110,6 +112,10 @@ end
 
 -- Каждый босс — своя силуэтная идея (не просто большой слайм): шипы, жабьи глаза, фонарная корона, каменные плиты, печь.
 local function buildModel(def: Bosses.BossDef): (Model, BasePart)
+	local meshModel, meshBody = BossModels.build(def)
+	if meshModel and meshBody then
+		return meshModel, meshBody
+	end
 	local model = Instance.new("Model")
 	model.Name = `Boss_{def.id}`
 	local s = def.size
@@ -222,6 +228,13 @@ local function setVisible(fight: Fight, visible: boolean)
 end
 
 -- ===== Бой =====
+
+-- Анимация для клиента (BossVisualController): имя, момент начала по серверным часам, длительность.
+local function anim(fight: Fight, name: string, duration: number?)
+	fight.model:SetAttribute("Anim", name)
+	fight.model:SetAttribute("AnimAt", workspace:GetServerTimeNow())
+	fight.model:SetAttribute("AnimDur", duration or 0.7)
+end
 
 local function broadcast(fight: Fight, ...: any)
 	for _, player in playersNear(fight.center, fight.def.arenaRadius * 3) do
@@ -341,7 +354,16 @@ local function defeat(fight: Fight)
 	fight.respawnAt = os.clock() + fight.def.respawn
 	clearCores(fight)
 	Net.fireAllClients("CombatFx", "bossDown", fight.body.Position, fight.def.colors.glow)
-	setVisible(fight, false)
+	if fight.model:GetAttribute("Animated") then
+		anim(fight, "down", 1.2)
+		task.delay(1.3, function()
+			if fight.state == "gone" then
+				setVisible(fight, false)
+			end
+		end)
+	else
+		setVisible(fight, false)
+	end
 	broadcast(fight, "bossEnd", fight.def.id, "win")
 	local now = os.time()
 	for player, hits in fight.damage do
@@ -377,6 +399,10 @@ local function damageBoss(fight: Fight, player: Player, amount: number)
 	end
 	fight.damage[player] = (fight.damage[player] or 0) + amount
 	fight.hp = math.max(fight.hp - amount, 0)
+	local now = workspace:GetServerTimeNow()
+	if now - ((fight.model:GetAttribute("HurtAt") :: number?) or 0) > 0.2 then
+		fight.model:SetAttribute("HurtAt", now)
+	end
 	if fight.hp <= 0 then
 		sendHp(fight)
 		defeat(fight)
@@ -415,6 +441,7 @@ local function attack(fight: Fight, name: string)
 		return
 	end
 	fight.busyUntil = now + a.telegraph + 0.8
+	anim(fight, "windup", a.telegraph)
 	if a.kind == "slam" then
 		local center = fight.position
 		local radius = a.radius or 12
@@ -423,6 +450,7 @@ local function attack(fight: Fight, name: string)
 			if fight.state ~= "fighting" then
 				return
 			end
+			anim(fight, "strike")
 			Net.fireAllClients("CombatFx", "slam", center, radius, def.colors.glow)
 			for _, player in playersNear(center, radius) do
 				hitPlayer(fight, player, center, 70, "slam")
@@ -437,6 +465,7 @@ local function attack(fight: Fight, name: string)
 			if fight.state ~= "fighting" then
 				return
 			end
+			anim(fight, "strike")
 			local started = os.clock()
 			local hitOnce: { [Player]: boolean } = {}
 			while os.clock() - started < maxRadius / speed and fight.state == "fighting" do
@@ -466,6 +495,7 @@ local function attack(fight: Fight, name: string)
 			if fight.state ~= "fighting" then
 				return
 			end
+			anim(fight, "strike")
 			for _, spot in spots do
 				Net.fireAllClients("CombatFx", "drop", spot, radius, def.colors.glow)
 				for _, player in playersNear(spot, radius) do
@@ -491,6 +521,7 @@ local function attack(fight: Fight, name: string)
 			local duration = length / speed
 			local started = os.clock()
 			fight.busyUntil = started + duration + 0.4 -- пока несётся, обычный цикл босса не двигает
+			anim(fight, "charge", duration)
 			local hitOnce: { [Player]: boolean } = {}
 			while os.clock() - started < duration and fight.state == "fighting" do
 				local t = (os.clock() - started) / duration
@@ -508,6 +539,7 @@ local function attack(fight: Fight, name: string)
 			end
 			fight.position = Vector3.new(finish.X, MapService:GroundAt(finish.X, finish.Z), finish.Z)
 			fight.goal = fight.position
+			anim(fight, "strike") -- тормозит и колышется
 		end)
 	end
 end
@@ -517,6 +549,9 @@ end
 local function update(fight: Fight, dt: number)
 	local now = os.clock()
 	local def = fight.def
+	if fight.model:GetAttribute("State") ~= fight.state then
+		fight.model:SetAttribute("State", fight.state)
+	end
 	if fight.state == "gone" then
 		if now >= fight.respawnAt then
 			fight.state = "asleep"

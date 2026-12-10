@@ -1,7 +1,7 @@
 # BOSSES (PROMPT 04)
 
 Код: `shared/Config/Bosses.luau`, `server/Services/BossService.luau`, `server/Services/CombatService.luau`, `server/Services/DevBossService.luau` (Boss Lab), клиент `CombatController.luau`, `DevBossController.luau`.
-Дизайн оригинальный: процедурные модели из примитивов.
+Дизайн оригинальный. Old Thistlehide — модель из Blender-мешей слаймов (`server/Assets/BossModels`) с клиентскими анимациями (`BossVisualController`); остальные пока из примитивов.
 
 ## Бой
 - Урон — удержание атаки ([[PVE_DRAIN]]): 10 HP/с с 22 studs при прямой видимости. Еды-«патронов» и выстрелов больше нет.

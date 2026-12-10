@@ -34,7 +34,8 @@ export type BossDef = {
 	hp: number,
 	hpPerExtraPlayer: number, -- доля hp за каждого дополнительного игрока на арене
 	size: number,
-	colors: { body: Color3, accent: Color3, eye: Color3, glow: Color3 },
+	-- moss…bloomAlt — дополнительные цвета моделей из Blender-мешей (server/Assets/BossModels).
+	colors: { body: Color3, accent: Color3, eye: Color3, glow: Color3, moss: Color3?, quill: Color3?, quillTip: Color3?, brow: Color3?, bloom: Color3?, bloomAlt: Color3? },
 	respawn: number, -- секунд после победы до нового появления
 	attacks: { [string]: Attack },
 	phases: { Phase },
@@ -58,7 +59,18 @@ local list: { BossDef } = {
 		hp = 220,
 		hpPerExtraPlayer = 0.6,
 		size = 9,
-		colors = { body = Color3.fromHex("7A8F4A"), accent = Color3.fromHex("5E4A32"), eye = Color3.fromHex("2A1E14"), glow = Color3.fromHex("D7F27A") },
+		colors = {
+			body = Color3.fromHex("9CC25A"),
+			accent = Color3.fromHex("5E4A32"),
+			eye = Color3.fromHex("2A1E14"),
+			glow = Color3.fromHex("D7F27A"),
+			moss = Color3.fromHex("5F8F3A"),
+			quill = Color3.fromHex("C9A46A"),
+			quillTip = Color3.fromHex("F4E6BC"),
+			brow = Color3.fromHex("3E2C1C"),
+			bloom = Color3.fromHex("FF9EC4"),
+			bloomAlt = Color3.fromHex("FFE27A"),
+		},
 		respawn = 300,
 		attacks = {
 			charge = { kind = "charge", telegraph = 1.2, speed = 55, width = 7 },
