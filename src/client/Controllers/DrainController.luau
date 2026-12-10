@@ -335,7 +335,7 @@ local function updateTouchButton()
 	InputController:SetTouchVisible("Attack", near)
 end
 
-local REASONS = { far = "Too far: get closer to drain it", blocked = "Something is in the way" }
+local REASONS = { far = "Too far: get closer to drain it", blocked = "Something is in the way", locked = "This zone is locked: buy its gate first" }
 
 function DrainController.Start(_self)
 	gui = Instance.new("ScreenGui")

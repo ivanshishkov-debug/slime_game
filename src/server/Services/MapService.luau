@@ -833,6 +833,41 @@ local function wallAlongX(z: number, x1: number, x2: number, gaps: { { number } 
 	end
 end
 
+-- То же вдоль Z (стена на линии x от z1 до z2).
+local function wallAlongZ(x: number, z1: number, z2: number, gaps: { { number } })
+	table.sort(gaps, function(a, b)
+		return a[1] < b[1]
+	end)
+	local from = z1
+	for _, gap in gaps do
+		if gap[1] > from then
+			wall(Vector3.new(x, 100, (from + gap[1]) / 2), Vector3.new(2, 200, gap[1] - from))
+		end
+		from = math.max(from, gap[2])
+	end
+	if z2 > from then
+		wall(Vector3.new(x, 100, (from + z2) / 2), Vector3.new(2, 200, z2 - from))
+	end
+end
+
+-- Проёмы для коридоров участков (WorldAreas.corridor), которые пересекают линию стены.
+-- Раньше стены Gloomwood и Ember ставились сплошными и закрывали Lantern Hollow, Whisperbog и Obsidian Shelf.
+local function corridorGaps(axis: string, line: number): { { number } }
+	local gaps = {}
+	for _, area in WorldAreas.list do
+		local c = area.corridor
+		if c then
+			local minX, maxX, minZ, maxZ = c[1], c[2], math.min(c[3], c[4]), math.max(c[3], c[4])
+			if axis == "x" and line >= minZ - 2 and line <= maxZ + 2 then
+				table.insert(gaps, { minX - 1, maxX + 1 })
+			elseif axis == "z" and line >= minX - 2 and line <= maxX + 2 then
+				table.insert(gaps, { minZ - 1, maxZ + 1 })
+			end
+		end
+	end
+	return gaps
+end
+
 -- ===== Модели природы (Creator Store, пак «Nature stylized Pack», SlimeWorld/04_ASSETS/ASSET_REGISTRY.md) =====
 -- Лежат в ServerStorage.NatureAssets (сохранены в месте, не в Rojo). Если папки нет — работает старый декор из эллипсоидов.
 local NATURE = ServerStorage:FindFirstChild("NatureAssets")
@@ -1637,10 +1672,10 @@ end
 
 local function buildGloomwood()
 	local center = (GLOOM_MIN + GLOOM_MAX) / 2
-	local depth = GLOOM_MAX.Z - GLOOM_MIN.Z
-	wall(Vector3.new(0, 100, GLOOM_MIN.Z - 1), Vector3.new(GLOOM_MAX.X - GLOOM_MIN.X, 200, 2))
-	wall(Vector3.new(GLOOM_MIN.X - 1, 100, center.Z), Vector3.new(2, 200, depth))
-	wall(Vector3.new(GLOOM_MAX.X + 1, 100, center.Z), Vector3.new(2, 200, depth))
+	-- Юг: проход к Lantern Hollow; запад: к Whisperbog.
+	wallAlongX(GLOOM_MIN.Z - 1, GLOOM_MIN.X, GLOOM_MAX.X, corridorGaps("x", GLOOM_MIN.Z - 1))
+	wallAlongZ(GLOOM_MIN.X - 1, GLOOM_MIN.Z, GLOOM_MAX.Z, corridorGaps("z", GLOOM_MIN.X - 1))
+	wallAlongZ(GLOOM_MAX.X + 1, GLOOM_MIN.Z, GLOOM_MAX.Z, corridorGaps("z", GLOOM_MAX.X + 1))
 	-- Стенки ущелья.
 	for _, x in { -GATE_HALF - 1, GATE_HALF + 1 } do
 		wall(Vector3.new(x, 100, -400), Vector3.new(2, 200, 40))
@@ -1714,9 +1749,9 @@ local function buildEmber()
 	local center = (EMBER_MIN + EMBER_MAX) / 2
 	local width = EMBER_MAX.X - EMBER_MIN.X
 	local depth = EMBER_MAX.Z - EMBER_MIN.Z
-	wall(Vector3.new(center.X, 100, EMBER_MIN.Z - 1), Vector3.new(width, 200, 2))
-	local kiln = AREAS.kiln_crown.corridor :: { number }
-	wallAlongX(EMBER_MAX.Z + 1, EMBER_MIN.X, EMBER_MAX.X, { { kiln[1] - 1, kiln[2] + 1 } })
+	-- Юг: проход к Obsidian Shelf; север: к Kiln Crown.
+	wallAlongX(EMBER_MIN.Z - 1, EMBER_MIN.X, EMBER_MAX.X, corridorGaps("x", EMBER_MIN.Z - 1))
+	wallAlongX(EMBER_MAX.Z + 1, EMBER_MIN.X, EMBER_MAX.X, corridorGaps("x", EMBER_MAX.Z + 1))
 	wall(Vector3.new(EMBER_MAX.X + 1, 100, 0), Vector3.new(2, 200, depth))
 	for _, z in { -GATE_HALF - 1, GATE_HALF + 1 } do
 		wall(Vector3.new(EMBER_GATE_X, 100, z), Vector3.new(40, 200, 2)) -- стенки ущелья

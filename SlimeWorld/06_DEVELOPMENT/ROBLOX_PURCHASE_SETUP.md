@@ -29,7 +29,7 @@ Creator Dashboard → твой опыт → **Monetization**.
 | `donate_100` | Support 100 | 100 |
 
 ## Шаги
-1. Создать pass: Monetization → Passes → Create a Pass, загрузить иконку 512×512, имя и описание, затем Sale → On sale, цена.
+1. Создать pass: Monetization → Passes → Create a Pass, загрузить иконку 512×512 (готовые: `art/store/dashboard/<id>.png`), имя и описание, затем Sale → On sale, цена.
 2. Создать product: Monetization → Developer Products → Create, имя, цена, иконка.
 3. Скопировать ID (число из ссылки или в таблице) в `robloxId` нужного товара в `src/shared/Config/Store.luau`.
 4. Цена в Dashboard должна совпадать с `price` в конфиге (Roblox списывает свою, `price` — только подпись).

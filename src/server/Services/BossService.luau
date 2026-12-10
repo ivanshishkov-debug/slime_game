@@ -36,6 +36,7 @@ local MapService = require(script.Parent.MapService)
 local CombatService = require(script.Parent.CombatService)
 local RewardService = require(script.Parent.RewardService)
 local HostileService = require(script.Parent.HostileService)
+local ZoneGuardService = require(script.Parent.ZoneGuardService)
 
 type Fight = {
 	def: Bosses.BossDef,
@@ -583,7 +584,7 @@ local function defeat(fight: Fight)
 	broadcast(fight, "bossEnd", fight.def.id, "win")
 	local now = os.time()
 	for player, hits in fight.damage do
-		if hits > 0 and player.Parent then
+		if hits > 0 and player.Parent and ZoneGuardService:CanAct(player, fight.body.Position) then
 			local data = DataService:Get(player)
 			if data then
 				local record = data.exploration.bosses[fight.def.id]
@@ -612,6 +613,9 @@ local function damageBoss(fight: Fight, player: Player, amount: number)
 	end
 	if next(fight.cores) ~= nil then
 		return -- щит: CombatService сам подсказывает игроку
+	end
+	if not ZoneGuardService:CanAct(player, fight.body.Position) then
+		return
 	end
 	fight.damage[player] = (fight.damage[player] or 0) + amount
 	fight.hp = math.max(fight.hp - amount, 0)
@@ -1054,6 +1058,9 @@ local function buildAltar(fight: Fight)
 	prompt.Parent = altar
 	prompt.Triggered:Connect(function(player)
 		local data = DataService:Get(player)
+		if not ZoneGuardService:CanAct(player, altar.Position) then
+			return
+		end
 		if data == nil or fight.state ~= "asleep" then
 			if fight.state == "gone" then
 				Net.fireClient("Notify", player, "info", `{def.displayName} will return in {math.ceil((fight.respawnAt - os.clock()) / 60)} min`)

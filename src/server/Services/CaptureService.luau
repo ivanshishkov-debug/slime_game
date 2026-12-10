@@ -26,6 +26,7 @@ local Capacity = require(Shared.Logic.Capacity)
 local DataService = require(script.Parent.DataService)
 local CreatureService = require(script.Parent.CreatureService)
 local ItemService = require(script.Parent.ItemService)
+local ZoneGuardService = require(script.Parent.ZoneGuardService)
 
 local W = Gameplay.Wand
 local MAX_ID_LENGTH = 16
@@ -146,6 +147,9 @@ local function onCapture(player: Player, targetId: string)
 		if (creature.root.Position - root.Position).Magnitude > range then
 			return
 		end
+		if not ZoneGuardService:CanAct(player, creature.root.Position) then
+			return -- зона не открыта (античит: врата открываются только у клиента)
+		end
 		-- Сила пылесоса против сопротивления (свои существа из загона берутся всегда).
 		if not Suction.canCatch(vacuum.power, creature.speciesId, creature.variant) then
 			if now - (lastTooStrong[player] or -math.huge) > 2 then
@@ -216,6 +220,9 @@ local function onCapture(player: Player, targetId: string)
 			return
 		end
 		if (item.part.Position - root.Position).Magnitude > range then
+			return
+		end
+		if not ZoneGuardService:CanAct(player, item.part.Position) then
 			return
 		end
 		local newBubbles = Bubbles.withInserted(data.bubbles, data.wandCapacity, { kind = "item", itemId = item.itemId }, Capacity.stackMax(data))

@@ -453,3 +453,9 @@ Studio → **Test → Clients and Servers → 2 Players → Start**.
 - [ ] У всех 7 вкладок Market и у кнопок разделов Store есть картинки, подписи читаются.
 - [ ] Закрытые скины показывают сундук с замком вместо «?».
 - [ ] Карточки капсулы и перерождения с картинками, текст не наезжает на иконку.
+
+### 7m: проходы и античит зон (PROMPT 07a)
+- [ ] Из Gloomwood пешком по проходу у таблички Lantern Hollow — дойти до алтаря Lantern Matriarch.
+- [ ] Из Gloomwood на запад через завесу лиан — дойти до Whisperbog.
+- [ ] Из Ember Reach на юг — дойти до Obsidian Shelf.
+- [ ] `lockzone gloomwood`, попытаться пройти за врата → вернуло назад, подсказка «Gloomwood is locked». Потом `gate gloomwood`.

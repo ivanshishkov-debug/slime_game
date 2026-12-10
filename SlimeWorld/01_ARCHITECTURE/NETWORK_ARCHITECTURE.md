@@ -39,3 +39,10 @@
 | `StoreAction` | Function C→S | `("buy", itemId)` / `("refresh")` | action из списка, itemId есть в `Config/Store`, 2/с; итог решает сервер (`StoreRules.status`) |
 | `LoadoutAction` | Function C→S | `("save"\|"apply"\|"clear", index 1..16)` | index ≤ `Capacity.loadouts`, владение пылесосом и скином |
 | `StoreEvent` | Event S→C | `(kind, itemId, lines?)` | — |
+
+## Античит зон (PROMPT 07a)
+- Врата Gloomwood / Ember Reach / Frostveil открываются **у клиента** (локально CanCollide), поэтому сервер проверяет сам: `server/Services/ZoneGuardService` + чистая логика `shared/Logic/ZoneAccess`.
+- Зона точки: участки `WorldAreas` (rect / corridor / радиус) → невидимые `ZoneVolume`. Закрываемые зоны — с `gateUpgrade` в `Config/Zones`.
+- Раз в 0.5 с: игрок в закрытой ему зоне возвращается на последнее разрешённое место (или к точке появления, если и оно закрылось, например после перерождения), получает подсказку, в Output пишется `[ZoneGuard] …` со счётчиком нарушений. Банов нет.
+- Действия проверяют `ZoneGuardService:CanAct(player, position)` (и точку цели, и где стоит игрок): ловля слаймов и предметов (`CaptureService`), высасывание врагов и боссов (`CombatService.reach`, причина `locked`), сундуки и ритуалы (`ExplorationService`), алтари, урон и награды боссов (`BossService`).
+- Dev: `lockzone <zone>` закрыть себе зону, `gate <zone>` открыть, `zonecheck` где стою и пропустит ли сервер, `progress` открытые зоны и победы над боссами.

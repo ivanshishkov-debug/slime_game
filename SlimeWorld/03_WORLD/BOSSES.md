@@ -66,3 +66,5 @@
 | matriarch | hush, lanterns, pulse ✓ | 30 | 310/620 | 0→1 | +1800 | ✓ |
 | slagback | charge, quake, slag ✓ | 68 | 180/360 | 0→1 | +600 | ✓ |
 | kilnmother | magma, press, roll, shock ✓ | 20 | 410/820 | 0→1 | +2900 | ✓ |
+
+> 2026-12-10 (B8): до Lantern Hollow и Whisperbog нельзя было дойти пешком: проходы перекрывали невидимые стены Gloomwood. Исправлено.

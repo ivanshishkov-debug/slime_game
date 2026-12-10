@@ -24,6 +24,7 @@ local Vacuums = require(Shared.Config.Vacuums)
 
 local DataService = require(script.Parent.DataService)
 local MapService = require(script.Parent.MapService)
+local ZoneGuardService = require(script.Parent.ZoneGuardService)
 
 local TAG = "CombatTarget"
 local D = Combat.DRAIN
@@ -121,6 +122,9 @@ local function reach(player: Player, target: Target): (Vector3?, string?)
 	local at = target.position()
 	if at == nil then
 		return nil, "gone"
+	end
+	if not ZoneGuardService:CanAct(player, at) then
+		return nil, "locked" -- закрытая зона: ни урона, ни награды
 	end
 	local origin = root.Position + Vector3.new(0, 1.5, 0)
 	local offset = at - origin

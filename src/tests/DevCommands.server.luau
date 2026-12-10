@@ -97,6 +97,98 @@ local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 		character:PivotTo(CFrame.new(at.X, (y or 0) + 5, at.Z))
 		return true
 	end,
+	-- progress — открытые зоны и победы над боссами (печать в Output).
+	progress = function(player)
+		local data = DataService:Get(player)
+		if data == nil then
+			return false
+		end
+		local zones = {}
+		for id, open in data.unlockedZones or {} do
+			if open then
+				table.insert(zones, id)
+			end
+		end
+		local bosses = {}
+		for id, entry in data.exploration.bosses or {} do
+			table.insert(bosses, `{id}:{entry.wins or 0}`)
+		end
+		table.sort(zones)
+		table.sort(bosses)
+		print(`[Dev] progress zones=[{table.concat(zones, ",")}] bosses=[{table.concat(bosses, ",")}] sparks={data.sparks} rebirths={data.rebirths or 0}`)
+		return true
+	end,
+	-- tpxz 0 -690 0 -784 — встать в точку (x z) на землю и смотреть на (x2 z2).
+	tpxz = function(player, arg)
+		local nums = {}
+		for n in string.gmatch(arg or "", "%-?%d+%.?%d*") do
+			table.insert(nums, tonumber(n))
+		end
+		local character = player.Character
+		if #nums < 2 or character == nil then
+			return false
+		end
+		local y = MapService:GroundAt(nums[1], nums[2]) + 4
+		local look = if #nums >= 4 then Vector3.new(nums[3], y, nums[4]) else Vector3.new(nums[1], y, nums[2] - 10)
+		character:PivotTo(CFrame.lookAt(Vector3.new(nums[1], y, nums[2]), look))
+		print(`[Dev] tpxz ground {y - 4}`)
+		return true
+	end,
+	-- walkto matriarch_hollow — персонаж сам идёт пешком (PathfindingService + Humanoid:MoveTo), врата как есть.
+	-- Печатает, где застрял, если не дошёл.
+	walkto = function(player, arg)
+		local area: any = WorldAreas.byId[arg or ""]
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if area == nil or humanoid == nil or root == nil then
+			return false
+		end
+		task.spawn(function()
+			local PFS = game:GetService("PathfindingService")
+			local goal = Vector3.new(area.center.X, MapService:GroundAt(area.center.X, area.center.Z) + 2, area.center.Z)
+			local path = PFS:CreatePath({ AgentRadius = 2, AgentHeight = 5, AgentCanJump = true, WaypointSpacing = 8 })
+			local ok = pcall(function()
+				path:ComputeAsync(root.Position, goal)
+			end)
+			if not ok or path.Status ~= Enum.PathStatus.Success then
+				print(`[Walk] {arg}: no path ({if ok then path.Status.Name else "error"}) from {root.Position}`)
+				return
+			end
+			local points = path:GetWaypoints()
+			print(`[Walk] {arg}: {#points} waypoints`)
+			for index, point in points do
+				if point.Action == Enum.PathWaypointAction.Jump then
+					humanoid.Jump = true
+				end
+				humanoid:MoveTo(point.Position)
+				local reached = humanoid.MoveToFinished:Wait()
+				if not reached then
+					print(`[Walk] {arg}: stuck at waypoint {index}/{#points} near {root.Position} (wanted {point.Position})`)
+					return
+				end
+			end
+			print(`[Walk] {arg}: arrived, {math.floor((root.Position - goal).Magnitude)} studs from center`)
+		end)
+		return true
+	end,
+	-- lockzone gloomwood — закрыть себе зону (проверка античита ZoneGuard); открыть обратно — gate gloomwood.
+	lockzone = function(player, arg)
+		return DataService:Update(player, { "unlockedZones", arg or "" }, function()
+			return nil
+		end)
+	end,
+	-- zonecheck — где стою и выпустит ли сервер (ZoneGuardService).
+	zonecheck = function(player)
+		local ZoneGuardService = require(Services.ZoneGuardService) :: any
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root == nil then
+			return false
+		end
+		local ok = ZoneGuardService:CanAct(player, root.Position)
+		print(`[Dev] zonecheck at {math.floor(root.Position.X)},{math.floor(root.Position.Z)} zone={ZoneGuardService:ZoneAt(root.Position)} canAct={ok} violations={ZoneGuardService:Violations(player)}`)
+		return true
+	end,
 	-- boss thistlehide — разбудить босса; bossdmg thistlehide 999 — нанести урон (щит снимается).
 	boss = function(_player, arg)
 		return BossService:Wake(arg or "")

@@ -24,6 +24,7 @@ local Net = require(Shared.Net)
 local DataService = require(script.Parent.DataService)
 local MapService = require(script.Parent.MapService)
 local RewardService = require(script.Parent.RewardService)
+local ZoneGuardService = require(script.Parent.ZoneGuardService)
 
 local ExplorationService = {
 	Name = "ExplorationService",
@@ -269,6 +270,9 @@ local function openChest(player: Player, def: Exploration.ChestDef)
 	if (root.Position - (model.PrimaryPart :: BasePart).Position).Magnitude > Exploration.OPEN_DISTANCE then
 		return
 	end
+	if not ZoneGuardService:CanAct(player, (model.PrimaryPart :: BasePart).Position) then
+		return
+	end
 	local now = os.time()
 	local ok, reason = Loot.chestStatus(def, stateOf(data), hasLens(data), power(data), now)
 	if not ok then
@@ -303,6 +307,9 @@ local function useRiteStep(player: Player, rite: Exploration.RiteDef, stepIndex:
 		return
 	end
 	if (root.Position - (model.PrimaryPart :: BasePart).Position).Magnitude > Exploration.OPEN_DISTANCE then
+		return
+	end
+	if not ZoneGuardService:CanAct(player, (model.PrimaryPart :: BasePart).Position) then
 		return
 	end
 	local step = rite.steps[stepIndex]

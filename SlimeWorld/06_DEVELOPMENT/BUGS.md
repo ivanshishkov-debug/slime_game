@@ -10,3 +10,4 @@
 | B6 | Thudmaw бьёт впервые только через ~9 с после появления | `pvecheck thudmaw` | так задумано (медленный), но стоит проверить ощущение | наблюдение |
 
 | B7 | Перерождение стёрло бы купленные gamepasses и историю чеков | купить pass → Rebirth | `Rebirth.KEEP` не знал о новых полях | исправлено до релиза 2026-12-10 (`store`, `loadouts` в KEEP, тест) |
+| B8 | Нельзя дойти пешком до Lantern Hollow (Lantern Matriarch), Whisperbog (Mirebell) и Obsidian Shelf | идти по коридору из Gloomwood / Ember | невидимые стены Gloomwood (юг z −721, запад x −161) и Ember (юг z −161) ставились сплошными. `pathaudit` их не видел (PathfindingService не учитывает стены с CanQuery = false), поэтому B4 «10/10» вводил в заблуждение | исправлено 2026-12-10: проёмы считаются сами по `WorldAreas.corridor` (`corridorGaps`, `wallAlongZ`), тест `WorldWalls.spec` |
