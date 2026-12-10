@@ -98,7 +98,15 @@ local function card(def: any, entry: any, order: number)
 		panel.BackgroundColor3 = Theme.tint(rarity.color, 0.55)
 	end
 	-- Редкость видна и у непойманных: рамка и плашка её цвета.
-	Theme.stroke(panel, if caught then 3 else 2, rarity.color)
+	-- Collector Pack (косметика): пойманные виды в золотой рамке с мягким бликом.
+	local gilded = caught and player:GetAttribute("Collector") == true
+	Theme.stroke(panel, if gilded then 4 elseif caught then 3 else 2, if gilded then Color3.fromHex("FFC83D") else rarity.color)
+	if gilded then
+		local shine = Instance.new("UIGradient")
+		shine.Color = ColorSequence.new(Color3.fromHex("FFFFFF"), Color3.fromHex("FFF1C9"))
+		shine.Rotation = 35
+		shine.Parent = panel
+	end
 	local tag = Theme.panel(panel, rarity.color, {
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -8, 0, 8),

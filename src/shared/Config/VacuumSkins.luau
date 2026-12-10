@@ -23,6 +23,7 @@ export type SkinDef = {
 	effectColor: Color3?,
 	anim: string?,
 	exclusive: boolean?, -- не выпадает из капсул: только за боссов и исследование (Config/Exploration, Config/Bosses)
+	store: string?, -- выдаётся покупкой из Config/Store (id товара); в магазине Sparks не продаётся
 }
 
 local M = Enum.Material
@@ -61,6 +62,10 @@ local list: { SkinDef } = {
 	{ id = "lanternlight", displayName = "Lanternlight", rarity = "Epic", exclusive = true, theme = "Moonlit glass and old bronze from the Lantern Matriarch.", body = s("2C2747", M.SmoothPlastic, 0.15), trim = s("B9925A", M.Metal, 0.2), accent = s("3E3566", M.Glass, 0.2), dark = s("16132A", M.Leather), glow = Color3.fromHex("FFD58A"), tank = Color3.fromHex("FFE7B8"), effect = "wisps", effectColor = Color3.fromHex("FFE3A3"), anim = "pulse" },
 	{ id = "kilnforged", displayName = "Kilnforged", rarity = "Legendary", exclusive = true, theme = "Fired clay and molten glaze from Kilnmother.", body = s("8A4B2E", M.Slate), trim = s("D9A35E", M.Metal, 0.15), accent = s("4A2618", M.Basalt), dark = s("1F120C", M.Leather), glow = Color3.fromHex("FFB347"), tank = Color3.fromHex("FFD08A"), effect = "embers", effectColor = Color3.fromHex("FFAA4A"), anim = "flicker" },
 	{ id = "cartographer", displayName = "Cartographer", rarity = "Legendary", exclusive = true, theme = "Brass compass rings and inked map canvas. For finding every relic.", body = s("E6D3A8", M.Fabric), trim = s("B8863B", M.Metal, 0.25), accent = s("6B4A2B", M.Wood), dark = s("3A2716", M.Leather), glow = Color3.fromHex("7FE0FF"), tank = Color3.fromHex("D2F3FF"), effect = "sparkle", effectColor = Color3.fromHex("FFE3A0") },
+	-- Эксклюзивные за покупки магазина (Config/Store): только косметика, из капсул не выпадают.
+	{ id = "royal_gilt", displayName = "Royal Gilt", rarity = "Legendary", exclusive = true, store = "vip", theme = "VIP: mirror gold, royal purple velvet, a crown of sparkles.", body = s("F2C14E", M.Metal, 0.35), trim = s("6B2FA8", M.Fabric), accent = s("FFE7A0", M.Metal, 0.3), dark = s("3A1A5C", M.Leather), glow = Color3.fromHex("FFE27A"), tank = Color3.fromHex("FFF3C4"), effect = "sparkle", effectColor = Color3.fromHex("FFE58A"), anim = "pulse" },
+	{ id = "prism_archive", displayName = "Prism Archive", rarity = "Epic", exclusive = true, store = "collector_pack", theme = "Collector Pack: specimen glass and catalogue brass.", body = s("DDF3FF", M.Glass, 0.3), trim = s("C99A4A", M.Metal, 0.25), accent = s("FF9AD5", M.Glass, 0.3), dark = s("3B3550", M.Leather), glow = Color3.fromHex("FFB8E8"), tank = Color3.fromHex("FFE3F5"), effect = "sparkle", effectColor = Color3.fromHex("FFD1F0"), anim = "hue" },
+	{ id = "meadow_bloom", displayName = "Meadow Bloom", rarity = "Rare", exclusive = true, store = "starter_bundle", theme = "Starter Bundle: clover green, daisy white, soft petals.", body = s("7ED37A", M.SmoothPlastic, 0.1), trim = s("FFFFFF", M.SmoothPlastic), accent = s("FFD84A", M.SmoothPlastic), dark = s("2F4A2A", M.Rubber), glow = Color3.fromHex("E9FF9A"), tank = Color3.fromHex("F2FFD8"), effect = "bubbles", effectColor = Color3.fromHex("FFF6B0") },
 }
 
 local byId: { [string]: SkinDef } = {}

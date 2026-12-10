@@ -23,6 +23,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
 local Tags = require(Shared:WaitForChild("Tags"))
 local Bubbles = require(Shared:WaitForChild("Logic"):WaitForChild("Bubbles"))
+local Capacity = require(Shared:WaitForChild("Logic"):WaitForChild("Capacity"))
 local ClientSettings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("ClientSettings"))
 
 local InputController = require(script.Parent.InputController)
@@ -119,9 +120,9 @@ local function fits(target: Instance): boolean
 		return false
 	end
 	if entry.kind == "creature" then
-		return #(data.slimeBag or {}) < W.BAG_CAPACITY
+		return #(data.slimeBag or {}) < Capacity.bag(data, workspace:GetServerTimeNow())
 	end
-	return Bubbles.withInserted(data.bubbles, data.wandCapacity, entry, W.STACK_MAX) ~= nil
+	return Bubbles.withInserted(data.bubbles, data.wandCapacity, entry, Capacity.stackMax(data)) ~= nil
 end
 
 local function isPending(id: string): boolean

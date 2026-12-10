@@ -101,3 +101,21 @@
 | M3 | Решить: создать группу Roblox (для владения игрой и ассетами) | todo |
 | M4 | ~~Waspes~~ → заменён, см. ADR-008 | done |
 | M5 | Figma: создать файл или подключить доступ | done (MCP) |
+
+## PROMPT 06 — Магазин, экономика, монетизация (2026-12-10)
+| Id | Задача | Результат | Статус |
+|---|---|---|---|
+| T6.1 | Каталог `Config/Store` (7 категорий, поля товара, вкл/выкл) | `Store.spec` | tested-in-studio ✅ |
+| T6.2 | `Logic/Capacity`: сумка, стопка, пузыри, наборы | `Store.spec` | tested-in-studio ✅ |
+| T6.3 | `PurchaseService`: ProcessReceipt, PurchaseId, gamepasses, песочница | dev `store …` в Play | tested-in-studio ✅ (песочница) |
+| T6.4 | `StoreController` — API для UI из Figma | вкладка Store | tested-in-studio ✅ |
+| T6.5 | VIP / Collector косметика (титул, чат, искры, рамки Dex) | — | written (визуально не проверено) |
+| T6.6 | Наборы пылесоса `LoadoutAction` | — | written |
+| T6.7 | Bag Stitching I/II за Sparks | `Store.spec` | tested-in-studio ✅ |
+| T6.8 | Схема v6, перерождение сохраняет покупки | `Store.spec` | tested-in-studio ✅ |
+
+## Ручные задачи PROMPT 06
+| Id | Задача | Статус |
+|---|---|---|
+| M6 | Создать 6 passes и 9 products, вписать ID в `Config/Store` ([[ROBLOX_PURCHASE_SETUP]]) | todo |
+| M7 | Иконки товаров 512×512 (можно в Figma) | todo |

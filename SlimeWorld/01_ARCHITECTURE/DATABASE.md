@@ -57,3 +57,8 @@ export type CorralData = {
 - `redeemedCodes: { [codeId]: true }` — использованные промокоды.
 - `newsSeen: number` — id последней прочитанной новости.
 - Миграция `STEPS[2]` (v2 → v3) переносит прежние `music`/`sfx` в новые настройки. Перерождение сохраняет все три поля.
+
+## v6 (PROMPT 06, 2026-12-10)
+- `store = { passes, receipts, receiptOrder, bought, tempBagUntil, donated }` — покупки за Robux ([[SHOP_SYSTEM]]). `receipts` — обработанные PurchaseId (последние 200), обновляются целиком (ключи-строки не идут в путь PathUtil).
+- `loadouts = { { vacuum, skin } }` — наборы пылесоса.
+- Миграция `[5]` только добавляет поля. `Rebirth.KEEP` сохраняет `store` и `loadouts`.

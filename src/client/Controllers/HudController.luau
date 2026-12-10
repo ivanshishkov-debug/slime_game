@@ -20,6 +20,7 @@ local Species = require(Config:WaitForChild("Species"))
 local Items = require(Config:WaitForChild("Items"))
 local Variants = require(Config:WaitForChild("Variants"))
 local Gameplay = require(Config:WaitForChild("Gameplay"))
+local Capacity = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Logic"):WaitForChild("Capacity"))
 local Net = require(Shared:WaitForChild("Net"))
 
 local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
@@ -216,7 +217,9 @@ local function renderBag(data: any, active: number)
 	local button = bagButton :: TextButton
 	local isActive = active > B and #bag > 0
 	local shown = if isActive then bag[active - B] else bag[1]
-	local key = `{#bag}|{if shown then slotKey(shown) else ""}`
+	local bagCap = Capacity.bag(data, workspace:GetServerTimeNow())
+	local boostLeft = Capacity.tempBagLeft(data, workspace:GetServerTimeNow())
+	local key = `{#bag}|{bagCap}|{if shown then slotKey(shown) else ""}`
 	if key ~= lastBagKey then
 		lastBagKey = key
 		if shown then
@@ -232,7 +235,24 @@ local function renderBag(data: any, active: number)
 		end
 		local count = button:FindFirstChild("BagCount") :: Frame
 		local text = count:FindFirstChildWhichIsA("TextLabel", true) :: TextLabel
-		text.Text = `{#bag}/{Gameplay.Wand.BAG_CAPACITY}`
+		text.Text = `{#bag}/{bagCap}`
+	end
+	-- Временный буст сумки (Bag Booster): плашка с оставшимися минутами над кнопкой сумки.
+	local boost = button:FindFirstChild("Boost") :: TextLabel?
+	if boostLeft > 0 then
+		if boost == nil then
+			boost = Theme.outlinedLabel(button, "", 12, {
+				Name = "Boost",
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.new(0.5, 0, 0, -2),
+				Size = UDim2.new(1.4, 0, 0, 16),
+				TextColor3 = C.yellow,
+				ZIndex = 9,
+			})
+		end
+		(boost :: TextLabel).Text = `BOOST {math.ceil(boostLeft / 60)}m`
+	elseif boost then
+		boost:Destroy()
 	end
 	local stroke = button:FindFirstChild("Stroke") :: UIStroke
 	stroke.Thickness = if isActive then 4 else 3
@@ -998,6 +1018,30 @@ function HudController.Start(_self)
 	DataController:Observe("bubbles", renderSlots)
 	DataController:Observe("slimeBag", renderSlots)
 	DataController:Observe("wandCapacity", renderSlots)
+	-- Вместимость сумки зависит от покупок (Logic/Capacity) и истекающего буста.
+	DataController:Observe("store", renderSlots)
+	DataController:Observe("upgrades", renderSlots)
+	task.spawn(function()
+		while true do
+			task.wait(15)
+			local data = DataController:Get()
+			if data and (data :: any).store and ((data :: any).store.tempBagUntil or 0) > workspace:GetServerTimeNow() - 20 then
+				renderSlots()
+			end
+		end
+	end)
+	-- VIP: золотая обводка счётчика Sparks (только косметика).
+	local function applyVip()
+		local panel = gui:FindFirstChild("Sparks")
+		local stroke = panel and panel:FindFirstChildOfClass("UIStroke")
+		if stroke then
+			local vip = player:GetAttribute("VIP") == true
+			stroke.Color = if vip then Color3.fromHex("FFC83D") else C.ink
+			stroke.Thickness = if vip then 4 else 3
+		end
+	end
+	player:GetAttributeChangedSignal("VIP"):Connect(applyVip)
+	applyVip()
 	for _, key in { "stats", "ranch" } do
 		DataController:Observe(key, renderObjective)
 	end

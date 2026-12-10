@@ -430,3 +430,15 @@ Studio → **Test → Clients and Servers → 2 Players → Start**.
 - [ ] В бою с боссом Q — рывок-уворот, сумка не переключается. E — бросок подобранного снаряда.
 - [ ] Каждый из 5 боссов: одна модель, фазы, ярость на последней фазе, победа и лут.
 - [ ] Во время боя HUD скрыт (меню, Sparks, подсказки), слоты и сумка видны.
+
+## 7l. PROMPT 06: магазин и вместимость
+- [ ] Market → Store: 6 разделов (Passes, Sparks, Inventory, Offers, Support, Loadouts), карточки читаются, строка «Bag n/max · Stack · Loadouts».
+- [ ] В Studio купить Expanded Bag (песочница): карточка «Owned», счётчик сумки n/32 или больше.
+- [ ] VIP: над головой «VIP», в чате [VIP] золотом, золотые искры, золотая обводка Sparks.
+- [ ] Collector Pack: титул Collector, пойманные в Mellowdex в золотой рамке.
+- [ ] Bag Booster: плашка BOOST над сумкой, через час слаймы сверх лимита остаются.
+- [ ] Extra Storage: в пузырь влезает 40 одинаковой еды.
+- [ ] Loadouts: «Save current» → сменить пылесос → «Equip» возвращает набор.
+- [ ] Upgrades → Bag Stitching за Sparks: сумка 24 → 28 → 32.
+- [ ] После создания реальных ID: окно Roblox открывается, отмена пишет «Purchase cancelled», покупка выдаёт один раз ([[ROBLOX_PURCHASE_SETUP]]).
+- [ ] После теста: `store reset` в Studio, чтобы песочные покупки не остались в сохранении.

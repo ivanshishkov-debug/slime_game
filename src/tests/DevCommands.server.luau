@@ -36,11 +36,16 @@ local MapService = require(Services.MapService) :: any
 local WorldAreas = require(ReplicatedStorage.Shared.Config.WorldAreas)
 local MaterialsConfig = require(ReplicatedStorage.Shared.Config.Materials)
 local RebirthService = require(Services.RebirthService) :: any
+local PurchaseService = require(Services.PurchaseService) :: any
+local StoreConfig = require(ReplicatedStorage.Shared.Config.Store)
+local CapacityLogic = require(ReplicatedStorage.Shared.Logic.Capacity)
 local Tags = require(ReplicatedStorage.Shared.Tags)
 
 local function rootOf(player: Player): BasePart?
 	return player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 end
+
+local storeSnapshot: any = nil -- store snapshot/restore: тестовые покупки не остаются в сохранении
 
 local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 	-- rebirth — перерождение первого игрока (проверки как у Remote).
@@ -203,6 +208,81 @@ local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 			print("[PvECheck] done")
 		end)
 		return true
+	end,
+	-- store <sub> — магазин за Robux в песочнице Studio (PurchaseService):
+	--   store buy <itemId>             — как кнопка в магазине (StoreAction "buy")
+	--   store replay <itemId> <id>     — прислать чек product с PurchaseId <id> (повтор — проверка защиты)
+	--   store offline <itemId>         — чек для игрока, которого нет на сервере (ждём NotProcessedYet)
+	--   store state | store reset      — показать / сбросить data.store
+	store = function(player, arg)
+		local sub, rest = string.match(arg or "", "^(%S+)%s*(.*)$")
+		local data = DataService:Get(player)
+		if data == nil then
+			return false
+		end
+		if sub == "buy" then
+			local result = PurchaseService._onStoreAction(player, "buy", rest)
+			print(`[Dev] store buy {rest}: ok={result.ok} state={result.state} reason={result.reason}`)
+			return result.ok
+		elseif sub == "replay" or sub == "offline" then
+			local itemId, purchaseId = string.match(rest, "^(%S+)%s*(%S*)$")
+			local item = itemId and StoreConfig.byId[itemId]
+			if item == nil then
+				return false
+			end
+			local before = data.sparks
+			local decision = PurchaseService._handleReceipt({
+				PlayerId = if sub == "offline" then 1 else player.UserId,
+				ProductId = 0,
+				PurchaseId = if purchaseId ~= "" then purchaseId else "dev-receipt",
+			}, item)
+			local after = (DataService:Get(player) :: any).sparks
+			print(`[Dev] store {sub} {itemId} {purchaseId}: {decision.Name} sparks {before} -> {after}`)
+			return true
+		elseif sub == "state" then
+			local s = data.store
+			local passes, bought = {}, {}
+			for id in s.passes do
+				table.insert(passes, id)
+			end
+			for id, n in s.bought do
+				table.insert(bought, `{id}x{n}`)
+			end
+			local now = os.time()
+			print(`[Dev] store state sparks={data.sparks} passes=[{table.concat(passes, ",")}] bought=[{table.concat(bought, ",")}] receipts={#s.receiptOrder} bag={#data.slimeBag}/{CapacityLogic.bag(data, now)} stack={CapacityLogic.stackMax(data)} loadouts={CapacityLogic.loadouts(data)} boost={CapacityLogic.tempBagLeft(data, now)}s donated={s.donated} VIP={player:GetAttribute("VIP")} Collector={player:GetAttribute("Collector")} skins.royal_gilt={data.skins.owned.royal_gilt}`)
+			return true
+		elseif sub == "snapshot" then
+			storeSnapshot = { sparks = data.sparks, skin = data.skins.equipped, bag = table.clone(data.slimeBag) }
+			return true
+		elseif sub == "restore" and storeSnapshot then
+			local snap = storeSnapshot :: any
+			DataService:Update(player, { "sparks" }, function()
+				return snap.sparks
+			end)
+			DataService:Update(player, { "skins", "equipped" }, function()
+				return snap.skin
+			end)
+			DataService:Update(player, { "slimeBag" }, function()
+				return snap.bag
+			end)
+			sub = "reset"
+		end
+		if sub == "reset" then
+			DataService:Update(player, { "store" }, function()
+				return { passes = {}, receipts = {}, receiptOrder = {}, bought = {}, tempBagUntil = 0, donated = 0 }
+			end)
+			for _, item in StoreConfig.ITEMS do
+				if item.reward.skin then
+					DataService:Update(player, { "skins", "owned", item.reward.skin }, function()
+						return nil
+					end)
+				end
+			end
+			player:SetAttribute("VIP", false)
+			player:SetAttribute("Collector", false)
+			return true
+		end
+		return false
 	end,
 	-- bossaudit — через 5 с перечислить все модели в радиусе 60 от каждого босса (поиск дублей).
 	bossaudit = function()

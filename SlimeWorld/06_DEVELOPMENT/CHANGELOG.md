@@ -488,3 +488,16 @@
 - `ServerStorage.NatureAssets` (22 модели природы), `PropAssets` (30 построек и реквизита), `FoodMeshes` (еда из Blender) выгружены в `assets/place/*.rbxm` (770 КБ, скриптов нет) и подключены в `default.project.json`.
 - Теперь у друга после `git pull` и подключения Rojo те же деревья, постройки и еда, что и в основном месте. Раньше у него был запасной декор из шаров.
 - **Проверено в Studio:** папки переименованы, Rojo создал новые — 88 / 414 / 45 объектов, MeshId, размеры и текстуры совпали с оригиналом. В Play деревья и реквизит на месте. Старые копии удалены.
+
+## 2026-12-10 — PROMPT 06: магазин, экономика, монетизация, вместимость
+- **Каталог** `Config/Store`: 7 категорий (Gamepasses, Sparks Packs, Vacuum Upgrades, Vacuum Skins, Inventory, Offers, Support). Товары за Sparks не дублируются, берутся из Vacuums / VacuumSkins / Upgrades. [[SHOP_SYSTEM]]
+- **Gamepasses:** Expanded Bag (+8), Big Bag (+16, складывается), VIP, Extra Storage (стопка 40), Extra Vacuum Loadout (+2 набора), Collector Pack. [[GAMEPASSES]]
+- **Products:** 3 пакета Sparks (1 500 / 3 500 / 10 000), Bag Booster (+12 на час, до 4 ч), Starter Bundle (один раз), донат 10/25/50/100 без наград. [[DEVELOPER_PRODUCTS]]
+- **Сервер** `PurchaseService`: окна Roblox только с сервера, награды products только в `ProcessReceipt`, PurchaseId в `data.store.receipts` (повтор не выдаёт), `NotProcessedYet` без профиля, проверка gamepasses `UserOwnsGamePassAsync` при входе (сбой — кэш), возврат снимает перк.
+- **Вместимость** `Logic/Capacity`: сумка 24 + Bag Stitching I/II за Sparks (до 32) + passes + буст; стопка; наборы. Лишнее при переполнении не удаляется. [[INVENTORY_SYSTEM]]
+- **UI:** вкладка Store в Market (временная, поверх `StoreController`), плашка BOOST над сумкой, золотая обводка Sparks у VIP, титулы и тег в чате (`VipController`), золотые рамки Mellowdex у Collector.
+- 3 эксклюзивных скина: Royal Gilt (VIP), Prism Archive (Collector), Meadow Bloom (Starter Bundle). Из капсул не выпадают.
+- Данные: схема v6 (`store`, `loadouts`), перерождение их сохраняет (B7).
+- Dev: `store buy/replay/offline/state/snapshot/restore/reset`. `DataService:Save`, `DataService:IsReady`.
+- **Проверено в Studio:** тесты 597/597, selene чисто. Песочница в Play: Pouch +1 500; чек RCPT-1 выдан один раз (повтор → без Sparks); чек для отсутствующего игрока → NotProcessedYet; VIP второй раз → «Already owned»; Starter Bundle второй раз → «Already purchased»; Bag Booster ×2 → 7 190 с; Big Bag + буст → сумка 5/52; Extra Storage → стопка 40; донат → Sparks не изменились. Вкладка Store открывается, VIP показан Owned, обводка Sparks золотая. Тестовые покупки откачены (`store restore`).
+- **Не проверено:** настоящие окна Roblox (ID ещё не созданы), сверка владения gamepasses и возврат (нужен реальный ID), титул/искры VIP и тег в чате на экране, плашка BOOST, наборы пылесоса руками.

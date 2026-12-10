@@ -5,7 +5,7 @@ export type FoodCategory = "Veggie" | "Fruit" | "Critter"
 export type Diet = FoodCategory | "Omnivore"
 export type Temperament = "Calm" | "Energetic" | "Shy" | "Grumpy"
 export type ItemKind = "Food" | "Resource" | "ChordGem"
-export type UpgradeCategory = "Wand" | "Ranch" | "Gear" | "Zone"
+export type UpgradeCategory = "Wand" | "Ranch" | "Gear" | "Zone" | "Bag"
 
 export type SpeciesDef = {
 	id: string,
@@ -56,6 +56,7 @@ export type UpgradeDef = {
 	unlocksZone: string?, -- покупка открывает зону (data.unlockedZones[zone] = true)
 	materials: { [string]: number }?, -- кроме Sparks нужны материалы (Config/Materials)
 	requires: UpgradeRequirement?,
+	bagSlots: number?, -- категория Bag: + места в сумке для слаймов (Logic/Capacity)
 }
 
 export type HabitatDef = {
@@ -101,6 +102,16 @@ export type CorralData = {
 	drops: { [string]: number },
 }
 
+-- Покупки за Robux (Config/Store, Logic/StoreRules). passes — кэш владения, источник правды — MarketplaceService.
+export type StoreData = {
+	passes: { [string]: boolean },
+	receipts: { [string]: boolean },
+	receiptOrder: { string },
+	bought: { [string]: number },
+	tempBagUntil: number,
+	donated: number,
+}
+
 export type PlayerData = {
 	schemaVersion: number,
 	sparks: number,
@@ -133,6 +144,8 @@ export type PlayerData = {
 		zoneBonus: { [string]: boolean },
 	},
 	materials: { [string]: number }, -- Config/Materials (не в баке)
+	store: StoreData,
+	loadouts: { { vacuum: string?, skin: string? } },
 }
 
 return {}

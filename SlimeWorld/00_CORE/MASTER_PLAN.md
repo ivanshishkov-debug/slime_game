@@ -51,3 +51,7 @@
 - **Ф5:** `CaptureService` + `WandController` + визуал пузырей на клиенте.
 - **Ф6–7:** `RanchService`, `CorralService`, `HarmonyCalculator`, `MarketService`, `ShopService`.
 - Детально по задачам — [[TASKS]].
+
+## Монетизация (PROMPT 06, 2026-12-10)
+- Сделано: магазин с 7 категориями, 6 gamepasses, 5 products + 4 доната, раздельная вместимость, серверная обработка покупок. [[SHOP_SYSTEM]]
+- Перед релизом: создать товары в Creator Dashboard ([[ROBLOX_PURCHASE_SETUP]]), подключить дизайн магазина от друга через `StoreController`, проверить покупки в живой игре.

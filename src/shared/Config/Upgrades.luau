@@ -12,6 +12,9 @@ local Upgrades: { [string]: Types.UpgradeDef } = {
 
 	stamina_plus = { id = "stamina_plus", displayName = "Stamina+", category = "Gear", cost = 300, perCorral = false, description = "Sprint 50% longer" },
 	puffer_pack = { id = "puffer_pack", displayName = "Puffer Pack", category = "Gear", cost = 800, perCorral = false, description = "Hold jump in the air to glide" },
+	-- Сумка для слаймов за Sparks (PROMPT 06): бесплатный путь 24 → 32 места. Gamepasses дают сверху (Config/Store).
+	bag_stitch_1 = { id = "bag_stitch_1", displayName = "Bag Stitching", category = "Bag", cost = 2000, perCorral = false, bagSlots = 4, description = "Slime bag +4 slots (24 → 28)" },
+	bag_stitch_2 = { id = "bag_stitch_2", displayName = "Bag Stitching II", category = "Bag", cost = 6000, perCorral = false, bagSlots = 4, description = "Slime bag +4 more slots (28 → 32)", requires = { upgrades = { "bag_stitch_1" } } },
 	-- Снаряжение за материалы исследования (PROMPT 03, Config/Materials).
 	seeker_lens = { id = "seeker_lens", displayName = "Seeker Lens", category = "Gear", cost = 600, materials = { glimmer_ore = 4 }, perCorral = false, description = "Reveals veiled chests and pings unopened chests nearby" },
 	thistle_guard = { id = "thistle_guard", displayName = "Thistle Guard", category = "Gear", cost = 900, materials = { thistle_heart = 1, glimmer_ore = 3 }, perCorral = false, description = "Bark padding: take 35% less damage and half the knockback" },

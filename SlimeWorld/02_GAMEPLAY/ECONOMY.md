@@ -46,3 +46,8 @@ dailyMod ∈ [0.85, 1.15] — детерминированно от (UTC-ден�
 
 ## Защиты
 Все изменения `sparks` — только `EconomyService:Add/Spend(player, amount, reason)` с логом причины; отрицательный баланс невозможен; покупка атомарна (проверка + списание + выдача в одном `DataService:Update`).
+
+## PROMPT 06 (2026-12-10): магазин за Robux и сумка
+- Валюта по-прежнему одна — Sparks. Robux только покупают Sparks-пакеты, удобство и косметику: [[SHOP_SYSTEM]], [[MONETIZATION_BALANCE]].
+- Новые траты Sparks: Bag Stitching 2 000 и Bag Stitching II 6 000 (сумка 24 → 28 → 32), [[INVENTORY_SYSTEM]].
+- Продажа ресурсов ×1.3 (PROMPT 05c), награды сундуков 40–480, боссов 300–2 000.

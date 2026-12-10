@@ -47,6 +47,10 @@ local template: Types.PlayerData = {
 	daily = { lastClaimDay = 0, streak = 0, questDay = 0, quests = {} }, -- Logic/Daily, ведёт DailyService
 	exploration = { chests = {}, secrets = {}, relics = {}, rites = {}, ritesDone = {}, bosses = {}, zoneBonus = {} }, -- ExplorationService, BossService
 	materials = {}, -- Config/Materials
+	-- Магазин за Robux (PROMPT 06, Logic/StoreRules): владение gamepasses (кэш, сверяется с Roblox при входе),
+	-- обработанные PurchaseId (защита от повторной выдачи), счётчики покупок, временный буст сумки, сумма поддержки.
+	store = { passes = {}, receipts = {}, receiptOrder = {}, bought = {}, tempBagUntil = 0, donated = 0 },
+	loadouts = {}, -- сохранённые наборы пылесоса { vacuum, skin } (VacuumService, Logic/Capacity.loadouts)
 }
 
 return template

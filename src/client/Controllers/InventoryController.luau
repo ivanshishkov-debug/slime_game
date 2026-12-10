@@ -16,6 +16,7 @@ local Species = require(Config:WaitForChild("Species"))
 local Items = require(Config:WaitForChild("Items"))
 local Variants = require(Config:WaitForChild("Variants"))
 local Gameplay = require(Config:WaitForChild("Gameplay"))
+local Capacity = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Logic"):WaitForChild("Capacity"))
 local CreatureModels = require(Shared:WaitForChild("Visual"):WaitForChild("CreatureModels"))
 
 local UI = script.Parent.Parent:WaitForChild("UI")
@@ -115,7 +116,7 @@ local function render()
 			shown += 1
 			local e = entry :: any
 			local variant = e.variant and Variants.get(e.variant)
-			entryCard(B + index, if variant then `{variant.displayName} {def.displayName}` else def.displayName, 1, def.rarity, `Slime bag {index}/{Gameplay.Wand.BAG_CAPACITY} · hunger {e.hunger}. {def.description or ""}`, function(holder)
+			entryCard(B + index, if variant then `{variant.displayName} {def.displayName}` else def.displayName, 1, def.rarity, `Slime bag {index}/{Capacity.bag(data, workspace:GetServerTimeNow())} · hunger {e.hunger}. {def.description or ""}`, function(holder)
 				Preview3D.thumbnail(holder, CreatureModels.get(def.id), { Size = UDim2.fromScale(1, 1) })
 			end, B + index == activeSlot, function()
 				WandController:SetActiveSlot(B + index)

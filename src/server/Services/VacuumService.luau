@@ -4,6 +4,8 @@
 	  • выдаёт инструмент выбранной модели и скина при каждом спавне и после смены;
 	  • VacuumAction(action, id): "buy" — купить следующую модель, "equip" — взять купленную;
 	  • SkinAction(action, id?): "equip" — надеть скин, "open" — открыть капсулу (Logic/Capsule).
+	  • LoadoutAction(action, index): "save" — запомнить пылесос+скин в набор, "apply" — надеть набор, "clear".
+	    Число наборов — Logic/Capacity.loadouts (база + gamepass Extra Vacuum Loadout).
 	Вместимость пузырей (data.wandCapacity) всегда равна capacity выбранной модели.
 	Модель на персонаже видят все (инструмент реплицируется), вкл. скин.
 ]]
@@ -18,6 +20,7 @@ local Rarity = require(Shared.Config.Rarity)
 local Net = require(Shared.Net)
 local Guard = require(Shared.Util.Guard)
 local Shop = require(Shared.Logic.Shop)
+local Capacity = require(Shared.Logic.Capacity)
 local Capsule = require(Shared.Logic.Capsule)
 local Bubbles = require(Shared.Logic.Bubbles)
 local VacuumModels = require(Shared.Visual.VacuumModels)
@@ -199,6 +202,48 @@ local function onSkinAction(player: Player, action: string, id: string?): any
 	return { ok = false, reason = "Unknown action" }
 end
 
+local function onLoadoutAction(player: Player, action: string, index: number): any
+	local data = DataService:Get(player)
+	if data == nil then
+		return { ok = false, reason = "Data not loaded" }
+	end
+	local slots = Capacity.loadouts(data)
+	if index > slots then
+		return { ok = false, reason = "Get Extra Vacuum Loadout for more slots" }
+	end
+	local loadouts = table.clone(data.loadouts or {})
+	for i = #loadouts + 1, index do
+		loadouts[i] = {}
+	end
+	if action == "save" then
+		loadouts[index] = { vacuum = data.vacuums.equipped, skin = data.skins.equipped }
+	elseif action == "clear" then
+		loadouts[index] = {}
+	elseif action == "apply" then
+		local loadout = loadouts[index]
+		if loadout == nil or loadout.vacuum == nil then
+			return { ok = false, reason = "Empty loadout" }
+		end
+		if loadout.vacuum ~= data.vacuums.equipped then
+			local result = onVacuumAction(player, "equip", loadout.vacuum)
+			if not result.ok then
+				return result
+			end
+		end
+		local fresh = DataService:Get(player) :: any
+		if loadout.skin and fresh.skins.owned[loadout.skin] and fresh.skins.equipped ~= loadout.skin then
+			onSkinAction(player, "equip", loadout.skin)
+		end
+		return { ok = true }
+	else
+		return { ok = false, reason = "Unknown action" }
+	end
+	DataService:Update(player, { "loadouts" }, function()
+		return loadouts
+	end)
+	return { ok = true }
+end
+
 function VacuumService.Start(_self)
 	local function watch(player: Player)
 		player.CharacterAdded:Connect(function(character)
@@ -230,6 +275,15 @@ function VacuumService.Start(_self)
 			return value == nil or Guard.string(value, 24)
 		end,
 	}, { perSecond = 2, burst = 4 }, onSkinAction)
+
+	Net.onServerInvoke("LoadoutAction", {
+		function(value)
+			return value == "save" or value == "apply" or value == "clear"
+		end,
+		function(value)
+			return Guard.integer(value, 1, 16)
+		end,
+	}, { perSecond = 2, burst = 4 }, onLoadoutAction)
 end
 
 -- Перерождение и dev-команды: заново выдать инструмент по текущим данным.

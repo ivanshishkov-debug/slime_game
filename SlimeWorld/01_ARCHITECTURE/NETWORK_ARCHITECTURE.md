@@ -32,3 +32,10 @@
 - Модели существ/предметов создаются сервером в `Workspace.Runtime`, network owner — сервер (`SetNetworkOwner(nil)`).
 - `StreamingEnabled = true`, `StreamingTargetRadius` ~ 512, участки ранчо — `ModelStreamingMode.Atomic`. Клиентский код обязан переживать отсутствие инстансов (стриминг).
 - Состояние существа для UI (голод, настроение) — атрибуты модели (`Hunger`, `Mood`, `SpeciesId`, `OwnerUserId`).
+
+## PROMPT 06
+| Remote | Вид | Аргументы | Проверка |
+|---|---|---|---|
+| `StoreAction` | Function C→S | `("buy", itemId)` / `("refresh")` | action из списка, itemId есть в `Config/Store`, 2/с; итог решает сервер (`StoreRules.status`) |
+| `LoadoutAction` | Function C→S | `("save"\|"apply"\|"clear", index 1..16)` | index ≤ `Capacity.loadouts`, владение пылесосом и скином |
+| `StoreEvent` | Event S→C | `(kind, itemId, lines?)` | — |

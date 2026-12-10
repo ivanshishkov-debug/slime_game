@@ -19,7 +19,7 @@ local News = require(Shared.Config.News)
 local CodesLogic = require(Shared.Logic.Codes)
 local Capsule = require(Shared.Logic.Capsule)
 local Bubbles = require(Shared.Logic.Bubbles)
-local Gameplay = require(Shared.Config.Gameplay)
+local Capacity = require(Shared.Logic.Capacity)
 
 local Codes = require(script.Parent.Parent.Config.Codes)
 local DataService = require(script.Parent.DataService)
@@ -101,7 +101,7 @@ local function grant(player: Player, rewards: { any }): { { kind: string, text: 
 			if data then
 				local bubbles = data.bubbles
 				for _ = 1, reward.count or 1 do
-					bubbles = Bubbles.withInserted(bubbles, data.wandCapacity, { kind = "item", itemId = reward.id }, Gameplay.Wand.STACK_MAX) or bubbles
+					bubbles = Bubbles.withInserted(bubbles, data.wandCapacity, { kind = "item", itemId = reward.id }, Capacity.stackMax(data)) or bubbles
 				end
 				DataService:Update(player, { "bubbles" }, function()
 					return bubbles

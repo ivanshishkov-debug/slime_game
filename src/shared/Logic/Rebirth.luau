@@ -17,7 +17,7 @@ local Rebirth = {}
 Rebirth.BASE_COST = 15000
 Rebirth.COST_GROWTH = 1.6
 Rebirth.BONUS_PER_REBIRTH = 0.25
-Rebirth.KEEP = { "mellowdex", "lanterns", "stats", "settings", "guideStep", "schemaVersion", "skins", "redeemedCodes", "newsSeen" }
+Rebirth.KEEP = { "mellowdex", "lanterns", "stats", "settings", "guideStep", "schemaVersion", "skins", "redeemedCodes", "newsSeen", "store", "loadouts" } -- store: покупки за Robux и история чеков (PROMPT 06)
 
 function Rebirth.cost(n: number): number
 	return math.floor(Rebirth.BASE_COST * Rebirth.COST_GROWTH ^ n / 100 + 0.5) * 100

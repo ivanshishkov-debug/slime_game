@@ -21,12 +21,15 @@ local Remotes: { [string]: RemoteKind } = table.freeze({
 	RebirthRequest = "Function", -- () -> { ok, reason? }: перерождение ранчо (Logic/Rebirth)
 	RequestDeliver = "Function", -- (index 1..3) -> { ok, reason? }: сдать заказ рынка
 	DailyClaim = "Function", -- (index 0..3) -> { ok, reason?, reward? }: 0 — награда дня, 1..3 — задание (Logic/Daily)
+	StoreAction = "Function", -- (action: "buy"|"refresh", itemId?) -> { ok, reason?, state? } — покупки за Robux (PurchaseService)
+	LoadoutAction = "Function", -- (action: "save"|"apply"|"clear", index) -> { ok, reason? } — наборы пылесоса (VacuumService)
 	DevCommand = "Event", -- только Studio: клиент шлёт dev-команду (сервер в опубликованной игре её игнорирует)
 	-- S → C
 	DataInit = "Event",
 	DataDelta = "Event",
 	MarketPrices = "Event",
 	Notify = "Event",
+	StoreEvent = "Event", -- (kind: "granted"|"cancelled"|"failed"|"revoked", itemId, lines?) — итог покупки за Robux
 	Caught = "Event", -- (speciesId, variant?, isNew, newRare, creatureId): окно поимки у поймавшего
 	FxEvent = "Unreliable",
 	-- Исследование и бои (PROMPT 03)

@@ -1,7 +1,7 @@
 # CURRENT STATE
 
 **Дата:** 2026-12-10
-**Фаза:** v0.1.2 — слита ветка друга `ui-v3-jelly`: бои с боссами (фазы, рывок на Q в бою, броски, окна уязвимости), ждёт плейтеста [[PLAYTEST_CHECKLIST]] 7k. Ранее: v0.1.1 — PROMPT 05c: фиксы меню, атаки без shift lock, боссов; сумка для слаймов (Q, 24 места), +30% к продаже, редкие спавнятся чаще; ждёт плейтеста [[PLAYTEST_CHECKLIST]] 7j. Ранее: v0.1.0 — PROMPT 05: четвёртая земля Frostveil ([[FROSTVEIL]]), +10 видов, нарисованное меню и иконки, новый магазин, еда из Blender. Ждёт плейтеста [[PLAYTEST_CHECKLIST]] 7i. Ранее: v0.0.9 — PROMPT 04 (Figma-дизайн-система, PvE через удержание drain вместо стана, 4 агрессивных вида, доступ к боссам и Boss Lab; ждёт плейтеста [[PLAYTEST_CHECKLIST]] 7h). Ранее: v0.0.8 — PROMPT 03 (мир, исследование, боссы, Gnashling, авто-всасывание; ждёт плейтеста [[PLAYTEST_CHECKLIST]] 7g). Ранее: v0.0.7 — PROMPT 02 + слияние ветки `ui-v3-jelly` (Jelly Pop, Daily, лидеры, частицы) + кнопки v3.1 с иллюстрациями и главное меню по центру; ждёт плейтеста по [[PLAYTEST_CHECKLIST]] 7c–7e, остаток — [[REMAINING_WORK]]. Рабочая ветка `phase-2-core` пушится на GitHub после каждого коммита.
+**Фаза:** v0.1.3 — PROMPT 06: магазин за Robux (gamepasses, products, донат), раздельная вместимость, наборы пылесоса, VIP-косметика; реальные ID товаров ещё не созданы ([[ROBLOX_PURCHASE_SETUP]]), ждёт плейтеста [[PLAYTEST_CHECKLIST]] 7l. Ранее: v0.1.2 — слита ветка друга `ui-v3-jelly`: бои с боссами (фазы, рывок на Q в бою, броски, окна уязвимости), ждёт плейтеста [[PLAYTEST_CHECKLIST]] 7k. Ранее: v0.1.1 — PROMPT 05c: фиксы меню, атаки без shift lock, боссов; сумка для слаймов (Q, 24 места), +30% к продаже, редкие спавнятся чаще; ждёт плейтеста [[PLAYTEST_CHECKLIST]] 7j. Ранее: v0.1.0 — PROMPT 05: четвёртая земля Frostveil ([[FROSTVEIL]]), +10 видов, нарисованное меню и иконки, новый магазин, еда из Blender. Ждёт плейтеста [[PLAYTEST_CHECKLIST]] 7i. Ранее: v0.0.9 — PROMPT 04 (Figma-дизайн-система, PvE через удержание drain вместо стана, 4 агрессивных вида, доступ к боссам и Boss Lab; ждёт плейтеста [[PLAYTEST_CHECKLIST]] 7h). Ранее: v0.0.8 — PROMPT 03 (мир, исследование, боссы, Gnashling, авто-всасывание; ждёт плейтеста [[PLAYTEST_CHECKLIST]] 7g). Ранее: v0.0.7 — PROMPT 02 + слияние ветки `ui-v3-jelly` (Jelly Pop, Daily, лидеры, частицы) + кнопки v3.1 с иллюстрациями и главное меню по центру; ждёт плейтеста по [[PLAYTEST_CHECKLIST]] 7c–7e, остаток — [[REMAINING_WORK]]. Рабочая ветка `phase-2-core` пушится на GitHub после каждого коммита.
 
 ## Что есть
 - Vault `SlimeWorld/`: GDD, архитектура, ADR 001–009.
@@ -12,7 +12,7 @@
 - UI v3 «Jelly Pop» (`Client/UI/Theme`, [[UI_DESIGN]], [[ADR-010-jelly-pop-ui]]): кремовые панели с контуром, «желейные» кнопки, FredokaOne + Nunito, меню-иконки слева; HUD, Market, Mellowdex, тосты; FX-шарики; метка-подсказка (вкл. путь в Gloomwood); dev-клавиши L/K/J/P/O в Studio.
 - Мир v3 (MapService, [[MAP_DESIGN]]): остров на Terrain — ровный центр с хабом и 6 участками, холмистый лес, пруд, горы со снегом, Gloomwood за ущельем с вратами. Ember Reach — вулканическая долина на востоке за вратами gate_ember. Смена дня и ночи (DayNightService, 16 мин), атмосфера зон (AmbienceController).
 - Ферма: загоны, гармония/настроение, множитель производства, Chord Gems, побег Grumpy, Auto-Feeder; рынок с динамическим спросом, продажа в Exchange Bin; магазин улучшений (временное окно); цель-подсказка; планирование Puffer Pack.
-- Тесты: `ServerScriptService.Tests` — 556/556 в Studio; `selene src` — чисто. Раннер ждёт атрибут `Server.ServicesReady`.
+- Тесты: `ServerScriptService.Tests` — 597/597 в Studio; `selene src` — чисто. Раннер ждёт атрибут `Server.ServicesReady`.
 - Проверено в Studio: загрузка профиля, дельта sparks сервер → клиент, сохранение между сессиями.
 
 - Исследование (PROMPT 03): 11 новых участков и 3 пещеры, 29 сундуков, 16 секретов, 9 реликвий, 3 ритуала, 7 материалов, Атлас; 5 боссов и мини-боссов; агрессивный Gnashling; переключатель авто-всасывания. См. [[EXPLORATION_SYSTEM]].
@@ -56,3 +56,9 @@
 ## Не проверено
 - Удержание захвата с реальным прицеливанием мышью (серверный путь проверен через FireServer), тач/геймпад на устройстве.
 - Глиф «✦» не отображается шрифтом FredokaOne (косметика, Ф10).
+
+## Магазин и монетизация (PROMPT 06)
+- Каталог `Config/Store` (7 категорий), сервер `PurchaseService` (ProcessReceipt, защита по PurchaseId, проверка gamepasses через Roblox), клиентский API `StoreController` для будущего UI из Figma. [[SHOP_SYSTEM]]
+- Вместимость раздельная (`Logic/Capacity`): сумка 24 → 32 за Sparks → 56 с pass (+12 буст), стопка 20 → 40, наборы 2 → 4. [[INVENTORY_SYSTEM]]
+- Данные: схема v6, `data.store`, `data.loadouts`; перерождение их сохраняет.
+- **Не работает в опубликованной игре, пока не созданы 6 passes и 9 products** в Creator Dashboard.

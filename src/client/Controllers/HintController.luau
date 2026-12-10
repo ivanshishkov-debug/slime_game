@@ -14,6 +14,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local W = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Gameplay")).Wand
+local Capacity = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Logic"):WaitForChild("Capacity"))
 local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
 local DataController = require(script.Parent.DataController)
 local AimController = require(script.Parent.AimController)
@@ -104,7 +105,7 @@ local function compute(): (string, number?)
 	end
 	local target = AimController:GetTarget()
 	if target and AimController:IsCatchable() then
-		if target:GetAttribute("SpeciesId") ~= nil and #(data.slimeBag or {}) >= W.BAG_CAPACITY then
+		if target:GetAttribute("SpeciesId") ~= nil and #(data.slimeBag or {}) >= Capacity.bag(data, workspace:GetServerTimeNow()) then
 			return "Slime bag full — release Mellows first", nil
 		elseif target:GetAttribute("ItemId") ~= nil and bubblesFull(data) then
 			return "Bubbles full — use or sell first", nil

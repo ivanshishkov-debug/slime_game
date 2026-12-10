@@ -6,6 +6,7 @@
 		DataService:Get(player) -> PlayerData?          -- только чтение! менять — через Update
 		DataService:Update(player, path, fn) -> boolean -- fn(old) -> new; отправляет DataDelta клиенту
 		DataService.PlayerLoaded: Signal<Player, PlayerData>
+		DataService:Save(player) / DataService:IsReady(player)    -- покупки за Robux (PurchaseService)
 	Без доступа к API в Studio ProfileStore сам переходит на mock-хранилище (данные не сохраняются).
 ]]
 
@@ -34,6 +35,7 @@ type Profile = {
 	Reconcile: (self: any) -> (),
 	EndSession: (self: any) -> (),
 	IsActive: (self: any) -> boolean,
+	Save: (self: any) -> (),
 }
 
 local DataService = {
@@ -129,6 +131,27 @@ function DataService.Update(_self, player: Player, path: { string }, transform: 
 	end
 	Net.fireClient("DataDelta", player, path, newValue)
 	return true
+end
+
+-- Внеочередное сохранение профиля (после покупки за Robux). Не блокирует: ProfileStore пишет в фоне.
+function DataService.Save(_self, player: Player): boolean
+	local profile = profiles[player]
+	if profile == nil or not profile:IsActive() then
+		return false
+	end
+	local ok, err = pcall(function()
+		profile:Save()
+	end)
+	if not ok then
+		warn(`[SlimeWorld][DataService] save failed for {player.UserId}: {err}`)
+	end
+	return ok
+end
+
+-- Профиль загружен и активен (ProcessReceipt выдаёт награду только в этом случае).
+function DataService.IsReady(_self, player: Player): boolean
+	local profile = profiles[player]
+	return profile ~= nil and profile:IsActive()
 end
 
 return DataService

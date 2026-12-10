@@ -10,7 +10,7 @@ local Settings = require(game:GetService("ReplicatedStorage").Shared.Config.Sett
 
 local Migrations = {}
 
-Migrations.CURRENT_VERSION = 5
+Migrations.CURRENT_VERSION = 6
 
 Migrations.STEPS = {
 	-- v1 → v2: пылесосы вместо улучшений палочки. Купленная вместимость превращается в модели того же уровня.
@@ -67,6 +67,20 @@ Migrations.STEPS = {
 			end
 		end
 		data.slimeBag = bag
+	end,
+	-- v5 → v6 (PROMPT 06): магазин за Robux и наборы пылесоса. Только новые поля, старые данные не трогаем.
+	[5] = function(data)
+		local store = if type(data.store) == "table" then data.store else {}
+		store.passes = if type(store.passes) == "table" then store.passes else {}
+		store.receipts = if type(store.receipts) == "table" then store.receipts else {}
+		store.receiptOrder = if type(store.receiptOrder) == "table" then store.receiptOrder else {}
+		store.bought = if type(store.bought) == "table" then store.bought else {}
+		store.tempBagUntil = if type(store.tempBagUntil) == "number" then store.tempBagUntil else 0
+		store.donated = if type(store.donated) == "number" then store.donated else 0
+		data.store = store
+		if type(data.loadouts) ~= "table" then
+			data.loadouts = {}
+		end
 	end,
 } :: { [number]: Step }
 

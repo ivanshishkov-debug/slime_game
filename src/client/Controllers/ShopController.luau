@@ -30,16 +30,19 @@ local Showcase = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("S
 local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
 local ImageAtlas = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("ImageAtlas"))
 local DataController = require(script.Parent.DataController)
+local StoreController = require(script.Parent.StoreController)
+local Capacity = require(Shared:WaitForChild("Logic"):WaitForChild("Capacity"))
 local AimController = require(script.Parent.AimController)
 local Widgets = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Widgets"))
 local AudioManager = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioManager"))
 
 local C = Theme.COLORS
 -- Разделы: модели пылесосов, скины, улучшения (ранч, снаряжение, земли), особое (капсулы, перерождение), заказы, цены.
-local TABS = { "Vacuums", "Skins", "Upgrades", "Special", "Orders", "Prices" }
-local TAB_LABELS: { [string]: string } = { Vacuums = "Vacuum Models", Skins = "Vacuum Skins", Upgrades = "Upgrades", Special = "Special Items", Orders = "Orders", Prices = "Prices" }
-local UPGRADE_ORDER: { [string]: number } = { Ranch = 1, Gear = 2, Zone = 3 }
+local TABS = { "Store", "Vacuums", "Skins", "Upgrades", "Special", "Orders", "Prices" }
+local TAB_LABELS: { [string]: string } = { Store = "Store", Vacuums = "Vacuum Models", Skins = "Vacuum Skins", Upgrades = "Upgrades", Special = "Special Items", Orders = "Orders", Prices = "Prices" }
+local UPGRADE_ORDER: { [string]: number } = { Ranch = 1, Bag = 2, Gear = 3, Zone = 4 }
 local TAB_COLORS: { [string]: Color3 } = {
+	Store = C.pink,
 	Vacuums = C.blue,
 	Skins = C.purple,
 	Upgrades = C.green,
@@ -85,7 +88,7 @@ local function buy(def: any)
 	render()
 end
 
-local CATEGORY_COLORS: { [string]: Color3 } = { Ranch = C.green, Gear = C.blue, Zone = C.purple }
+local CATEGORY_COLORS: { [string]: Color3 } = { Ranch = C.green, Gear = C.blue, Zone = C.purple, Bag = C.pink }
 
 -- Иконка + число в строке цены (Sparks или материал). short — красным, если не хватает.
 local function priceChip(parent: Instance, art: string, text: string, short: boolean, order: number)
@@ -538,7 +541,7 @@ local function skinCard(skin: any, data: any, order: number)
 		Size = UDim2.new(1, -12, 0, 14),
 		TextColor3 = Theme.deep(rarity.color),
 	})
-	local caption = if equipped then "Equipped" elseif owned then "Equip" elseif skin.exclusive then "Exploration" else "Capsule"
+	local caption = if equipped then "Equipped" elseif owned then "Equip" elseif skin.store then "Store" elseif skin.exclusive then "Exploration" else "Capsule"
 	local button = Theme.button(card, caption, if equipped then C.panelDark elseif owned then C.blue else C.gray, {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -6),
@@ -548,6 +551,166 @@ local function skinCard(skin: any, data: any, order: number)
 		button.Activated:Connect(function()
 			skinAction("equip", skin.id)
 		end)
+	end
+end
+
+-- ===== Вкладка Store (PROMPT 06): временный вид поверх StoreController, пока друг рисует дизайн в Figma =====
+local STORE_SECTIONS = { "gamepasses", "products", "inventory", "offers", "donation", "loadouts" }
+local SECTION_LABELS: { [string]: string } = { gamepasses = "Passes", products = "Sparks", inventory = "Inventory", offers = "Offers", donation = "Support", loadouts = "Loadouts" }
+local storeSection = "gamepasses"
+local storeMessage = ""
+
+local function storeCard(view: any, order: number)
+	local accent = Color3.fromHex(view.accent or "FFC83D")
+	local card = Theme.panel(list, if view.owned then C.panel else C.card, { LayoutOrder = order, ClipsDescendants = true })
+	Theme.stroke(card, 3, if view.owned then C.green else C.ink)
+	local halo = Instance.new("Frame")
+	halo.AnchorPoint = Vector2.new(0.5, 0)
+	halo.Position = UDim2.new(0.5, 0, 0, 14)
+	halo.Size = UDim2.fromOffset(84, 84)
+	halo.BackgroundColor3 = accent
+	halo.BorderSizePixel = 0
+	Theme.corner(halo, 42)
+	local shade = Instance.new("UIGradient")
+	shade.Rotation = 90
+	shade.Color = ColorSequence.new(accent:Lerp(C.white, 0.35), accent)
+	shade.Parent = halo
+	Theme.stroke(halo, 3, accent:Lerp(C.ink, 0.45))
+	halo.Parent = card
+	if view.icon and view.icon ~= "" then
+		local image = Instance.new("ImageLabel")
+		image.BackgroundTransparency = 1
+		image.Size = UDim2.fromScale(0.9, 0.9)
+		image.AnchorPoint = Vector2.new(0.5, 0.5)
+		image.Position = UDim2.fromScale(0.5, 0.5)
+		image.Image = view.icon
+		image.Parent = halo
+	else
+		Theme.outlinedLabel(halo, view.glyph or "", 24, { Size = UDim2.fromScale(1, 1) })
+	end
+	if view.badge then
+		local ribbon = Theme.panel(card, C.red, { Position = UDim2.fromOffset(6, 8), Size = UDim2.fromOffset(0, 20), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 4 })
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft = UDim.new(0, 8)
+		pad.PaddingRight = UDim.new(0, 8)
+		pad.Parent = ribbon
+		Theme.outlinedLabel(ribbon, view.badge, 11, { Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 5 })
+	end
+	Theme.label(card, view.displayName, 18, {
+		FontFace = Theme.FONT_HEAVY,
+		Position = UDim2.fromOffset(10, 104),
+		Size = UDim2.new(1, -20, 0, 22),
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+	Theme.label(card, view.description, 12, {
+		Position = UDim2.fromOffset(10, 126),
+		Size = UDim2.new(1, -20, 0, 56),
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextWrapped = true,
+		TextColor3 = C.muted,
+	})
+	local pending = view.state == "pending"
+	local caption = if pending then "..." elseif view.owned then view.label elseif view.canBuy then view.priceText else (view.reason or view.label)
+	local color = if view.owned then C.panelDark elseif pending then C.gray elseif view.canBuy then (if view.currency == "Robux" then C.green else C.yellow) else C.gray
+	local button = Theme.button(card, caption, color, {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -8),
+		Size = UDim2.new(1, -16, 0, 36),
+	})
+	if view.canBuy and not pending then
+		button.Activated:Connect(function()
+			StoreController:Purchase(view.id)
+		end)
+	else
+		button:SetAttribute("Disabled", true)
+	end
+	if view.sandbox then
+		Theme.label(card, "Studio test", 10, {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -8, 0, 8),
+			Size = UDim2.fromOffset(70, 14),
+			TextXAlignment = Enum.TextXAlignment.Right,
+			TextColor3 = C.muted,
+		})
+	end
+end
+
+local function loadoutCard(data: any, index: number, slots: number)
+	local loadout = (data.loadouts or {})[index] or {}
+	local locked = index > slots
+	local card = Theme.panel(list, if locked then C.panelDark else C.card, { LayoutOrder = index })
+	Theme.stroke(card, 3)
+	local vacuum = loadout.vacuum and Vacuums.byId[loadout.vacuum]
+	local skin = loadout.skin and VacuumSkins.byId[loadout.skin]
+	Theme.label(card, `Loadout {index}`, 18, { FontFace = Theme.FONT_HEAVY, Position = UDim2.fromOffset(10, 10), Size = UDim2.new(1, -20, 0, 22) })
+	Theme.label(card, if locked then "Extra Vacuum Loadout pass" elseif vacuum then `{vacuum.displayName}\n{if skin then skin.displayName else ""}` else "Empty", 13, {
+		Position = UDim2.fromOffset(10, 36),
+		Size = UDim2.new(1, -20, 0, 40),
+		TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextColor3 = C.muted,
+	})
+	if locked then
+		return
+	end
+	local function act(action: string)
+		local result = Net.invokeServer("LoadoutAction", action, index)
+		local ok = type(result) == "table" and result.ok == true
+		AudioManager.play(if ok then "purchase" else "not_enough")
+		storeMessage = if ok then "" else (type(result) == "table" and result.reason or "Failed")
+		render()
+	end
+	local save = Theme.button(card, "Save current", C.blue, { Position = UDim2.new(0, 8, 1, -44), Size = UDim2.new(0.5, -12, 0, 36) })
+	save.Activated:Connect(function()
+		act("save")
+	end)
+	local equip = Theme.button(card, "Equip", if vacuum then C.green else C.gray, { Position = UDim2.new(0.5, 4, 1, -44), Size = UDim2.new(0.5, -12, 0, 36) })
+	if vacuum then
+		equip.Activated:Connect(function()
+			act("apply")
+		end)
+	else
+		equip:SetAttribute("Disabled", true)
+	end
+end
+
+local function renderStore(data: any)
+	Theme.label(corralRow, "", 1, { Size = UDim2.fromOffset(0, 34), LayoutOrder = 0 })
+	for index, section in STORE_SECTIONS do
+		local b = Theme.button(corralRow, SECTION_LABELS[section], if section == storeSection then C.pink else C.panelDark, {
+			Size = UDim2.fromOffset(84, 36),
+			LayoutOrder = index,
+		})
+		b.Activated:Connect(function()
+			storeSection = section
+			storeMessage = ""
+			render()
+		end)
+	end
+	local summary = Capacity.summary(data, workspace:GetServerTimeNow())
+	local boost = StoreController:GetBoosterLeft()
+	local info = `Bag {summary.bag.used}/{summary.bag.max} · Stack {summary.stack.max} · Loadouts {summary.loadouts.max}`
+	if boost > 0 then
+		info ..= ` · Boost {math.ceil(boost / 60)}m`
+	end
+	Theme.label(corralRow, if storeMessage ~= "" then storeMessage else info, 12, {
+		Size = UDim2.fromOffset(270, 34),
+		LayoutOrder = 20,
+		TextColor3 = if storeMessage ~= "" then C.red else C.muted,
+		TextWrapped = true,
+		FontFace = Theme.FONT_BODY_HEAVY,
+	})
+	if storeSection == "loadouts" then
+		grid.CellSize = UDim2.new(1 / 3, -8, 0, 140)
+		local slots = Capacity.loadouts(data)
+		for index = 1, math.max(slots, Capacity.loadouts({ store = { passes = { extra_loadout = true } } })) do
+			loadoutCard(data, index, slots)
+		end
+		return
+	end
+	grid.CellSize = UDim2.new(1 / 3, -8, 0, 236)
+	for order, view in StoreController:GetItems(storeSection) do
+		storeCard(view, order)
 	end
 end
 
@@ -563,9 +726,9 @@ render = function()
 	end
 
 	clear(corralRow)
-	corralRow.Visible = activeTab == "Upgrades"
+	corralRow.Visible = activeTab == "Upgrades" or activeTab == "Store"
 	selectedCorral = math.clamp(selectedCorral, 1, #data.ranch.corrals)
-	if corralRow.Visible then
+	if activeTab == "Upgrades" then
 		Theme.label(corralRow, "Corral:", 16, { Size = UDim2.fromOffset(64, 34), LayoutOrder = 0 })
 		for index = 1, #data.ranch.corrals do
 			local b = Theme.button(corralRow, tostring(index), if index == selectedCorral then C.yellow else C.panelDark, {
@@ -582,6 +745,11 @@ render = function()
 	list.Size = UDim2.new(1, 0, 1, if corralRow.Visible then -98 else -56)
 
 	clear(list)
+	if activeTab == "Store" then
+		rebirthArmed = false
+		renderStore(data)
+		return
+	end
 	grid.CellSize = if activeTab == "Special" then UDim2.new(1, -8, 0, 210)
 		elseif activeTab == "Vacuums" then UDim2.new(0.5, -8, 0, 196)
 		elseif activeTab == "Skins" then UDim2.new(0.25, -8, 0, 196)
@@ -767,6 +935,16 @@ function ShopController.Start(_self)
 			render()
 		end)
 	end
+	StoreController.Changed:Connect(function()
+		if activeTab == "Store" then
+			render()
+		end
+	end)
+	StoreController.PurchaseResult:Connect(function(_itemId: string, ok: boolean, message: string)
+		AudioManager.play(if ok then "purchase" else "not_enough")
+		storeMessage = if ok then "" else message
+		render()
+	end)
 	Net.onClientEvent("MarketPrices", function(newPrices: { [string]: number })
 		prices = newPrices
 		render()

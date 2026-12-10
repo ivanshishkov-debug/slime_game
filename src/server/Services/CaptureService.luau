@@ -21,6 +21,7 @@ local Net = require(Shared.Net)
 local Guard = require(Shared.Util.Guard)
 local Signal = require(Shared.Util.Signal)
 local Bubbles = require(Shared.Logic.Bubbles)
+local Capacity = require(Shared.Logic.Capacity)
 
 local DataService = require(script.Parent.DataService)
 local CreatureService = require(script.Parent.CreatureService)
@@ -156,7 +157,8 @@ local function onCapture(player: Player, targetId: string)
 			return
 		end
 		-- Слаймы — в сумку (PROMPT 05c), пузыри остаются для еды и ресурсов.
-		local newBag = Bubbles.bagInserted(data.slimeBag or {}, W.BAG_CAPACITY, {
+		local bagCapacity = Capacity.bag(data, os.time())
+		local newBag = Bubbles.bagInserted(data.slimeBag or {}, bagCapacity, {
 			kind = "creature",
 			speciesId = creature.speciesId,
 			hunger = math.floor(creature.hunger),
@@ -165,7 +167,7 @@ local function onCapture(player: Player, targetId: string)
 		if newBag == nil then
 			if now - (lastTooStrong[player] or -math.huge) > 2 then
 				lastTooStrong[player] = now
-				notify(player, "warning", `Slime bag full ({W.BAG_CAPACITY}) — release Mellows into a corral or the wild`)
+				notify(player, "warning", `Slime bag full ({bagCapacity}) — release Mellows into a corral or the wild`)
 			end
 			return
 		end
@@ -216,7 +218,7 @@ local function onCapture(player: Player, targetId: string)
 		if (item.part.Position - root.Position).Magnitude > range then
 			return
 		end
-		local newBubbles = Bubbles.withInserted(data.bubbles, data.wandCapacity, { kind = "item", itemId = item.itemId }, W.STACK_MAX)
+		local newBubbles = Bubbles.withInserted(data.bubbles, data.wandCapacity, { kind = "item", itemId = item.itemId }, Capacity.stackMax(data))
 		if newBubbles == nil then
 			notifyFull(player)
 			return
@@ -309,7 +311,7 @@ local function isTargetId(value: unknown): boolean
 end
 
 local function isSlot(value: unknown): boolean
-	return Guard.integer(value, 1, MAX_SLOTS) or Guard.integer(value, W.BAG_OFFSET + 1, W.BAG_OFFSET + W.BAG_CAPACITY)
+	return Guard.integer(value, 1, MAX_SLOTS) or Guard.integer(value, W.BAG_OFFSET + 1, W.BAG_OFFSET + Capacity.bagCeiling())
 end
 
 local function isAim(value: unknown): boolean
