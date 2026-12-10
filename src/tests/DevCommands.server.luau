@@ -196,6 +196,11 @@ local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 		end)
 		return true
 	end,
+	-- shopui <tab> — открыть окно Market на вкладке (проверка UI без мыши); shopui — закрыть.
+	shopui = function(player, arg)
+		player:SetAttribute("DevOpenShop", arg or "")
+		return true
+	end,
 	-- lab <action> <boss> [arg] — то же, что окно Boss Lab (DevBossService).
 	lab = function(player, arg)
 		local action, bossId, extra = string.match(arg or "", "^(%S+)%s*(%S*)%s*(%S*)$")

@@ -28,6 +28,7 @@ local VacuumModels = require(Shared:WaitForChild("Visual"):WaitForChild("VacuumM
 local Showcase = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Showcase"))
 
 local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
+local ImageAtlas = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("ImageAtlas"))
 local DataController = require(script.Parent.DataController)
 local AimController = require(script.Parent.AimController)
 local Widgets = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Widgets"))
@@ -84,73 +85,151 @@ local function buy(def: any)
 	render()
 end
 
+local CATEGORY_COLORS: { [string]: Color3 } = { Ranch = C.green, Gear = C.blue, Zone = C.purple }
+
+-- Иконка + число в строке цены (Sparks или материал). short — красным, если не хватает.
+local function priceChip(parent: Instance, art: string, text: string, short: boolean, order: number)
+	local chip = Instance.new("Frame")
+	chip.BackgroundTransparency = 1
+	chip.Size = UDim2.fromOffset(0, 26)
+	chip.AutomaticSize = Enum.AutomaticSize.X
+	chip.LayoutOrder = order
+	local row = Instance.new("UIListLayout")
+	row.FillDirection = Enum.FillDirection.Horizontal
+	row.VerticalAlignment = Enum.VerticalAlignment.Center
+	row.Padding = UDim.new(0, 3)
+	row.SortOrder = Enum.SortOrder.LayoutOrder
+	row.Parent = chip
+	local icon = Theme.itemIcon(chip, art, C.yellow, 26)
+	icon.LayoutOrder = 1
+	Theme.label(chip, text, 15, {
+		FontFace = Theme.FONT_HEAVY,
+		Size = UDim2.fromOffset(0, 26),
+		AutomaticSize = Enum.AutomaticSize.X,
+		TextColor3 = if short then C.red else C.ink,
+		LayoutOrder = 2,
+	})
+	chip.Parent = parent
+end
+
+-- Карточка улучшения (макет Figma «Shop / Upgrade Card», PROMPT 04b): ореол с иллюстрацией, категория,
+-- лента OWNED, цена иконками, кнопка Buy / Owned / причина отказа.
 local function upgradeCard(def: any, data: any, order: number)
-	local card = Theme.panel(list, C.card, { LayoutOrder = order })
 	local corralIndex = if def.perCorral then selectedCorral else 0
 	local ok, reason = Shop.check(data, def.id, corralIndex)
 	local owned = reason == "Already owned"
+	local accent = CATEGORY_COLORS[def.category] or C.gray
+	local card = Theme.panel(list, if owned then C.panel else C.card, { LayoutOrder = order, ClipsDescendants = true })
+	Theme.stroke(card, 3)
 
-	local icon = Theme.cube(card, TAB_COLORS[def.category] or C.gray, 44)
-	icon.Position = UDim2.fromOffset(8, 8)
-	Theme.label(card, def.displayName, 18, {
-		Position = UDim2.fromOffset(60, 6),
-		Size = UDim2.new(1, -68, 0, 24),
-		TextXAlignment = Enum.TextXAlignment.Left,
+	-- Ореол: мягкий круг цвета категории за иллюстрацией.
+	local halo = Instance.new("Frame")
+	halo.Name = "Halo"
+	halo.AnchorPoint = Vector2.new(0.5, 0)
+	halo.Position = UDim2.new(0.5, 0, 0, 14)
+	halo.Size = UDim2.fromOffset(108, 108)
+	halo.BackgroundColor3 = accent:Lerp(C.white, 0.55)
+	halo.BorderSizePixel = 0
+	Theme.corner(halo, 54)
+	local haloShade = Instance.new("UIGradient")
+	haloShade.Rotation = 90
+	haloShade.Color = ColorSequence.new(accent:Lerp(C.white, 0.75), accent:Lerp(C.white, 0.35))
+	haloShade.Parent = halo
+	Theme.stroke(halo, 2.5, accent:Lerp(C.ink, 0.35))
+	halo.Parent = card
+	local art = Theme.itemIcon(halo, ImageAtlas.upgradeName(def.id), accent, 96)
+	art.AnchorPoint = Vector2.new(0.5, 0.5)
+	art.Position = UDim2.fromScale(0.5, 0.5)
+	if owned then
+		local check = Theme.panel(halo, C.green, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -10, 1, -10), Size = UDim2.fromOffset(30, 30), ZIndex = 6 })
+		local round = check:FindFirstChildOfClass("UICorner") :: UICorner
+		round.CornerRadius = UDim.new(0.5, 0)
+		-- Галочка из двух полосок (в шрифте нет символа ✓).
+		for _, bar in { { 0.36, 0.56, 10, 45 }, { 0.58, 0.46, 18, -50 } } do
+			local stroke = Instance.new("Frame")
+			stroke.BorderSizePixel = 0
+			stroke.BackgroundColor3 = C.white
+			stroke.AnchorPoint = Vector2.new(0.5, 0.5)
+			stroke.Position = UDim2.fromScale(bar[1], bar[2])
+			stroke.Size = UDim2.fromOffset(bar[3], 4)
+			stroke.Rotation = bar[4]
+			stroke.ZIndex = 7
+			stroke.Parent = check
+		end
+	end
+
+	-- Категория (слева сверху).
+	local chip = Theme.panel(card, accent, { Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(0, 22), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 4 })
+	local chipRound = chip:FindFirstChildOfClass("UICorner") :: UICorner
+	chipRound.CornerRadius = UDim.new(0.5, 0)
+	local chipPad = Instance.new("UIPadding")
+	chipPad.PaddingLeft = UDim.new(0, 10)
+	chipPad.PaddingRight = UDim.new(0, 10)
+	chipPad.Parent = chip
+	Theme.outlinedLabel(chip, string.upper(def.category or ""), 12, { Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 5 })
+	if def.perCorral then
+		Theme.label(card, `Corral {selectedCorral}`, 12, {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -10, 0, 10),
+			Size = UDim2.fromOffset(80, 18),
+			TextXAlignment = Enum.TextXAlignment.Right,
+			TextColor3 = C.muted,
+			FontFace = Theme.FONT_BODY_HEAVY,
+		})
+	end
+
+	Theme.label(card, def.displayName, 19, {
+		FontFace = Theme.FONT_HEAVY,
+		Position = UDim2.fromOffset(10, 128),
+		Size = UDim2.new(1, -20, 0, 24),
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	})
-	Theme.label(card, def.description or "", 13, {
-		Position = UDim2.fromOffset(60, 30),
-		Size = UDim2.new(1, -68, 0, 34),
-		TextXAlignment = Enum.TextXAlignment.Left,
+	Theme.label(card, def.description or "", 12, {
+		Position = UDim2.fromOffset(12, 152),
+		Size = UDim2.new(1, -24, 0, 32),
 		TextYAlignment = Enum.TextYAlignment.Top,
 		TextWrapped = true,
 		TextColor3 = C.muted,
 	})
-	-- Цена: Sparks и, если нужно, материалы исследования (Config/Materials).
-	local materialText = {}
-	for materialId, count in def.materials or {} do
-		local material = Materials.byId[materialId]
-		local have = (data.materials or {})[materialId] or 0
-		table.insert(materialText, `{have}/{count} {if material then material.displayName else materialId}`)
+
+	-- Цена: Sparks + материалы иконками (красное число — не хватает).
+	local price = Instance.new("Frame")
+	price.Name = "Price"
+	price.BackgroundTransparency = 1
+	price.Position = UDim2.fromOffset(10, 186)
+	price.Size = UDim2.new(1, -20, 0, 26)
+	local priceRowLayout = Instance.new("UIListLayout")
+	priceRowLayout.FillDirection = Enum.FillDirection.Horizontal
+	priceRowLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	priceRowLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	priceRowLayout.Padding = UDim.new(0, 10)
+	priceRowLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	priceRowLayout.Parent = price
+	price.Parent = card
+	if not owned then
+		priceChip(price, "spark", tostring(def.cost), (data.sparks or 0) < def.cost, 1)
+		local index = 1
+		for materialId, count in def.materials or {} do
+			index += 1
+			local have = (data.materials or {})[materialId] or 0
+			local material = Materials.byId[materialId]
+			priceChip(price, if material then material.icon else materialId, `{have}/{count}`, have < count, index)
+		end
 	end
-	Theme.label(card, `{def.cost}`, 18, {
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 34, 1, if #materialText > 0 then -24 else -10),
-		Size = UDim2.fromOffset(80, 26),
-		TextXAlignment = Enum.TextXAlignment.Left,
-	})
-	if #materialText > 0 then
-		Theme.label(card, table.concat(materialText, " · "), 11, {
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.new(0, 12, 1, -6),
-			Size = UDim2.new(0.45, -12, 0, 16),
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-			TextColor3 = Theme.deep(C.blue),
-			FontFace = Theme.FONT_BODY_HEAVY,
-		})
-	end
-	local coin = Instance.new("Frame")
-	coin.BackgroundColor3 = C.yellow
-	coin.BorderSizePixel = 0
-	coin.AnchorPoint = Vector2.new(0.5, 0.5)
-	coin.Position = UDim2.new(0, 20, 1, if #materialText > 0 then -37 else -23)
-	coin.Size = UDim2.fromOffset(14, 14)
-	coin.Rotation = 45
-	Theme.stroke(coin, 2)
-	coin.Parent = card
 
 	local caption = if ok then "Buy" elseif owned then "Owned" else (reason or "—")
 	local color = if ok then C.green elseif owned then C.panelDark else C.gray
 	local button = Theme.button(card, caption, color, {
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -8, 1, -8),
-		Size = UDim2.new(0.55, 0, 0, 38),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -10),
+		Size = UDim2.new(1, -20, 0, 38),
 	})
 	if ok then
 		button.Activated:Connect(function()
 			buy(def)
 		end)
+	else
+		button:SetAttribute("Disabled", true)
 	end
 end
 
@@ -160,7 +239,7 @@ local function orderCard(request: any, index: number, data: any)
 	local have = Requests.countIn(data.bubbles, request.itemId)
 	local ready = have >= request.count
 	local card = Theme.panel(list, C.card, { LayoutOrder = index })
-	local icon = Theme.cube(card, def.color, 44)
+	local icon = Theme.itemIcon(card, request.itemId, def.color, 48)
 	icon.Position = UDim2.fromOffset(10, 10)
 	Theme.label(card, `Deliver {request.count} × {def.displayName}`, 17, {
 		Position = UDim2.fromOffset(64, 8),
@@ -255,7 +334,7 @@ end
 local function priceRow(itemId: string, price: number, order: number)
 	local def = Items[itemId]
 	local row = Theme.panel(list, C.card, { LayoutOrder = order })
-	local icon = Theme.cube(row, def.color, 44)
+	local icon = Theme.itemIcon(row, itemId, def.color, 48)
 	icon.Position = UDim2.fromOffset(8, 8)
 	Theme.label(row, def.displayName, 18, {
 		Position = UDim2.fromOffset(60, 8),
@@ -506,6 +585,7 @@ render = function()
 	grid.CellSize = if activeTab == "Special" then UDim2.new(1, -8, 0, 210)
 		elseif activeTab == "Vacuums" then UDim2.new(0.5, -8, 0, 196)
 		elseif activeTab == "Skins" then UDim2.new(0.25, -8, 0, 196)
+		elseif activeTab == "Upgrades" then UDim2.new(1 / 3, -8, 0, 266)
 		else UDim2.new(0.5, -8, 0, 118)
 	if activeTab ~= "Special" then
 		rebirthArmed = false
@@ -671,6 +751,17 @@ end
 
 function ShopController.Start(_self)
 	build()
+	-- Studio: открыть вкладку без мыши (dev-команда «shopui Upgrades» ставит атрибут игроку).
+	if game:GetService("RunService"):IsStudio() then
+		player:GetAttributeChangedSignal("DevOpenShop"):Connect(function()
+			local tab = player:GetAttribute("DevOpenShop")
+			if type(tab) == "string" and tab ~= "" then
+				ShopController:Open(tab)
+			else
+				ShopController:Close()
+			end
+		end)
+	end
 	for _, key in { "sparks", "upgrades", "ranch", "wandCapacity", "unlockedZones", "mellowdex", "requests", "bubbles", "rebirths", "vacuums", "skins" } do
 		DataController:Observe(key, function()
 			render()

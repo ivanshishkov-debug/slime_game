@@ -51,6 +51,110 @@ local function orb(root: Part, name: string, size: Vector3, offset: CFrame, colo
 	return part
 end
 
+-- ===== Меши еды из Blender (PROMPT 04b) =====
+-- Лежат в ServerStorage.FoodMeshes (импорт art/blender/food_models.fbx, сохранены в месте, не в Rojo).
+-- Части называются "<itemId>_<Part><N>"; цвет и материал задаются здесь по имени части. Нет папки — старая модель.
+local ServerStorage = game:GetService("ServerStorage")
+
+local function hex(h: string): Color3
+	return Color3.fromHex(h)
+end
+local NEON = Enum.Material.Neon
+local GLASS = Enum.Material.Glass
+type Look = { color: Color3?, material: Enum.Material?, transparency: number? }
+local MESH_LOOKS: { [string]: { [string]: Look } } = {
+	rootbulb = { Body = {}, Tail = { color = hex("A8693E") }, Leaf = { color = hex("6FCB5A") } },
+	crunchcap = { Stem = { color = hex("FFF6E5") }, Cap = {}, Spot = { color = hex("FFFFFF") } },
+	sunberry = { Berry = {}, Leaf = { color = hex("5DB84A") }, Stalk = { color = hex("6B4A2A") } },
+	glowmite = {
+		Body = { material = NEON },
+		Head = { color = hex("4A3A5E") },
+		Eye = { color = hex("FFF6D6"), material = NEON },
+		Wing = { color = hex("FFFFFF"), material = GLASS, transparency = 0.45 },
+		Antenna = { color = hex("4A3A5E") },
+		Tip = { material = NEON },
+	},
+	cinder_plum = { Body = {}, Stalk = { color = hex("3A2A22") }, Leaf = { color = hex("6E7A3A") }, Ember = { color = hex("FFB347"), material = NEON } },
+	ashmoth = {
+		Body = { color = hex("6A5550") },
+		Head = { color = hex("4A3A40") },
+		Wing = {},
+		Spot = { color = hex("FFF1C8"), material = NEON },
+		Antenna = { color = hex("3B2A4D") },
+	},
+}
+
+type MeshGroup = { parts: { MeshPart }, center: Vector3, extent: number }
+local groups: { [string]: MeshGroup }? = nil
+
+local function meshGroups(): { [string]: MeshGroup }
+	if groups then
+		return groups
+	end
+	local found: { [string]: MeshGroup } = {}
+	local folder = ServerStorage:FindFirstChild("FoodMeshes")
+	if folder then
+		for _, d in folder:GetDescendants() do
+			local id = d:IsA("MeshPart") and string.match(d.Name, "^(.-)_[%a]+%d*$")
+			if id and MESH_LOOKS[id] then
+				local group = found[id] or { parts = {}, center = Vector3.zero, extent = 1 }
+				table.insert(group.parts, d :: MeshPart)
+				found[id] = group
+			end
+		end
+		for _, group in found do
+			local low, high = Vector3.one * math.huge, -Vector3.one * math.huge
+			for _, part in group.parts do
+				local half = part.Size / 2
+				low = low:Min(part.Position - half)
+				high = high:Max(part.Position + half)
+			end
+			group.center = (low + high) / 2
+			local span = high - low
+			group.extent = math.max(span.X, span.Y, span.Z)
+		end
+	end
+	groups = found
+	return found
+end
+
+-- Собрать еду из мешей поверх корня-шара (корень невидим, только физика). false — мешей нет.
+local function meshFood(root: Part, itemId: string, size: number): boolean
+	local group = meshGroups()[itemId]
+	if group == nil then
+		return false
+	end
+	local scale = size * 1.3 / group.extent
+	local looks = MESH_LOOKS[itemId]
+	root.Shape = Enum.PartType.Ball
+	root.Size = Vector3.one * size
+	root.Transparency = 1
+	for _, source in group.parts do
+		local part = source:Clone()
+		part.Anchored = false
+		part.CanCollide = false
+		part.CanTouch = false
+		part.CanQuery = false
+		part.Massless = true
+		part.CastShadow = true
+		part.Size = source.Size * scale
+		part.CFrame = root.CFrame * CFrame.new((source.Position - group.center) * scale) * source.CFrame.Rotation
+		local kind = string.match(source.Name, "_(%a+)%d*$") or "Body"
+		local look = looks[kind] or {}
+		part.Color = look.color or root.Color
+		part.Material = look.material or Enum.Material.SmoothPlastic
+		part.Transparency = look.transparency or 0
+		-- Weld с явным C0 (не WeldConstraint): часть встаёт на место, даже если корень двигали до попадания в мир.
+		local weld = Instance.new("Weld")
+		weld.Part0 = root
+		weld.Part1 = part
+		weld.C0 = root.CFrame:ToObjectSpace(part.CFrame)
+		weld.Parent = part
+		part.Parent = root
+	end
+	return true
+end
+
 local function food(root: Part, itemId: string, size: number)
 	local half = size / 2
 	root.Shape = Enum.PartType.Ball
@@ -113,7 +217,9 @@ function ItemModels.create(itemId: string): Part
 
 	if def.kind == "Food" then
 		local size = Gameplay.Item.FOOD_SIZE
-		food(part, itemId, size)
+		if not meshFood(part, itemId, size) then
+			food(part, itemId, size)
+		end
 	else
 		local chord = def.kind == "ChordGem"
 		local size = if chord then Gameplay.Item.CHORD_SIZE else Gameplay.Item.RESOURCE_SIZE

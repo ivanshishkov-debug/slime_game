@@ -12,6 +12,8 @@
 
 local Icons = {}
 
+local ImageAtlas = require(script.Parent:WaitForChild("ImageAtlas"))
+
 local INK = Color3.fromHex("3B2A4D")
 local WHITE = Color3.new(1, 1, 1)
 local P = {
@@ -429,7 +431,7 @@ end
 table.sort(Icons.NAMES)
 
 function Icons.has(name: string): boolean
-	return DEFS[name] ~= nil
+	return DEFS[name] ~= nil or ImageAtlas.has(name)
 end
 
 local function lighten(color: Color3, amount: number): Color3
@@ -437,6 +439,10 @@ local function lighten(color: Color3, amount: number): Color3
 end
 
 function Icons.draw(frame: GuiObject, name: string): boolean
+	-- Сначала нарисованная картинка из атласа (UI/ImageAtlas), иначе — фигуры ниже.
+	if ImageAtlas.apply(frame, name) then
+		return true
+	end
 	local def = DEFS[name]
 	if def == nil then
 		return false

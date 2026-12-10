@@ -35,9 +35,10 @@ local DailyController = require(script.Parent.DailyController)
 local C = Theme.COLORS
 local SLOT_SIZE = 70
 local SLOT_GAP = 10
-local DOCK_TILE = 66 -- плитка окна в левом меню
-local DOCK_GAP = 8
-local TRAVEL_TILE = 46 -- плитка телепорта
+local DOCK_TILE = 74 -- плитка окна в левом меню (нарисованная иллюстрация + подпись, PROMPT 04b)
+local DOCK_COLUMNS = 3
+local DOCK_GAP = 10
+local TRAVEL_TILE = 58 -- плитка телепорта
 local MAX_TOASTS = 3
 local TOAST_SECONDS = 3.5
 local HELP_SECONDS = 25
@@ -99,6 +100,7 @@ local function fillSlot(button: TextButton, slot: any)
 		return
 	end
 	local color: Color3, name: string
+	local art: string? = nil
 	if slot.kind == "creature" then
 		local def = Species[slot.speciesId]
 		color, name = if def then def.color else C.gray, if def then def.displayName else "?"
@@ -106,7 +108,8 @@ local function fillSlot(button: TextButton, slot: any)
 		local def = Items[slot.itemId]
 		color, name = if def then def.color else C.gray, if def then def.displayName else "?"
 	end
-	local cube = Theme.cube(content, color, 38)
+	art = if slot.kind == "item" then slot.itemId else nil
+	local cube = if art then Theme.itemIcon(content, art, color, 40) else Theme.cube(content, color, 38)
 	cube.AnchorPoint = Vector2.new(0.5, 0)
 	cube.Position = UDim2.new(0.5, 0, 0, 5)
 	if slot.kind == "creature" then
@@ -426,10 +429,15 @@ local function build()
 		Name = "Menu",
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 12, 0.5, 0),
-		Size = UDim2.fromOffset(DOCK_TILE * 2 + DOCK_GAP + 20, 0),
+		Size = UDim2.fromOffset(DOCK_TILE * DOCK_COLUMNS + DOCK_GAP * (DOCK_COLUMNS - 1) + 20, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundTransparency = 0.12,
+		BackgroundTransparency = 1,
 	})
+	-- Док без подложки: иллюстрации стоят прямо на сцене (как в популярных симуляторах), контур панели убран.
+	local dockStroke = dock:FindFirstChildOfClass("UIStroke")
+	if dockStroke then
+		dockStroke.Enabled = false
+	end
 	local dockRound = dock:FindFirstChildOfClass("UICorner") :: UICorner
 	dockRound.CornerRadius = UDim.new(0, 22)
 	Theme.padding(dock, 10)
@@ -443,15 +451,18 @@ local function build()
 	windowsGrid.Name = "Windows"
 	windowsGrid.BackgroundTransparency = 1
 	windowsGrid.LayoutOrder = 1
-	windowsGrid.Size = UDim2.fromOffset(DOCK_TILE * 2 + DOCK_GAP, 0)
+	windowsGrid.Size = UDim2.fromOffset(DOCK_TILE * DOCK_COLUMNS + DOCK_GAP * (DOCK_COLUMNS - 1), 0)
 	windowsGrid.AutomaticSize = Enum.AutomaticSize.Y
 	local grid = Instance.new("UIGridLayout")
 	grid.CellSize = UDim2.fromOffset(DOCK_TILE, DOCK_TILE)
-	grid.CellPadding = UDim2.fromOffset(DOCK_GAP, DOCK_GAP)
-	grid.FillDirectionMaxCells = 2
+	grid.CellPadding = UDim2.fromOffset(DOCK_GAP, DOCK_GAP + 16) -- место под подписи
+	grid.FillDirectionMaxCells = DOCK_COLUMNS
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
 	grid.Parent = windowsGrid
 	windowsGrid.Parent = dock
+	local gridPad = Instance.new("UIPadding")
+	gridPad.PaddingBottom = UDim.new(0, 18) -- подписи последнего ряда не налезают на TRAVEL
+	gridPad.Parent = windowsGrid
 
 	-- Разделитель «Travel»: тонкая линия с подписью.
 	local divider = Instance.new("Frame")
@@ -470,17 +481,17 @@ local function build()
 		line.Size = UDim2.new(0.24, 0, 0, 2)
 		line.Parent = divider
 	end
-	Theme.label(divider, "TRAVEL", 12, { FontFace = Theme.FONT_HEAVY, TextColor3 = C.muted })
+	Theme.outlinedLabel(divider, "TRAVEL", 14, { TextColor3 = C.white })
 
 	local travelRow = Instance.new("Frame")
 	travelRow.Name = "Travel"
 	travelRow.BackgroundTransparency = 1
 	travelRow.LayoutOrder = 3
-	travelRow.Size = UDim2.fromOffset(DOCK_TILE * 2 + DOCK_GAP, TRAVEL_TILE)
+	travelRow.Size = UDim2.fromOffset(DOCK_TILE * DOCK_COLUMNS + DOCK_GAP * (DOCK_COLUMNS - 1), TRAVEL_TILE)
 	local travelLayout = Instance.new("UIListLayout")
 	travelLayout.FillDirection = Enum.FillDirection.Horizontal
 	travelLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	travelLayout.Padding = UDim.new(0, 6)
+	travelLayout.Padding = UDim.new(0, 14)
 	travelLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	travelLayout.Parent = travelRow
 	travelRow.Parent = dock

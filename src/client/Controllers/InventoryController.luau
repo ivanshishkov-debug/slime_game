@@ -82,9 +82,9 @@ local function entryCard(order: number, title: string, count: number, rarity: st
 	end
 end
 
-local function gem(color: Color3): (Frame) -> ()
+local function gem(color: Color3, itemId: string?): (Frame) -> ()
 	return function(holder: Frame)
-		local stone = Theme.cube(holder, color, 64)
+		local stone = Theme.itemIcon(holder, itemId, color, 64)
 		stone.Position = UDim2.fromOffset(4, 4)
 	end
 end
@@ -127,7 +127,7 @@ local function render()
 			local fits = category == "All" or (category == "Food" and def and def.kind == "Food") or (category == "Resources" and def and def.kind ~= "Food")
 			if def and fits then
 				shown += 1
-				entryCard(slot, def.displayName, entry.count, itemRarity(def), `Slot {slot}. {itemDescription(def)}`, gem(def.color), slot == activeSlot, function()
+				entryCard(slot, def.displayName, entry.count, itemRarity(def), `Slot {slot}. {itemDescription(def)}`, gem(def.color, entry.itemId), slot == activeSlot, function()
 					WandController:SetActiveSlot(slot)
 					render()
 				end)

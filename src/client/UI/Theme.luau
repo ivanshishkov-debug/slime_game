@@ -384,6 +384,31 @@ function Theme.iconButton(parent: Instance, icon: string, text: string, color: C
 	square.Parent = art
 	art.Parent = face
 	local Icons = require(script.Parent:WaitForChild("Icons")) :: any
+	local ImageAtlas = require(script.Parent:WaitForChild("ImageAtlas")) :: any
+	local painted = ImageAtlas.has(icon)
+	if painted then
+		-- Нарисованная иллюстрация (PROMPT 04b): без плашки — крупная картинка и подпись с толстым контуром.
+		for _, part in { b:FindFirstChild("Shadow"), face:FindFirstChild("Shine") } do
+			if part then
+				(part :: GuiObject).Visible = false
+			end
+		end
+		local lip = b:FindFirstChild("Lip") :: Frame
+		lip.BackgroundTransparency = 1
+		for _, d in lip:GetChildren() do
+			if d:IsA("UIStroke") and d.Name ~= "Glow" then
+				d.Enabled = false
+			end
+		end
+		face.BackgroundTransparency = 1
+		for _, d in face:GetChildren() do
+			if d:IsA("UIStroke") or d:IsA("UIGradient") then
+				d.Enabled = false
+			end
+		end
+		art.Position = UDim2.new(0.5, 0, 0, -4)
+		art.Size = UDim2.fromScale(1.08, 0.86)
+	end
 	if not Icons.draw(art, icon) then
 		Theme.label(art, icon, 30, { TextScaled = true, ZIndex = art.ZIndex })
 	end
@@ -410,8 +435,32 @@ function Theme.iconButton(parent: Instance, icon: string, text: string, color: C
 	sub.TextScaled = true
 	local subLimit = Instance.new("UITextSizeConstraint")
 	subLimit.MaxTextSize = 16
+	if painted then
+		sub.Position = UDim2.new(0.5, 0, 1, 6)
+		sub.Size = UDim2.fromScale(1.3, 0.3)
+		subLimit.MaxTextSize = 19
+		local outline = sub:FindFirstChildOfClass("UIStroke")
+		if outline then
+			outline.Thickness = 3
+		end
+	end
 	subLimit.Parent = sub
 	return b
+end
+
+-- Иконка предмета: нарисованная из атласа (UI/ImageAtlas), если есть; иначе «желе» в цвет предмета.
+function Theme.itemIcon(parent: Instance, name: string?, color: Color3, size: number): Frame
+	local ImageAtlas = require(script.Parent:WaitForChild("ImageAtlas")) :: any
+	if name and ImageAtlas.has(name) then
+		local holder = Instance.new("Frame")
+		holder.Name = "ItemIcon"
+		holder.BackgroundTransparency = 1
+		holder.Size = UDim2.fromOffset(size, size)
+		holder.Parent = parent
+		ImageAtlas.apply(holder, name)
+		return holder
+	end
+	return Theme.cube(parent, color, size)
 end
 
 -- Иконка-«желе» (историческое имя cube): округлое тело с бликом и контуром, в цвет вида/предмета.
