@@ -14,7 +14,8 @@
 	  down     — расплывается лужицей, глаза закрыты.
 	  roar     — рык при пробуждении и при входе в ярость: встаёт во весь рост, иглы дыбом, толчок камеры;
 	  Rage     — вторая фаза: тело краснеет, глаза горят, иглы торчат, из макушки валит пар;
-	  volley   — залп игл (CombatFx "volley"): иглы летят по дуге и втыкаются в метки ровно к удару.
+	  volley   — залп (CombatFx "volley"): иглы, слизь, фонари, шлак или угли летят по дуге в метки ровно к удару.
+	Детали по именам: Throat раздувается, Core пульсирует, Lantern/Veil парят, Flame мерцает, Plate приподнимается.
 	Приземление после подскока (сервер подбрасывает босса во время погони) — желейная отдача и пыль.
 ]]
 
@@ -41,6 +42,8 @@ type PartInfo = {
 	scale: Vector3,
 	role: string,
 	color: Color3,
+	rage: string?,
+	phase: number,
 }
 
 type Entry = {
@@ -70,11 +73,25 @@ local random = Random.new()
 
 local ROLES: { [string]: string } = {
 	Quill = "quill",
+	Plate = "quill", -- плиты Slagback приподнимаются, как иглы
 	Eye = "eye",
 	Shine = "eye",
+	Pupil = "eye",
 	Brow = "brow",
 	Tusk = "rigid",
 	Ear = "rigid",
+	Horn = "rigid",
+	Vent = "rigid",
+	Crack = "rigid",
+	Pad = "rigid",
+	Chimney = "rigid",
+	Rim = "rigid",
+	Throat = "pouch", -- горловой мешок Mirebell раздувается перед атакой
+	Core = "core", -- ядро Матриарха пульсирует
+	Lantern = "float", -- парят и покачиваются
+	Veil = "float",
+	Crest = "float",
+	Flame = "flame", -- мерцает, в ярости выше
 }
 
 local function track(model: Model)
@@ -92,7 +109,16 @@ local function track(model: Model)
 			local offset = child:GetAttribute("Offset")
 			if mesh and typeof(offset) == "CFrame" then
 				local scale = if mesh.MeshType == Enum.MeshType.FileMesh then mesh.Scale else Vector3.one
-				table.insert(parts, { part = child, mesh = mesh, offset = offset, scale = scale, role = ROLES[child.Name] or "body", color = child.Color })
+				table.insert(parts, {
+					part = child,
+					mesh = mesh,
+					offset = offset,
+					scale = scale,
+					role = ROLES[child.Name] or "body",
+					color = child.Color,
+					rage = child:GetAttribute("Rage") :: string?,
+					phase = #parts * 1.7,
+				})
 			end
 		end
 	end
@@ -175,6 +201,7 @@ local function animate(entry: Entry, dt: number, now: number, serverNow: number)
 	local frown = 0
 	local jitter = Vector3.zero
 	local lift = 0 -- подъём всего тела (доли size)
+	local pouch = 0 -- раздувание мешка (0..1)
 
 	-- Дыхание.
 	if state == "asleep" then
@@ -216,6 +243,7 @@ local function animate(entry: Entry, dt: number, now: number, serverNow: number)
 		sz *= 1 - 0.1 * up
 		lift = 0.06 * up
 		bristle = math.max(bristle, up * 1.2)
+		pouch = up
 		frown = 2
 		eyeOpen = 1
 		local shake = 0.03 * s * up * (if e > 0.2 and e < 0.75 then 1 else 0)
@@ -226,6 +254,7 @@ local function animate(entry: Entry, dt: number, now: number, serverNow: number)
 		sx *= 1 + 0.16 * k
 		sz *= 1 + 0.16 * k
 		bristle = math.max(bristle, k)
+		pouch = k
 		frown = 1 + k
 		local shake = 0.025 * s * k
 		jitter = Vector3.new(random:NextNumber(-shake, shake), 0, random:NextNumber(-shake, shake))
@@ -245,6 +274,7 @@ local function animate(entry: Entry, dt: number, now: number, serverNow: number)
 			lift = 0.1 * math.max(w, 0)
 		end
 		bristle = math.max(bristle, 1 - elapsed / 0.9)
+		pouch = math.max(0, 1 - elapsed / 0.25)
 	elseif animName == "charge" and elapsed < animDur then
 		sz *= 1.2
 		sy *= 0.88
@@ -292,17 +322,21 @@ local function animate(entry: Entry, dt: number, now: number, serverNow: number)
 		end
 	end
 
-	-- Ярость: плавный переход цвета, глаза горят, пар из макушки.
+	-- Ярость: плавный переход цвета (цвета задаёт модель: RageBody/RageAccent), глаза горят, пар из макушки.
 	local rageTarget = if model:GetAttribute("Rage") == true and state == "fighting" then 1 else 0
 	local rageBefore = entry.rage
 	entry.rage += (rageTarget - entry.rage) * math.min(1, dt * 2.5)
-	if math.abs(entry.rage - rageBefore) > 1e-3 or (rageTarget == 1 and entry.rage < 0.999) then
+	if math.abs(entry.rage - rageBefore) > 1e-4 then
+		local bodyColor = (model:GetAttribute("RageBody") :: Color3?) or RAGE_TINT
+		local bodyMix = (model:GetAttribute("RageBodyMix") :: number?) or 0.22
+		local accentColor = (model:GetAttribute("RageAccent") :: Color3?) or RAGE_QUILL
+		local accentMix = (model:GetAttribute("RageAccentMix") :: number?) or 0.7
 		for _, info in entry.parts do
-			if info.part.Name == "Shell" or info.part.Name == "Mantle" or info.part.Name == "Foot" then
-				info.part.Color = info.color:Lerp(RAGE_TINT, 0.22 * entry.rage)
-			elseif info.role == "quill" then
-				info.part.Color = info.color:Lerp(RAGE_QUILL, 0.7 * entry.rage)
-			elseif info.part.Name == "Shine" then
+			if info.rage == "body" then
+				info.part.Color = info.color:Lerp(bodyColor, bodyMix * entry.rage)
+			elseif info.rage == "accent" then
+				info.part.Color = info.color:Lerp(accentColor, accentMix * entry.rage)
+			elseif info.rage == "eye" then
 				info.part.Color = info.color:Lerp(RAGE_EYE, entry.rage)
 			end
 		end
@@ -326,32 +360,70 @@ local function animate(entry: Entry, dt: number, now: number, serverNow: number)
 			local grow = 0.45 * bristle
 			scale = scale * Vector3.new(1, 1 + grow, 1)
 			delta += Vector3.new(0, info.part.Size.Y * grow * 0.5, 0)
+		elseif info.role == "pouch" then
+			local puff = 1 + 0.25 * math.sin(t * 2.2 + info.phase) * 0.3 + 0.75 * pouch
+			scale = scale * Vector3.new(puff, puff, puff)
+			delta += info.offset:VectorToObjectSpace(Vector3.new(0, 0, -0.08 * s * pouch))
+		elseif info.role == "core" then
+			local beat = 1 + (0.06 + 0.06 * entry.rage) * math.sin(t * (3 + entry.rage * 3))
+			scale = scale * Vector3.new(beat, beat, beat) * Vector3.new(sx, sy, sz)
+		elseif info.role == "float" then
+			local bob = math.sin(t * 1.8 + info.phase) * 0.035 * s * (1 + entry.rage)
+			delta += info.offset:VectorToObjectSpace(Vector3.new(0, bob, 0))
+		elseif info.role == "flame" then
+			local flick = 1 + 0.14 * math.sin(t * 11 + info.phase) + 0.08 * math.sin(t * 17 + info.phase * 2)
+			local tall = flick * (1 + 0.45 * entry.rage + 0.3 * bristle)
+			scale = scale * Vector3.new(flick, tall, flick)
+			delta += Vector3.new(0, info.part.Size.Y * (tall - 1) * 0.5, 0)
 		end
 		info.mesh.Offset = delta
 		info.mesh.Scale = scale
 	end
 end
 
--- Залп игл: иглы взлетают со спины и по дуге втыкаются в метки ровно к удару.
-local QUILL_MESH = CreatureModels.MESH_IDS.spike
+-- Залп: снаряды взлетают со спины босса и по дуге падают в метки ровно к удару.
+-- Вид снаряда — из Config/Bosses (attack.projectile): иглы, слизь, фонари, шлак, угли.
+local MESHES = CreatureModels.MESH_IDS
+local PROJECTILES: { [string]: { mesh: string?, size: Vector3, neon: boolean, light: boolean, spin: boolean } } = {
+	quill = { mesh = MESHES.spike, size = Vector3.new(0.15, 0.55, 0.15), neon = false, light = false, spin = false },
+	glob = { mesh = nil, size = Vector3.new(0.26, 0.22, 0.26), neon = false, light = false, spin = false },
+	lantern = { mesh = nil, size = Vector3.new(0.14, 0.17, 0.14), neon = true, light = true, spin = false },
+	slag = { mesh = MESHES.crystal, size = Vector3.new(0.2, 0.24, 0.2), neon = true, light = true, spin = true },
+	ember = { mesh = MESHES.flame, size = Vector3.new(0.14, 0.22, 0.14), neon = true, light = true, spin = false },
+}
 local fxFolder: Folder
 
-local function launchQuill(from: Vector3, to: Vector3, flight: number, size: number, color: Color3)
-	local quill = Instance.new("Part")
-	quill.Name = "FlyingQuill"
-	quill.Anchored = true
-	quill.CanCollide = false
-	quill.CanQuery = false
-	quill.CanTouch = false
-	quill.CastShadow = true
-	quill.Color = color
-	quill.Size = Vector3.new(0.15, 0.55, 0.15) * size
+local function launch(kind: string, from: Vector3, to: Vector3, flight: number, size: number, color: Color3)
+	local look = PROJECTILES[kind] or PROJECTILES.quill
+	local shot = Instance.new("Part")
+	shot.Name = "BossShot"
+	shot.Anchored = true
+	shot.CanCollide = false
+	shot.CanQuery = false
+	shot.CanTouch = false
+	shot.CastShadow = not look.neon
+	shot.Color = color
+	shot.Material = if look.neon then Enum.Material.Neon elseif kind == "glob" then Enum.Material.Glass else Enum.Material.SmoothPlastic
+	shot.Transparency = if kind == "glob" then 0.2 else 0
+	shot.Size = look.size * size
 	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.FileMesh
-	mesh.MeshId = QUILL_MESH
-	mesh.Scale = quill.Size / CreatureModels.MESH_UNIT
-	mesh.Parent = quill
-	quill.Parent = fxFolder
+	if look.mesh then
+		mesh.MeshType = Enum.MeshType.FileMesh
+		mesh.MeshId = look.mesh
+		mesh.Scale = shot.Size / CreatureModels.MESH_UNIT
+	else
+		mesh.MeshType = Enum.MeshType.Sphere
+	end
+	mesh.Parent = shot
+	if look.light then
+		local light = Instance.new("PointLight")
+		light.Color = color
+		light.Range = 10
+		light.Brightness = 2
+		light.Shadows = false
+		light.Parent = shot
+	end
+	shot.Parent = fxFolder
 	local peak = math.max(from.Y, to.Y) + size * 1.4
 	local function at(k: number): Vector3
 		local flat = from:Lerp(to, k)
@@ -361,28 +433,46 @@ local function launchQuill(from: Vector3, to: Vector3, flight: number, size: num
 	local started = os.clock()
 	local connection: RBXScriptConnection
 	connection = RunService.RenderStepped:Connect(function()
-		local k = math.clamp((os.clock() - started) / flight, 0, 1)
+		local elapsed = os.clock() - started
+		local k = math.clamp(elapsed / flight, 0, 1)
 		local position = at(k)
 		local ahead = at(math.min(k + 0.02, 1.02))
 		local dir = ahead - position
 		if dir.Magnitude < 1e-3 then
 			dir = Vector3.new(0, -1, 0)
 		end
-		-- Меш иглы смотрит вдоль +Y: остриём вперёд по полёту.
-		quill.CFrame = CFrame.lookAt(position, position + dir) * CFrame.Angles(math.rad(-90), 0, 0) * CFrame.new(0, -quill.Size.Y * 0.3, 0)
+		if kind == "quill" or kind == "ember" then
+			-- Остриём (или язычком пламени) вперёд по полёту.
+			shot.CFrame = CFrame.lookAt(position, position + dir) * CFrame.Angles(math.rad(-90), 0, 0) * CFrame.new(0, -shot.Size.Y * 0.3, 0)
+		elseif look.spin then
+			shot.CFrame = CFrame.new(position) * CFrame.Angles(elapsed * 9, elapsed * 6, 0)
+		else
+			-- Капля тянется вдоль полёта.
+			local stretch = 1 + 0.4 * math.sin(k * math.pi)
+			mesh.Scale = if look.mesh then mesh.Scale else Vector3.new(1 / math.sqrt(stretch), stretch, 1 / math.sqrt(stretch))
+			shot.CFrame = CFrame.lookAt(position, position + dir) * CFrame.Angles(math.rad(-90), 0, 0)
+		end
 		if k >= 1 then
 			connection:Disconnect()
-			task.delay(1.2, function()
-				TweenService:Create(quill, TweenInfo.new(0.4), { Transparency = 1 }):Play()
-				task.delay(0.45, function()
-					quill:Destroy()
+			if kind == "quill" then
+				task.delay(1.2, function()
+					TweenService:Create(shot, TweenInfo.new(0.4), { Transparency = 1 }):Play()
+					task.delay(0.45, function()
+						shot:Destroy()
+					end)
 				end)
-			end)
+			else
+				-- Остальное разбивается/гаснет сразу (пятно и дым рисует CombatController).
+				TweenService:Create(shot, TweenInfo.new(0.2), { Transparency = 1, Size = shot.Size * 1.6 }):Play()
+				task.delay(0.25, function()
+					shot:Destroy()
+				end)
+			end
 		end
 	end)
 end
 
-local function onVolley(bossId: string, spots: { Vector3 }, telegraph: number)
+local function onVolley(bossId: string, spots: { Vector3 }, telegraph: number, kind: string)
 	local folder = workspace:FindFirstChild("Bosses")
 	local model = folder and folder:FindFirstChild(`Boss_{bossId}`)
 	local entry = model and entries[model :: Model]
@@ -390,15 +480,18 @@ local function onVolley(bossId: string, spots: { Vector3 }, telegraph: number)
 		return
 	end
 	local flight = math.min(0.75, telegraph * 0.6)
-	local color = Color3.fromHex("F4E6BC")
+	local color = (entry.model:GetAttribute("ProjectileColor") :: Color3?) or Color3.fromHex("F4E6BC")
+	if entry.rage > 0.5 then
+		color = color:Lerp((entry.model:GetAttribute("RageAccent") :: Color3?) or RAGE_QUILL, 0.5)
+	end
 	for i, spot in spots do
 		if typeof(spot) == "Vector3" then
-			-- Иглы вылетают по очереди, но приземляются к самому удару.
+			-- Снаряды вылетают по очереди, но приземляются к самому удару.
 			local delay = telegraph - flight - (#spots - i) * 0.06
 			task.delay(math.max(delay, 0), function()
 				if entry.model.Parent then
-					local from = entry.body.Position + Vector3.new(random:NextNumber(-1, 1), entry.size * 0.4, random:NextNumber(-1, 1))
-					launchQuill(from, spot, flight + (#spots - i) * 0.06, entry.size, color)
+					local from = entry.body.Position + Vector3.new(random:NextNumber(-1, 1), entry.size * 0.45, random:NextNumber(-1, 1))
+					launch(kind, from, spot, flight + (#spots - i) * 0.06, entry.size * (if kind == "quill" then 1 else 0.8), color)
 				end
 			end)
 		end
@@ -409,9 +502,9 @@ function BossVisualController.Start(_self)
 	fxFolder = Instance.new("Folder")
 	fxFolder.Name = "BossFx"
 	fxFolder.Parent = workspace
-	Net.onClientEvent("CombatFx", function(kind: string, bossId: any, spots: any, telegraph: any)
+	Net.onClientEvent("CombatFx", function(kind: string, bossId: any, spots: any, telegraph: any, projectile: any)
 		if kind == "volley" and type(bossId) == "string" and type(telegraph) == "number" then
-			onVolley(bossId, spots, telegraph)
+			onVolley(bossId, spots, telegraph, if type(projectile) == "string" then projectile else "quill")
 		end
 	end)
 	local function watchFolder(folder: Instance)

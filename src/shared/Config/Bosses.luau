@@ -112,7 +112,7 @@ local list: { BossDef } = {
 		colors = { body = Color3.fromHex("6A5AA8"), accent = Color3.fromHex("9FE8B8"), eye = Color3.fromHex("FFE38A"), glow = Color3.fromHex("9FFFD0") },
 		respawn = 360,
 		attacks = {
-			spit = { kind = "rain", telegraph = 1.4, radius = 6, count = 4 },
+			spit = { kind = "rain", telegraph = 1.4, radius = 6, count = 4, projectile = "glob" },
 			belly = { kind = "ring", telegraph = 1.0, speed = 24 },
 		},
 		phases = {
@@ -148,13 +148,13 @@ local list: { BossDef } = {
 		colors = { body = Color3.fromHex("B9A8FF"), accent = Color3.fromHex("FFD58A"), eye = Color3.fromHex("2C2247"), glow = Color3.fromHex("FFE7B8") },
 		respawn = 480,
 		attacks = {
-			lanterns = { kind = "rain", telegraph = 1.5, radius = 7, count = 5 },
+			lanterns = { kind = "rain", telegraph = 1.5, radius = 7, count = 5, projectile = "lantern" },
 			pulse = { kind = "ring", telegraph = 1.1, speed = 28 },
 			hush = { kind = "slam", telegraph = 1.6, radius = 16 },
 		},
 		phases = {
 			{ from = 1, attacks = { "lanterns", "pulse" }, interval = 3.2 },
-			{ from = 0.6, attacks = { "lanterns", "hush", "pulse" }, interval = 2.8, shieldCores = 3, summon = 2, line = "The Matriarch hides behind her crystals! Shoot them!" },
+			{ from = 0.6, attacks = { "lanterns", "hush", "pulse" }, interval = 2.8, shieldCores = 3, summon = 2, line = "The Matriarch hides behind her crystals! Drain them!" },
 			{ from = 0.25, attacks = { "lanterns", "pulse", "lanterns", "hush" }, interval = 2.1, line = "The Lantern Matriarch blazes!" },
 		},
 		firstRewards = {
@@ -190,7 +190,7 @@ local list: { BossDef } = {
 		attacks = {
 			charge = { kind = "charge", telegraph = 1.1, speed = 60, width = 8 },
 			quake = { kind = "ring", telegraph = 1.0, speed = 30 },
-			slag = { kind = "rain", telegraph = 1.3, radius = 6, count = 4 },
+			slag = { kind = "rain", telegraph = 1.3, radius = 6, count = 4, projectile = "slag" },
 		},
 		phases = {
 			{ from = 1, attacks = { "charge", "quake" }, interval = 3.2 },
@@ -226,7 +226,7 @@ local list: { BossDef } = {
 		colors = { body = Color3.fromHex("A8552E"), accent = Color3.fromHex("FFB347"), eye = Color3.fromHex("2B140C"), glow = Color3.fromHex("FFC266") },
 		respawn = 600,
 		attacks = {
-			magma = { kind = "rain", telegraph = 1.4, radius = 7, count = 6 },
+			magma = { kind = "rain", telegraph = 1.4, radius = 7, count = 6, projectile = "ember" },
 			shock = { kind = "ring", telegraph = 1.0, speed = 32 },
 			press = { kind = "slam", telegraph = 1.5, radius = 15 },
 			roll = { kind = "charge", telegraph = 1.3, speed = 50, width = 10 },

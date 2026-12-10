@@ -310,7 +310,8 @@ end
 
 local function enterPhase(fight: Fight, index: number)
 	fight.phase = index
-	fight.model:SetAttribute("Rage", index >= 2)
+	-- Ярость — последняя фаза (у двухфазных — вторая).
+	fight.model:SetAttribute("Rage", index >= 2 and index == #fight.def.phases)
 	if index >= 2 and fight.model:GetAttribute("Animated") then
 		anim(fight, "roar", 1.4)
 		fight.busyUntil = os.clock() + 1.4
