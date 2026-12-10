@@ -12,10 +12,25 @@
 	  charge   — вытягивается вперёд и прижимается;
 	  hurt     — короткое «сплющивание» и белая вспышка;
 	  down     — расплывается лужицей, глаза закрыты.
-	Приземление после подскока (сервер подбрасывает босса во время погони) — желейная отдача.
+	  roar     — рык при пробуждении и при входе в ярость: встаёт во весь рост, иглы дыбом, толчок камеры;
+	  Rage     — вторая фаза: тело краснеет, глаза горят, иглы торчат, из макушки валит пар;
+	  volley   — залп игл (CombatFx "volley"): иглы летят по дуге и втыкаются в метки ровно к удару.
+	Приземление после подскока (сервер подбрасывает босса во время погони) — желейная отдача и пыль.
 ]]
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Net = require(Shared:WaitForChild("Net"))
+local CreatureModels = require(Shared:WaitForChild("Visual"):WaitForChild("CreatureModels"))
+
+local CameraFxController = require(script.Parent.CameraFxController)
+
+local RAGE_TINT = Color3.fromHex("2F5A1E") -- тело темнеет, а не «ржавеет»
+local RAGE_QUILL = Color3.fromHex("F0563A")
+local RAGE_EYE = Color3.fromHex("FF5A3A")
 
 local DISTANCE = 260
 
@@ -25,6 +40,7 @@ type PartInfo = {
 	offset: CFrame,
 	scale: Vector3,
 	role: string,
+	color: Color3,
 }
 
 type Entry = {
@@ -39,6 +55,10 @@ type Entry = {
 	wobbleT: number,
 	blinkAt: number,
 	seed: number,
+	rage: number, -- 0..1 плавный переход в ярость
+	roarSeen: number,
+	dust: ParticleEmitter,
+	steam: ParticleEmitter,
 }
 
 local BossVisualController = {
@@ -72,7 +92,7 @@ local function track(model: Model)
 			local offset = child:GetAttribute("Offset")
 			if mesh and typeof(offset) == "CFrame" then
 				local scale = if mesh.MeshType == Enum.MeshType.FileMesh then mesh.Scale else Vector3.one
-				table.insert(parts, { part = child, mesh = mesh, offset = offset, scale = scale, role = ROLES[child.Name] or "body" })
+				table.insert(parts, { part = child, mesh = mesh, offset = offset, scale = scale, role = ROLES[child.Name] or "body", color = child.Color })
 			end
 		end
 	end
@@ -82,6 +102,39 @@ local function track(model: Model)
 	highlight.OutlineTransparency = 1
 	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
 	highlight.Parent = model
+	local size = (model:GetAttribute("Size") :: number?) or 8
+	local feet = Instance.new("Attachment")
+	feet.Name = "FeetFx"
+	feet.Position = Vector3.new(0, -0.4 * size, 0)
+	feet.Parent = body
+	local dust = Instance.new("ParticleEmitter")
+	dust.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	dust.Color = ColorSequence.new(Color3.fromHex("D9C9A3"))
+	dust.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.12), NumberSequenceKeypoint.new(1, size * 0.35) })
+	dust.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 1) })
+	dust.Lifetime = NumberRange.new(0.5, 0.8)
+	dust.Speed = NumberRange.new(size * 0.6, size * 1.1)
+	dust.SpreadAngle = Vector2.new(85, 10)
+	dust.EmissionDirection = Enum.NormalId.Top
+	dust.Drag = 4
+	dust.Acceleration = Vector3.new(0, 2, 0)
+	dust.Rate = 0
+	dust.Parent = feet
+	local top = Instance.new("Attachment")
+	top.Name = "TopFx"
+	top.Position = Vector3.new(0, 0.45 * size, 0)
+	top.Parent = body
+	local steam = Instance.new("ParticleEmitter")
+	steam.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	steam.Color = ColorSequence.new(Color3.fromHex("FFD0C0"))
+	steam.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.08), NumberSequenceKeypoint.new(1, size * 0.3) })
+	steam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1) })
+	steam.Lifetime = NumberRange.new(0.6, 1)
+	steam.Speed = NumberRange.new(4, 7)
+	steam.SpreadAngle = Vector2.new(25, 25)
+	steam.LightEmission = 0.2
+	steam.Rate = 0
+	steam.Parent = top
 	entries[model] = {
 		model = model,
 		body = body,
@@ -94,6 +147,10 @@ local function track(model: Model)
 		wobbleT = 0,
 		blinkAt = os.clock() + random:NextNumber(1.5, 3.5),
 		seed = random:NextNumber(0, 100),
+		rage = 0,
+		roarSeen = 0,
+		dust = dust,
+		steam = steam,
 	}
 end
 
@@ -127,12 +184,12 @@ local function animate(entry: Entry, dt: number, now: number, serverNow: number)
 		sz -= 0.018 * b
 		eyeOpen = 0.12
 	else
-		local b = math.sin(t * 3.2)
+		local b = math.sin(t * (3.2 + entry.rage * 2.5))
 		sy += 0.025 * b
 		sx -= 0.012 * b
 		sz -= 0.012 * b
 		frown = 1
-		bristle = 0.15 + 0.05 * math.sin(t * 5)
+		bristle = 0.15 + entry.rage * 0.35 + 0.05 * math.sin(t * 5)
 		if now >= entry.blinkAt then
 			local k = (now - entry.blinkAt) / 0.14
 			if k >= 1 then
@@ -144,7 +201,26 @@ local function animate(entry: Entry, dt: number, now: number, serverNow: number)
 	end
 
 	-- Действие с сервера.
-	if animName == "windup" and elapsed < animDur + 0.1 then
+	if animName == "roar" and elapsed < animDur then
+		if animAt ~= entry.roarSeen then
+			entry.roarSeen = animAt
+			if (entry.body.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < 90 then
+				CameraFxController:Punch(4, 0.9)
+			end
+			entry.dust:Emit(18)
+		end
+		local e = elapsed / animDur
+		local up = if e < 0.2 then smooth(e / 0.2) elseif e < 0.75 then 1 else 1 - smooth((e - 0.75) / 0.25)
+		sy *= 1 + 0.3 * up
+		sx *= 1 - 0.1 * up
+		sz *= 1 - 0.1 * up
+		lift = 0.06 * up
+		bristle = math.max(bristle, up * 1.2)
+		frown = 2
+		eyeOpen = 1
+		local shake = 0.03 * s * up * (if e > 0.2 and e < 0.75 then 1 else 0)
+		jitter = Vector3.new(random:NextNumber(-shake, shake), 0, random:NextNumber(-shake, shake))
+	elseif animName == "windup" and elapsed < animDur + 0.1 then
 		local k = smooth(elapsed / animDur)
 		sy *= 1 - 0.3 * k
 		sx *= 1 + 0.16 * k
@@ -201,6 +277,7 @@ local function animate(entry: Entry, dt: number, now: number, serverNow: number)
 	if entry.lastVy < -6 and vy > entry.lastVy + 6 then
 		entry.wobble = math.clamp(-entry.lastVy / 25, 0.3, 1)
 		entry.wobbleT = 0
+		entry.dust:Emit(math.floor(4 + entry.wobble * 8))
 	end
 	entry.lastY = y
 	entry.lastVy = vy
@@ -214,6 +291,23 @@ local function animate(entry: Entry, dt: number, now: number, serverNow: number)
 			entry.wobble = 0
 		end
 	end
+
+	-- Ярость: плавный переход цвета, глаза горят, пар из макушки.
+	local rageTarget = if model:GetAttribute("Rage") == true and state == "fighting" then 1 else 0
+	local rageBefore = entry.rage
+	entry.rage += (rageTarget - entry.rage) * math.min(1, dt * 2.5)
+	if math.abs(entry.rage - rageBefore) > 1e-3 or (rageTarget == 1 and entry.rage < 0.999) then
+		for _, info in entry.parts do
+			if info.part.Name == "Shell" or info.part.Name == "Mantle" or info.part.Name == "Foot" then
+				info.part.Color = info.color:Lerp(RAGE_TINT, 0.22 * entry.rage)
+			elseif info.role == "quill" then
+				info.part.Color = info.color:Lerp(RAGE_QUILL, 0.7 * entry.rage)
+			elseif info.part.Name == "Shine" then
+				info.part.Color = info.color:Lerp(RAGE_EYE, entry.rage)
+			end
+		end
+	end
+	entry.steam.Rate = if entry.rage > 0.5 then 7 else 0
 
 	-- Применить к деталям: сжатие от земли (низ тела на −0.42·size).
 	local floor = -0.42 * s
@@ -238,7 +332,88 @@ local function animate(entry: Entry, dt: number, now: number, serverNow: number)
 	end
 end
 
+-- Залп игл: иглы взлетают со спины и по дуге втыкаются в метки ровно к удару.
+local QUILL_MESH = CreatureModels.MESH_IDS.spike
+local fxFolder: Folder
+
+local function launchQuill(from: Vector3, to: Vector3, flight: number, size: number, color: Color3)
+	local quill = Instance.new("Part")
+	quill.Name = "FlyingQuill"
+	quill.Anchored = true
+	quill.CanCollide = false
+	quill.CanQuery = false
+	quill.CanTouch = false
+	quill.CastShadow = true
+	quill.Color = color
+	quill.Size = Vector3.new(0.15, 0.55, 0.15) * size
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.FileMesh
+	mesh.MeshId = QUILL_MESH
+	mesh.Scale = quill.Size / CreatureModels.MESH_UNIT
+	mesh.Parent = quill
+	quill.Parent = fxFolder
+	local peak = math.max(from.Y, to.Y) + size * 1.4
+	local function at(k: number): Vector3
+		local flat = from:Lerp(to, k)
+		local height = (1 - k) * (1 - k) * from.Y + 2 * (1 - k) * k * peak + k * k * to.Y
+		return Vector3.new(flat.X, height, flat.Z)
+	end
+	local started = os.clock()
+	local connection: RBXScriptConnection
+	connection = RunService.RenderStepped:Connect(function()
+		local k = math.clamp((os.clock() - started) / flight, 0, 1)
+		local position = at(k)
+		local ahead = at(math.min(k + 0.02, 1.02))
+		local dir = ahead - position
+		if dir.Magnitude < 1e-3 then
+			dir = Vector3.new(0, -1, 0)
+		end
+		-- Меш иглы смотрит вдоль +Y: остриём вперёд по полёту.
+		quill.CFrame = CFrame.lookAt(position, position + dir) * CFrame.Angles(math.rad(-90), 0, 0) * CFrame.new(0, -quill.Size.Y * 0.3, 0)
+		if k >= 1 then
+			connection:Disconnect()
+			task.delay(1.2, function()
+				TweenService:Create(quill, TweenInfo.new(0.4), { Transparency = 1 }):Play()
+				task.delay(0.45, function()
+					quill:Destroy()
+				end)
+			end)
+		end
+	end)
+end
+
+local function onVolley(bossId: string, spots: { Vector3 }, telegraph: number)
+	local folder = workspace:FindFirstChild("Bosses")
+	local model = folder and folder:FindFirstChild(`Boss_{bossId}`)
+	local entry = model and entries[model :: Model]
+	if entry == nil or type(spots) ~= "table" then
+		return
+	end
+	local flight = math.min(0.75, telegraph * 0.6)
+	local color = Color3.fromHex("F4E6BC")
+	for i, spot in spots do
+		if typeof(spot) == "Vector3" then
+			-- Иглы вылетают по очереди, но приземляются к самому удару.
+			local delay = telegraph - flight - (#spots - i) * 0.06
+			task.delay(math.max(delay, 0), function()
+				if entry.model.Parent then
+					local from = entry.body.Position + Vector3.new(random:NextNumber(-1, 1), entry.size * 0.4, random:NextNumber(-1, 1))
+					launchQuill(from, spot, flight + (#spots - i) * 0.06, entry.size, color)
+				end
+			end)
+		end
+	end
+end
+
 function BossVisualController.Start(_self)
+	fxFolder = Instance.new("Folder")
+	fxFolder.Name = "BossFx"
+	fxFolder.Parent = workspace
+	Net.onClientEvent("CombatFx", function(kind: string, bossId: any, spots: any, telegraph: any)
+		if kind == "volley" and type(bossId) == "string" and type(telegraph) == "number" then
+			onVolley(bossId, spots, telegraph)
+		end
+	end)
 	local function watchFolder(folder: Instance)
 		for _, child in folder:GetChildren() do
 			if child:IsA("Model") then

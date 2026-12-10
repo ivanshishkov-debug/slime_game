@@ -15,6 +15,7 @@ export type Attack = {
 	telegraph: number, -- секунды предупреждения
 	radius: number?, -- slam: радиус круга; rain: радиус каждой капли
 	count: number?, -- rain: сколько меток
+	projectile: string?, -- rain: чем «стреляет» босс (клиент рисует полёт к меткам), напр. "quill"
 	speed: number?, -- ring: скорость кольца; charge: скорость рывка
 	width: number?, -- charge: ширина полосы
 }
@@ -58,7 +59,7 @@ local list: { BossDef } = {
 		summon = "auto",
 		hp = 220,
 		hpPerExtraPlayer = 0.6,
-		size = 9,
+		size = 11,
 		colors = {
 			body = Color3.fromHex("9CC25A"),
 			accent = Color3.fromHex("5E4A32"),
@@ -73,12 +74,13 @@ local list: { BossDef } = {
 		},
 		respawn = 300,
 		attacks = {
-			charge = { kind = "charge", telegraph = 1.2, speed = 55, width = 7 },
-			quills = { kind = "slam", telegraph = 1.3, radius = 13 },
+			charge = { kind = "charge", telegraph = 1.2, speed = 55, width = 8 },
+			quills = { kind = "slam", telegraph = 1.3, radius = 14 },
+			volley = { kind = "rain", telegraph = 1.5, radius = 5, count = 4, projectile = "quill" },
 		},
 		phases = {
-			{ from = 1, attacks = { "charge", "quills" }, interval = 3.4 },
-			{ from = 0.5, attacks = { "charge", "charge", "quills" }, interval = 2.6, line = "Thistlehide bristles all over!" },
+			{ from = 1, attacks = { "charge", "volley", "quills" }, interval = 3.2 },
+			{ from = 0.5, attacks = { "volley", "charge", "quills", "charge" }, interval = 2.4, line = "Thistlehide flies into a rage!" },
 		},
 		firstRewards = {
 			{ kind = "relic", id = "thistle_crown" },

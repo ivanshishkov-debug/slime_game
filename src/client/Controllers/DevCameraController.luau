@@ -19,6 +19,7 @@ local DevCameraController = {
 local player = Players.LocalPlayer
 local active: CFrame? = nil
 local presetIndex = 0
+local wide = true -- C на боссе: чередует ближний (первый) и дальний план
 
 local function plotCenter(): Vector3
 	local index = player:GetAttribute("PlotIndex")
@@ -134,7 +135,7 @@ function DevCameraController.Start(_self)
 			dev("time 22")
 		elseif key == Enum.KeyCode.U then -- день (M занята главным меню)
 			dev("time 14")
-		-- Босс Old Thistlehide: G — к арене, T — разбудить, Y — атака (по кругу), Z — победить, R — сбросить.
+		-- Босс Old Thistlehide: G — к арене, T — разбудить, Y — атака (по кругу), Q — ярость (45 % HP), Z — победить, R — сбросить.
 		elseif key == Enum.KeyCode.G then
 			dev("lab go thistlehide")
 		elseif key == Enum.KeyCode.T then
@@ -145,6 +146,8 @@ function DevCameraController.Start(_self)
 			dev("lab kill thistlehide")
 		elseif key == Enum.KeyCode.R then
 			dev("lab reset thistlehide")
+		elseif key == Enum.KeyCode.Q then
+			dev("lab hp thistlehide 0.45") -- вторая фаза: ярость
 		elseif key == Enum.KeyCode.C then
 			-- Камера на Old Thistlehide спереди-сбоку; босс в левой части кадра. Повтор — обновить.
 			local folder = workspace:FindFirstChild("Bosses")
@@ -153,7 +156,10 @@ function DevCameraController.Start(_self)
 			if body then
 				local look = body.CFrame.LookVector * Vector3.new(1, 0, 1)
 				local front = if look.Magnitude > 1e-3 then look.Unit else Vector3.zAxis
-				local eye = body.Position + front * 20 + front:Cross(Vector3.yAxis) * 9 + Vector3.new(0, 6, 0)
+				-- Повтор C — дальний план (видно игрока и метки атак).
+				wide = not wide
+				local far = if wide then 1 else 0
+				local eye = body.Position + front * (20 + far * 16) + front:Cross(Vector3.yAxis) * (9 + far * 6) + Vector3.new(0, 6 + far * 12, 0)
 				active = CFrame.lookAt(eye, body.Position) * CFrame.Angles(0, math.rad(-14), 0)
 			end
 		end

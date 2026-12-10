@@ -310,6 +310,11 @@ end
 
 local function enterPhase(fight: Fight, index: number)
 	fight.phase = index
+	fight.model:SetAttribute("Rage", index >= 2)
+	if index >= 2 and fight.model:GetAttribute("Animated") then
+		anim(fight, "roar", 1.4)
+		fight.busyUntil = os.clock() + 1.4
+	end
 	local phase = fight.def.phases[index]
 	if phase.line then
 		broadcast(fight, "bossLine", fight.def.id, phase.line)
@@ -339,10 +344,16 @@ local function wake(fight: Fight)
 	broadcast(fight, "boss", fight.def.id, fight.def.displayName, fight.def.title, fight.maxHp, fight.def.kind)
 	broadcast(fight, "bossLine", fight.def.id, fight.def.intro)
 	enterPhase(fight, 1)
+	if fight.model:GetAttribute("Animated") then
+		anim(fight, "roar", 1.6)
+		fight.busyUntil = os.clock() + 1.6
+		fight.nextAttackAt = os.clock() + 2.6
+	end
 end
 
 local function sleep(fight: Fight)
 	fight.state = "asleep"
+	fight.model:SetAttribute("Rage", false)
 	clearCores(fight)
 	fight.position = Vector3.new(fight.center.X, fight.floorY, fight.center.Z)
 	fight.goal = fight.position
@@ -491,6 +502,9 @@ local function attack(fight: Fight, name: string)
 		end
 		local radius = a.radius or 6
 		telegraph(fight, "rain", spots, radius, a.telegraph)
+		if a.projectile then
+			Net.fireAllClients("CombatFx", "volley", fight.def.id, spots, a.telegraph, a.projectile)
+		end
 		task.delay(a.telegraph, function()
 			if fight.state ~= "fighting" then
 				return
