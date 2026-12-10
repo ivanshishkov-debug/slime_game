@@ -1,0 +1,690 @@
+"""SlimeWorld icon generator (PROMPT 04b).
+
+Writes hand-built SVG illustrations (128x128, ink outline #3B2A4D, gradient volume, shine, ground shadow)
+to art/icons/svg/ and the atlas layout to art/icons/atlas.html (8x8 cells of 128 px = 1024x1024).
+Run with any Python 3:  python art/icons/make_icons.py
+Then render the atlas:   chrome --headless=new --default-background-color=00000000 --window-size=1024,1024
+                          --screenshot=art/icons/atlas.png art/icons/atlas.html
+"""
+
+import os
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+SVG_DIR = os.path.join(ROOT, "svg")
+INK = "#3B2A4D"
+
+
+def mix(a, b, t):
+    a, b = a.lstrip("#"), b.lstrip("#")
+    ca = [int(a[i:i + 2], 16) for i in (0, 2, 4)]
+    cb = [int(b[i:i + 2], 16) for i in (0, 2, 4)]
+    return "#" + "".join(f"{round(x + (y - x) * t):02X}" for x, y in zip(ca, cb))
+
+
+def light(c, t=0.45):
+    return mix(c, "#FFFFFF", t)
+
+
+def dark(c, t=0.3):
+    return mix(c, "#2A1A3A", t)
+
+
+class Icon:
+    def __init__(self):
+        self.defs = []
+        self.body = []
+        self.n = 0
+
+    def grad(self, top, bottom, mid=None, horizontal=False):
+        self.n += 1
+        gid = f"g{self.n}"
+        x2, y2 = ("1", "0") if horizontal else ("0", "1")
+        stops = f'<stop offset="0" stop-color="{top}"/>'
+        if mid:
+            stops += f'<stop offset="0.5" stop-color="{mid}"/>'
+        stops += f'<stop offset="1" stop-color="{bottom}"/>'
+        self.defs.append(f'<linearGradient id="{gid}" x1="0" y1="0" x2="{x2}" y2="{y2}">{stops}</linearGradient>')
+        return f"url(#{gid})"
+
+    def vol(self, c):
+        """Volume gradient for a base color: light top, base, darker bottom."""
+        return self.grad(light(c, 0.5), dark(c, 0.18), c)
+
+    def radial(self, inner, outer, cx=0.4, cy=0.35, r=0.7, outer_opacity=1):
+        self.n += 1
+        gid = f"g{self.n}"
+        self.defs.append(
+            f'<radialGradient id="{gid}" cx="{cx}" cy="{cy}" r="{r}"><stop offset="0" stop-color="{inner}"/>'
+            f'<stop offset="1" stop-color="{outer}" stop-opacity="{outer_opacity}"/></radialGradient>')
+        return f"url(#{gid})"
+
+    def add(self, s):
+        self.body.append(s)
+        return self
+
+    def shadow(self, rx=34, cy=118):
+        return self.add(f'<ellipse cx="64" cy="{cy}" rx="{rx}" ry="5" fill="{INK}" opacity="0.2"/>')
+
+    def path(self, d, fill, sw=6, extra=""):
+        return self.add(f'<path d="{d}" fill="{fill}" stroke="{INK}" stroke-width="{sw}" stroke-linejoin="round" stroke-linecap="round" {extra}/>')
+
+    def circle(self, cx, cy, r, fill, sw=6, extra=""):
+        return self.add(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{fill}" stroke="{INK}" stroke-width="{sw}" {extra}/>')
+
+    def ellipse(self, cx, cy, rx, ry, fill, sw=6, rot=0, extra=""):
+        return self.add(f'<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="{fill}" stroke="{INK}" stroke-width="{sw}" transform="rotate({rot} {cx} {cy})" {extra}/>')
+
+    def line(self, d, color, w=4, opacity=1):
+        return self.add(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round" opacity="{opacity}"/>')
+
+    def shine(self, cx, cy, rx=9, ry=5, rot=-30, opacity=0.9):
+        return self.add(f'<ellipse cx="{cx}" cy="{cy}" rx="{rx}" ry="{ry}" fill="#FFFFFF" opacity="{opacity}" transform="rotate({rot} {cx} {cy})"/>')
+
+    def dot(self, cx, cy, r, color="#FFFFFF", opacity=1):
+        return self.add(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{color}" opacity="{opacity}"/>')
+
+    def sparkle(self, cx, cy, s=7, color="#FFFFFF"):
+        d = f"M{cx} {cy - s} L{cx + s * 0.3} {cy - s * 0.3} L{cx + s} {cy} L{cx + s * 0.3} {cy + s * 0.3} L{cx} {cy + s} L{cx - s * 0.3} {cy + s * 0.3} L{cx - s} {cy} L{cx - s * 0.3} {cy - s * 0.3} Z"
+        return self.add(f'<path d="{d}" fill="{color}"/>')
+
+    def glow(self, cx, cy, r, color):
+        g = self.radial(color, color, 0.5, 0.5, 0.5, 0)
+        return self.add(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="{g}" opacity="0.75"/>')
+
+    def svg(self):
+        return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs>' + "".join(self.defs)
+                + "</defs>" + "".join(self.body) + "</svg>")
+
+
+ICONS = {}
+
+
+def icon(name):
+    def wrap(fn):
+        ICONS[name] = fn
+        return fn
+    return wrap
+
+
+# ---------- shared shapes ----------
+def drop(i, color, cx=64, top=14, bottom=110, w=38):
+    mid = (top + bottom) / 2 + 12
+    d = f"M{cx} {top} C{cx + 10} {top + 26} {cx + w} {mid - 14} {cx + w} {mid + 8} C{cx + w} {bottom - 6} {cx + 18} {bottom} {cx} {bottom} C{cx - 18} {bottom} {cx - w} {bottom - 6} {cx - w} {mid + 8} C{cx - w} {mid - 14} {cx - 10} {top + 26} {cx} {top} Z"
+    i.path(d, i.vol(color))
+    i.shine(cx - w * 0.45, mid, 7, 12, 20)
+
+
+def crystal(i, color, x, y, w, h, rot=0, sw=5):
+    d = f"M{x} {y - h} L{x + w} {y - h * 0.62} L{x + w * 0.8} {y} L{x - w * 0.8} {y} L{x - w} {y - h * 0.62} Z"
+    i.add(f'<g transform="rotate({rot} {x} {y})">')
+    i.path(d, i.grad(light(color, 0.65), dark(color, 0.15), color, True), sw)
+    i.line(f"M{x} {y - h} L{x} {y}", light(color, 0.7), 2.5, 0.8)
+    i.line(f"M{x - w * 0.45} {y - h * 0.72} L{x - w * 0.35} {y - 6}", "#FFFFFF", 3, 0.85)
+    i.add("</g>")
+
+
+def pile(i, color, specks):
+    i.shadow(46)
+    i.path("M12 104 C18 80 36 62 64 60 C92 62 110 80 116 104 C102 112 26 112 12 104 Z", i.vol(color))
+    i.path("M34 74 C44 56 62 48 74 54 C86 60 90 72 88 80 C72 86 48 84 34 74 Z", i.vol(light(color, 0.15)), 5)
+    i.shine(52, 62, 9, 4, -20)
+    for (x, y, r) in specks:
+        i.dot(x, y, r, light(color, 0.8))
+
+
+def gem(i, color, cx=64, cy=64, r=40):
+    pts = " ".join(f"{cx + r * c} {cy + r * s}" for c, s in [(0, -1), (0.87, -0.5), (0.87, 0.5), (0, 1), (-0.87, 0.5), (-0.87, -0.5)])
+    i.add(f'<polygon points="{pts}" fill="{i.grad(light(color, 0.6), dark(color, 0.2), color)}" stroke="{INK}" stroke-width="6" stroke-linejoin="round"/>')
+    inner = " ".join(f"{cx + r * 0.55 * c} {cy + r * 0.55 * s}" for c, s in [(0, -1), (0.87, -0.5), (0.87, 0.5), (0, 1), (-0.87, 0.5), (-0.87, -0.5)])
+    i.add(f'<polygon points="{inner}" fill="{light(color, 0.35)}" opacity="0.7"/>')
+    for c, s in [(0, -1), (0.87, -0.5), (0.87, 0.5), (0, 1), (-0.87, 0.5), (-0.87, -0.5)]:
+        i.line(f"M{cx + r * 0.55 * c} {cy + r * 0.55 * s} L{cx + r * c} {cy + r * s}", dark(color, 0.1), 2, 0.5)
+
+
+def shell(i, color, cy=86):
+    i.path(f"M12 {cy - 10} C16 {cy + 22} 40 {cy + 30} 64 {cy + 30} C88 {cy + 30} 112 {cy + 22} 116 {cy - 10} Z", i.vol(color))
+    for x0, x1 in [(34, 40), (64, 64), (94, 88)]:
+        i.line(f"M{x0} {cy - 6} L{x1} {cy + 24}", light(color, 0.4), 4, 0.7)
+
+
+def arch_gate(i, stone, glow_color, rune):
+    i.shadow(50)
+    i.glow(64, 70, 40, glow_color)
+    i.path("M18 112 V52 C18 26 38 12 64 12 C90 12 110 26 110 52 V112 H86 V56 C86 42 76 34 64 34 C52 34 42 42 42 56 V112 Z", i.vol(stone))
+    for y in (52, 76, 98):
+        i.line(f"M20 {y} H40 M88 {y} H108", dark(stone, 0.25), 3, 0.6)
+    i.path("M42 112 V56 C42 42 52 34 64 34 C76 34 86 42 86 56 V112 Z", i.grad(light(glow_color, 0.5), glow_color), 5)
+    i.add(f'<path d="{rune}" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>')
+    i.shine(30, 34, 8, 4, -40, 0.6)
+
+
+def number_badge(i, n, color):
+    i.circle(100, 28, 17, i.vol(color), 5)
+    i.add(f'<text x="100" y="37" font-family="Fredoka One, Arial Black, sans-serif" font-size="26" font-weight="900" text-anchor="middle" fill="#FFFFFF" stroke="{INK}" stroke-width="3" paint-order="stroke">{n}</text>')
+
+
+def fence(i, wood="#D9A066", big=False):
+    h = 70 if big else 58
+    top = 110 - h
+    for x in (22, 52, 82) if not big else (16, 44, 72, 100):
+        i.path(f"M{x - 9} 110 V{top + 10} L{x} {top} L{x + 9} {top + 10} V110 Z", i.vol(wood), 5)
+    for y in (top + 22, top + 44):
+        i.path(f"M8 {y} H120 V{y + 10} H8 Z", i.vol(dark(wood, 0.1)), 5)
+
+
+# ---------- FOOD ----------
+@icon("rootbulb")
+def _(i):
+    i.shadow(30)
+    for d, c in [("M64 40 C50 22 40 14 30 16 C40 26 50 36 60 44 Z", "#6FCB5A"), ("M64 40 C64 20 70 8 78 6 C78 20 72 32 66 44 Z", "#8FE06A"), ("M64 40 C80 22 92 18 100 22 C90 32 78 40 68 46 Z", "#5DB84A")]:
+        i.path(d, i.vol(c), 5)
+    i.path("M64 38 C88 38 104 58 104 80 C104 102 86 114 64 114 C42 114 24 102 24 80 C24 58 40 38 64 38 Z", i.vol("#C9824F"))
+    for y in (62, 78, 94):
+        i.line(f"M{36 + (y - 62) * 0.2} {y} C52 {y + 5} 76 {y + 5} {92 - (y - 62) * 0.2} {y}", dark("#C9824F", 0.25), 3, 0.6)
+    i.shine(44, 58, 10, 6, -35)
+
+
+@icon("crunchcap")
+def _(i):
+    i.shadow(36)
+    i.path("M50 70 C48 88 46 104 50 112 H78 C82 104 80 88 78 70 Z", i.grad("#FFF8E8", "#E2CFAE"), 5)
+    i.path("M10 72 C12 36 38 16 64 16 C90 16 116 36 118 72 C100 80 28 80 10 72 Z", i.vol("#5CF2E0"))
+    for x, y, r in [(40, 44, 8), (70, 34, 10), (94, 54, 7), (58, 60, 5)]:
+        i.circle(x, y, r, "#FFFFFF", 3)
+    i.shine(30, 46, 10, 5, -45)
+
+
+@icon("sunberry")
+def _(i):
+    i.shadow(40)
+    i.path("M64 30 C60 18 52 12 44 12 C48 22 56 28 64 32 Z", i.vol("#6FCB5A"), 4)
+    i.path("M64 30 C74 14 88 10 98 14 C90 26 76 32 66 34 Z", i.vol("#5DB84A"), 5)
+    for cx, cy, r in [(42, 74, 26), (86, 74, 26), (64, 92, 26), (64, 52, 22)]:
+        i.circle(cx, cy, r, i.radial("#FFF0A8", "#FF9A1E", 0.38, 0.32, 0.8), 6)
+        i.shine(cx - r * 0.35, cy - r * 0.38, r * 0.28, r * 0.16, -30)
+    i.sparkle(104, 34, 7, "#FFE27A")
+
+
+@icon("glowmite")
+def _(i):
+    i.glow(64, 74, 54, "#E8FF8A")
+    i.shadow(26)
+    i.ellipse(36, 50, 22, 12, "#FFFFFF", 4, -30, 'fill-opacity="0.55"')
+    i.ellipse(92, 50, 22, 12, "#FFFFFF", 4, 30, 'fill-opacity="0.55"')
+    i.ellipse(64, 82, 26, 30, i.radial("#FAFFD6", "#B8F03A", 0.45, 0.4, 0.8))
+    for y in (74, 88):
+        i.line(f"M42 {y} C54 {y + 5} 74 {y + 5} 86 {y}", "#8CC22A", 3, 0.7)
+    i.circle(64, 46, 16, i.vol("#4A3A5E"), 5)
+    i.line("M56 32 C50 18 42 14 36 16 M72 32 C78 18 86 14 92 16", INK, 4)
+    i.dot(36, 16, 5, "#E8FF8A").dot(92, 16, 5, "#E8FF8A")
+    i.dot(58, 44, 4).dot(70, 44, 4)
+    i.shine(54, 70, 6, 10, 15, 0.8)
+
+
+@icon("cinder_plum")
+def _(i):
+    i.shadow(36)
+    i.line("M64 30 C64 20 68 12 74 8", "#6B4A2A", 6)
+    i.path("M68 22 C78 10 94 10 102 16 C94 26 80 30 70 28 Z", i.vol("#5DB84A"), 5)
+    i.path("M64 30 C92 26 112 46 110 74 C108 100 88 116 64 116 C40 116 20 100 18 74 C16 46 36 26 64 30 Z", i.radial("#FF8AA0", "#8E1A30", 0.36, 0.3, 0.85))
+    i.line("M64 34 C58 54 58 84 64 112", dark("#C2304A", 0.35), 4, 0.6)
+    i.line("M40 98 L50 90 L46 82 M86 100 L80 92 L88 86", "#FFB347", 4)
+    i.shine(40, 52, 10, 6, -35)
+
+
+@icon("ashmoth")
+def _(i):
+    i.shadow(30)
+    for sx in (-1, 1):
+        d = f"M64 60 C{64 + sx * 18} 24 {64 + sx * 52} 14 {64 + sx * 56} 36 C{64 + sx * 60} 56 {64 + sx * 40} 70 64 66 Z"
+        i.path(d, i.vol("#FF9A3C"), 5)
+        d2 = f"M64 70 C{64 + sx * 30} 72 {64 + sx * 48} 86 {64 + sx * 40} 102 C{64 + sx * 30} 112 {64 + sx * 12} 96 64 76 Z"
+        i.path(d2, i.vol("#FFB86B"), 5)
+        i.circle(64 + sx * 34, 40, 8, "#FFF1C8", 3)
+        i.dot(64 + sx * 34, 40, 3.5, INK)
+    i.ellipse(64, 72, 9, 30, i.vol("#6A5550"), 5)
+    i.line("M60 44 C56 32 50 28 44 28 M68 44 C72 32 78 28 84 28", INK, 3)
+
+
+# ---------- RESOURCES ----------
+@icon("moss_dew")
+def _(i):
+    i.shadow(42)
+    i.path("M14 104 C14 90 26 84 36 88 C40 78 54 76 60 84 C66 74 84 74 88 84 C98 80 114 88 114 104 C96 112 32 112 14 104 Z", i.vol("#5DB84A"), 5)
+    for x in (30, 50, 78, 98):
+        i.line(f"M{x} 100 L{x - 3} 92 M{x + 4} 100 L{x + 6} 93", "#3E8E34", 2.5, 0.8)
+    drop(i, "#8BD17C", 64, 10, 88, 30)
+    i.sparkle(100, 30, 6)
+
+
+@icon("fizz_crystal")
+def _(i):
+    i.shadow(40)
+    crystal(i, "#FF8A3D", 50, 110, 18, 80, -10)
+    crystal(i, "#FFB06B", 82, 110, 14, 56, 14)
+    for x, y, r in [(96, 30, 6), (106, 46, 4), (90, 16, 4), (30, 40, 5)]:
+        i.circle(x, y, r, "#FFE6C8", 2.5, 'fill-opacity="0.8"')
+
+
+@icon("tide_pearl")
+def _(i):
+    i.shadow(46)
+    shell(i, "#5A8FC8")
+    i.circle(64, 58, 28, i.radial("#FFFFFF", "#7FD3FF", 0.36, 0.3, 0.8))
+    i.shine(54, 48, 9, 6, -30, 0.95)
+
+
+@icon("thorn_shard")
+def _(i):
+    i.shadow(30)
+    i.path("M64 6 C74 40 86 78 82 112 H46 C42 78 54 40 64 6 Z", i.grad(light("#9B5DE5", 0.5), dark("#9B5DE5", 0.25), "#9B5DE5", True))
+    for y, s in [(52, 1), (74, -1), (94, 1)]:
+        x = 64 + s * 16
+        i.path(f"M{64 + s * 8} {y} L{x + s * 18} {y - 12} L{64 + s * 12} {y + 8} Z", i.vol("#B48CFF"), 4)
+    i.line("M60 22 L54 96", "#FFFFFF", 3.5, 0.75)
+
+
+@icon("lumen_drop")
+def _(i):
+    i.glow(64, 66, 56, "#CFF6FF")
+    i.shadow(26)
+    drop(i, "#B8ECFF")
+    i.sparkle(98, 26, 8).sparkle(28, 34, 5)
+
+
+@icon("dusk_pollen")
+def _(i):
+    pile(i, "#B39CFF", [(40, 88, 3), (70, 96, 3), (92, 90, 2.5), (60, 76, 2.5)])
+    i.sparkle(96, 40, 8, "#E6DAFF").sparkle(36, 44, 5, "#E6DAFF")
+
+
+@icon("spore_glow")
+def _(i):
+    i.glow(64, 60, 56, "#5CE1FF")
+    i.shadow(26)
+    for a in range(8):
+        import math
+        x = 64 + math.cos(a * math.pi / 4) * 42
+        y = 60 + math.sin(a * math.pi / 4) * 42
+        i.line(f"M64 60 L{x:.1f} {y:.1f}", "#5CE1FF", 4, 0.8)
+        i.dot(x, y, 5, "#C8F6FF")
+    i.circle(64, 60, 24, i.radial("#EFFFFF", "#28B4E0", 0.38, 0.32, 0.8))
+    i.shine(56, 52, 6, 4, -30)
+
+
+@icon("ink_pearl")
+def _(i):
+    i.shadow(46)
+    i.path("M22 96 C14 84 24 72 36 78 C44 66 60 70 60 82 C74 74 90 78 92 92 C104 90 112 100 104 106 C80 114 40 114 22 96 Z", i.vol("#3A2D6B"), 5)
+    i.circle(64, 58, 28, i.radial("#B8A8F0", "#2A1D58", 0.36, 0.3, 0.85))
+    i.line("M52 58 C52 48 66 46 70 54 C74 62 62 68 58 60", "#D8CCFF", 3, 0.8)
+    i.shine(54, 46, 8, 5, -30)
+
+
+@icon("moth_silk")
+def _(i):
+    i.shadow(36)
+    i.path("M32 30 H96 V40 H32 Z M32 92 H96 V102 H32 Z", i.vol("#C08A55"), 5)
+    i.path("M38 40 H90 C94 56 94 76 90 92 H38 C34 76 34 56 38 40 Z", i.vol("#EDE4FF"))
+    for y in (50, 60, 70, 80):
+        i.line(f"M40 {y} C56 {y + 4} 72 {y - 4} 88 {y}", "#C8B8F0", 2.5, 0.8)
+    i.line("M90 66 C104 70 110 86 104 104 C100 112 108 116 116 112", "#EDE4FF", 4)
+    i.shine(46, 50, 4, 10, 0, 0.8)
+
+
+@icon("hollow_feather")
+def _(i):
+    i.shadow(30)
+    i.path("M100 14 C72 20 40 50 30 92 C46 84 60 78 70 66 C62 64 58 62 56 58 C70 58 80 54 88 44 C80 42 76 40 74 36 C86 34 96 26 100 14 Z", i.grad("#C8A27A", "#6E4E36", "#8C6B4F", True))
+    i.line("M100 14 C78 34 52 64 24 112", "#4A3424", 5)
+    i.shine(70, 40, 8, 3, -45, 0.6)
+
+
+@icon("veil_essence")
+def _(i):
+    i.shadow(30)
+    i.path("M52 18 H76 V34 C96 42 104 62 100 82 C96 104 80 114 64 114 C48 114 32 104 28 82 C24 62 32 42 52 34 Z", "#E8F8FF", 6, 'fill-opacity="0.55"')
+    i.path("M36 78 C36 64 50 58 60 66 C66 52 86 54 90 70 C96 92 80 106 64 106 C48 106 36 96 36 78 Z", i.radial("#FFFFFF", "#8ED8FF", 0.4, 0.3, 0.8), 0)
+    i.path("M48 10 H80 V20 H48 Z", i.vol("#B88A5A"), 5)
+    i.line("M54 88 C60 78 68 92 76 80", "#FFFFFF", 3, 0.9)
+    i.shine(40, 58, 5, 12, 10, 0.8)
+
+
+@icon("star_geode")
+def _(i):
+    i.shadow(44)
+    i.path("M12 80 C12 46 36 24 64 24 C92 24 116 46 116 80 C116 100 96 114 64 114 C32 114 12 100 12 80 Z", i.vol("#8C7A9E"))
+    i.path("M26 80 C26 56 44 40 64 40 C84 40 102 56 102 80 C102 94 86 100 64 100 C42 100 26 94 26 80 Z", "#3A2A50", 4)
+    for x, y, w, h, r in [(48, 96, 9, 40, -25), (64, 96, 10, 50, 0), (80, 96, 9, 40, 25), (40, 98, 7, 24, -55), (88, 98, 7, 24, 55)]:
+        crystal(i, "#FF7AE6", x, y, w, h, r, 3.5)
+    i.sparkle(64, 18, 10, "#FFE27A")
+
+
+@icon("cinder_flake")
+def _(i):
+    i.glow(64, 64, 52, "#FFB060")
+    for x, y, s, r in [(50, 60, 26, -15), (84, 44, 16, 25), (82, 88, 18, 50), (34, 94, 12, 10)]:
+        i.path(f"M{x} {y - s} L{x + s * 0.8} {y - s * 0.2} L{x + s * 0.4} {y + s} L{x - s * 0.6} {y + s * 0.7} L{x - s} {y - s * 0.1} Z", i.vol("#FF8C42"), 4, f'transform="rotate({r} {x} {y})"')
+        i.dot(x - s * 0.2, y - s * 0.2, s * 0.15, "#FFE6A0")
+
+
+@icon("ash_dust")
+def _(i):
+    pile(i, "#9A918C", [(42, 90, 3), (76, 96, 3), (94, 88, 2.5)])
+    i.path("M58 44 C50 36 56 24 66 28 C70 16 88 18 88 30 C98 32 98 46 88 48 C80 52 64 52 58 44 Z", "#D6D0CC", 4, 'fill-opacity="0.85"')
+
+
+@icon("magma_drop")
+def _(i):
+    i.glow(64, 70, 54, "#FF6A2E")
+    i.shadow(30)
+    drop(i, "#FF4E1F")
+    i.line("M50 84 C56 76 64 90 72 80", "#FFE08A", 4)
+
+
+@icon("scorch_plume")
+def _(i):
+    i.glow(64, 60, 52, "#FFC23D")
+    i.shadow(28)
+    i.path("M98 12 C70 18 40 48 32 90 C46 82 58 76 66 66 C60 64 56 60 54 56 C68 56 78 52 86 42 C80 40 76 38 74 34 C86 32 94 24 98 12 Z", i.grad("#FFF4A8", "#FF5A2A", "#FFC23D", True))
+    i.line("M98 12 C76 32 50 62 26 110", "#B8401A", 5)
+    i.path("M30 90 C24 98 26 106 34 108 C30 100 36 98 40 92 Z", "#FFE27A", 3)
+
+
+@icon("pyre_core")
+def _(i):
+    i.glow(64, 62, 58, "#FF5A3A")
+    i.shadow(34)
+    i.circle(64, 64, 30, i.radial("#FFF1A8", "#E0201E", 0.45, 0.4, 0.75), 0)
+    i.path("M30 24 H98 V34 H30 Z M30 94 H98 V104 H30 Z", i.vol("#5A4A55"), 5)
+    for x in (36, 54, 74, 92):
+        i.path(f"M{x - 4} 34 H{x + 4} V94 H{x - 4} Z", i.vol("#7A6A78"), 4)
+    i.sparkle(64, 64, 10, "#FFF8D0")
+
+
+@icon("sun_shard")
+def _(i):
+    i.glow(64, 60, 56, "#FFE873")
+    i.shadow(22)
+    for a in range(0, 360, 45):
+        i.add(f'<path d="M64 6 L68 20 L60 20 Z" fill="#FFE873" transform="rotate({a} 64 60)"/>')
+    crystal(i, "#FFD43B", 64, 108, 22, 86)
+
+
+@icon("ember_opal")
+def _(i):
+    i.shadow(36)
+    i.ellipse(64, 64, 34, 46, i.radial("#FFE6C0", "#E04A12", 0.4, 0.32, 0.85))
+    for x, y, c in [(52, 50, "#7FE8C8"), (74, 70, "#B48CFF"), (58, 82, "#FFE27A"), (76, 44, "#FF86BD")]:
+        i.ellipse(x, y, 6, 4, c, 0, 30, 'opacity="0.9"')
+    i.shine(50, 36, 9, 5, -35)
+
+
+@icon("magma_pebble")
+def _(i):
+    i.shadow(42)
+    i.path("M18 84 C14 60 34 40 60 40 C90 38 112 56 110 80 C108 102 86 112 62 112 C38 112 20 104 18 84 Z", i.vol("#8C5A44"))
+    i.line("M34 70 L50 80 L46 96 M50 80 L72 74 L84 88 M72 74 L78 56", "#FF6A2E", 5)
+    i.line("M34 70 L50 80 L46 96 M50 80 L72 74 L84 88 M72 74 L78 56", "#FFE08A", 1.8)
+    i.shine(42, 54, 9, 4, -20, 0.5)
+
+
+@icon("sprout_seed")
+def _(i):
+    i.shadow(28)
+    i.ellipse(64, 86, 26, 30, i.vol("#C8925A"), 6, 15)
+    i.line("M52 76 C58 70 66 70 70 78", dark("#C8925A", 0.25), 3, 0.6)
+    i.line("M66 58 C66 44 64 36 60 30", "#4FA83E", 6)
+    i.path("M60 32 C48 18 32 18 26 26 C36 36 50 38 60 34 Z", i.vol("#A6E36B"), 5)
+    i.path("M62 36 C70 20 88 16 98 22 C90 34 74 40 64 38 Z", i.vol("#8FD45A"), 5)
+    i.shine(52, 76, 6, 9, 15, 0.7)
+
+
+@icon("petal_dust")
+def _(i):
+    pile(i, "#FFB3D1", [(40, 92, 3), (70, 98, 3), (92, 90, 2.5)])
+    for x, y, r in [(40, 34, -30), (88, 28, 40), (66, 18, 10)]:
+        i.ellipse(x, y, 12, 7, i.vol("#FF86BD"), 4, r)
+
+
+@icon("river_stone")
+def _(i):
+    i.shadow(44)
+    i.ellipse(64, 94, 46, 18, i.vol("#7F98AE"))
+    i.ellipse(62, 66, 34, 14, i.vol("#9FB4C7"))
+    i.ellipse(66, 42, 22, 10, i.vol("#B8CCDC"))
+    for cx, cy, rx in [(48, 88, 12), (50, 62, 9), (58, 38, 6)]:
+        i.shine(cx, cy, rx, 3, -5, 0.7)
+
+
+@icon("spore_cap")
+def _(i):
+    i.shadow(42)
+    for cx, s, col in [(42, 0.75, "#E8543F"), (76, 1, "#FF6B4F")]:
+        base = 112
+        i.path(f"M{cx - 9 * s} {base} C{cx - 10 * s} {base - 26 * s} {cx - 8 * s} {base - 40 * s} {cx - 6 * s} {base - 48 * s} H{cx + 6 * s} C{cx + 8 * s} {base - 40 * s} {cx + 10 * s} {base - 26 * s} {cx + 9 * s} {base} Z", i.grad("#FFF8E8", "#E2CFAE"), 5)
+        top = base - 46 * s
+        i.path(f"M{cx - 34 * s} {top} C{cx - 32 * s} {top - 36 * s} {cx + 32 * s} {top - 36 * s} {cx + 34 * s} {top} C{cx + 20 * s} {top + 8 * s} {cx - 20 * s} {top + 8 * s} {cx - 34 * s} {top} Z", i.vol(col), 5)
+        for dx, dy, r in [(-14, -14, 5), (8, -22, 6), (18, -8, 4)]:
+            i.dot(cx + dx * s, top + dy * s, r * s)
+
+
+@icon("honey_drop")
+def _(i):
+    i.shadow(36)
+    hexes = [(40, 84), (88, 84), (64, 98)]
+    for x, y in hexes:
+        pts = " ".join(f"{x + 18 * c} {y + 18 * s}" for c, s in [(1, 0), (0.5, 0.87), (-0.5, 0.87), (-1, 0), (-0.5, -0.87), (0.5, -0.87)])
+        i.add(f'<polygon points="{pts}" fill="{i.vol("#E8A020")}" stroke="{INK}" stroke-width="5" stroke-linejoin="round"/>')
+    drop(i, "#FFC23D", 64, 10, 80, 26)
+
+
+@icon("buzz_nectar")
+def _(i):
+    i.shadow(36)
+    i.path("M34 40 H94 C100 56 102 86 96 104 C92 112 36 112 32 104 C26 86 28 56 34 40 Z", "#FFF6D8", 6, 'fill-opacity="0.6"')
+    i.path("M36 62 H92 C96 76 96 92 92 104 C88 110 40 110 36 104 C32 92 32 76 36 62 Z", i.vol("#FFE14D"), 0)
+    i.path("M30 26 H98 V42 H30 Z", i.vol("#3B2A4D"), 5)
+    i.line("M42 30 V40 M58 30 V40 M74 30 V40 M90 30 V40", "#FFE14D", 5)
+    i.shine(42, 76, 4, 12, 0, 0.8)
+
+
+@icon("seed_fluff")
+def _(i):
+    import math
+    i.shadow(24)
+    i.line("M64 60 C62 84 66 100 60 116", "#7FB85A", 5)
+    for a in range(12):
+        x = 64 + math.cos(a * math.pi / 6) * 38
+        y = 46 + math.sin(a * math.pi / 6) * 38
+        i.line(f"M64 46 L{x:.1f} {y:.1f}", "#E6ECFF", 3)
+        i.circle(x, y, 7, "#FFFFFF", 3)
+    i.circle(64, 46, 10, i.vol("#D8C8A0"), 4)
+
+
+@icon("lily_gem")
+def _(i):
+    i.shadow(46)
+    i.path("M12 92 C12 70 40 62 64 62 C88 62 116 70 116 92 C116 108 88 114 64 114 C40 114 12 108 12 92 Z M64 92 L84 62 L64 64 Z", i.vol("#4FA85A"))
+    gem(i, "#4FC27A", 64, 58, 30)
+    i.sparkle(100, 30, 7)
+
+
+@icon("gnash_fang")
+def _(i):
+    i.shadow(30)
+    i.path("M34 22 C66 10 100 22 104 50 C108 80 88 104 58 116 C68 92 68 70 56 54 C46 42 34 38 34 22 Z", i.grad("#FFFBF0", "#D9C6A2", None, True))
+    i.line("M34 22 C52 18 74 20 88 30", "#B89A6A", 8)
+    i.line("M72 46 C84 58 86 76 78 92", "#FFFFFF", 5, 0.9)
+
+
+def chord(name, color):
+    @icon(name)
+    def _(i):
+        i.glow(64, 60, 54, light(color, 0.3))
+        i.shadow(34)
+        gem(i, color, 64, 60, 42)
+        i.add(f'<path d="M58 78 V40 L82 34 V70" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>'
+              f'<ellipse cx="52" cy="80" rx="8" ry="6" fill="#FFFFFF"/><ellipse cx="76" cy="72" rx="8" ry="6" fill="#FFFFFF"/>')
+
+
+chord("sprout_spark_chord", "#FFD166")
+chord("dewdrop_chord", "#6FE0C8")
+chord("hearthstone_chord", "#FFA040")
+
+
+# ---------- UPGRADES ----------
+@icon("up_corral_2")
+def _(i):
+    i.shadow(52)
+    fence(i)
+    number_badge(i, 2, "#5FD68C")
+
+
+@icon("up_corral_3")
+def _(i):
+    i.shadow(52)
+    fence(i)
+    number_badge(i, 3, "#5DB2FF")
+
+
+@icon("up_corral_level_2")
+def _(i):
+    i.shadow(56)
+    fence(i, "#E0B070", True)
+    i.path("M100 8 L120 32 H108 V52 H92 V32 H80 Z", i.vol("#5FD68C"), 5)
+
+
+@icon("up_auto_feeder")
+def _(i):
+    i.shadow(44)
+    i.path("M24 14 H104 L80 64 H48 Z", i.vol("#5DB2FF"))
+    i.path("M30 18 H98 L84 46 H44 Z", "#BDEBFF", 0, 'opacity="0.5"')
+    for x, y, c in [(50, 34, "#FFB830"), (66, 30, "#C2304A"), (80, 36, "#5CF2E0"), (60, 44, "#D6FF6B")]:
+        i.circle(x, y, 7, c, 3)
+    i.path("M54 64 H74 V76 H54 Z", i.vol("#7E8FA8"), 5)
+    i.path("M22 88 C22 80 106 80 106 88 V104 C106 112 22 112 22 104 Z", i.vol("#C98A55"))
+    for x, c in [(48, "#FFB830"), (64, "#5CF2E0"), (80, "#C2304A")]:
+        i.circle(x, 86, 7, c, 3)
+
+
+@icon("up_high_walls")
+def _(i):
+    i.shadow(52)
+    i.path("M12 112 V40 H26 V28 H42 V40 H56 V28 H72 V40 H86 V28 H102 V40 H116 V112 Z", i.vol("#A8A0B8"))
+    for y in (56, 76, 96):
+        off = 0 if y % 40 == 16 else 14
+        i.line(f"M12 {y} H116", dark("#A8A0B8", 0.3), 3, 0.7)
+        for x in range(26 + off, 116, 28):
+            i.line(f"M{x} {y} V{y + 20 if y < 96 else 112}", dark("#A8A0B8", 0.3), 3, 0.7)
+    i.shine(30, 48, 9, 4, -10, 0.6)
+
+
+@icon("up_stamina_plus")
+def _(i):
+    i.shadow(40)
+    i.path("M30 26 H62 V70 C80 72 100 78 104 94 V106 H24 V94 C24 80 28 50 30 26 Z", i.vol("#FF86BD"))
+    i.path("M22 104 H106 V114 H22 Z", i.vol("#FFF6E5"), 5)
+    i.path("M64 30 C76 18 96 16 108 22 C98 28 86 34 74 36 C86 38 98 42 104 50 C90 52 76 48 64 44 Z", i.vol("#FFFFFF"), 5)
+    i.path("M44 52 L58 52 L50 66 L62 66 L40 92 L46 72 L36 72 Z", "#FFE14D", 4)
+
+
+@icon("up_puffer_pack")
+def _(i):
+    i.shadow(40)
+    for x, y, r in [(30, 22, 12), (48, 14, 14), (70, 18, 12)]:
+        i.circle(x, y, r, "#FFFFFF", 4)
+    i.path("M30 40 C30 30 40 26 64 26 C88 26 98 30 98 40 V100 C98 108 90 114 80 114 H48 C38 114 30 108 30 100 Z", i.vol("#7FCB5A"))
+    i.path("M40 66 H88 V96 C88 102 84 106 78 106 H50 C44 106 40 102 40 96 Z", i.vol("#5DB84A"), 5)
+    i.path("M58 76 H70 V88 H58 Z", i.vol("#FFC93C"), 4)
+    i.line("M40 40 V58 M88 40 V58", dark("#7FCB5A", 0.3), 4, 0.7)
+    i.shine(42, 38, 8, 4, -10)
+
+
+@icon("up_seeker_lens")
+def _(i):
+    i.shadow(40)
+    i.path("M78 76 L110 108 C114 112 110 118 104 116 L72 84 Z", i.vol("#C98A55"), 5)
+    i.circle(54, 52, 38, i.vol("#F2A922"))
+    i.circle(54, 52, 28, i.radial("#FFFFFF", "#8FD3FF", 0.36, 0.3, 0.9), 5)
+    i.shine(44, 42, 10, 5, -35)
+    i.sparkle(54, 52, 9, "#FFE27A")
+
+
+@icon("up_thistle_guard")
+def _(i):
+    i.shadow(40)
+    i.path("M64 10 C80 20 98 22 110 22 C110 64 98 96 64 116 C30 96 18 64 18 22 C30 22 48 20 64 10 Z", i.vol("#9CCB5A"))
+    i.path("M64 24 C76 32 88 34 96 34 C96 64 86 88 64 102 C42 88 32 64 32 34 C40 34 52 32 64 24 Z", i.vol("#7FB045"), 4)
+    i.path("M52 56 L46 34 L58 48 L64 28 L70 48 L82 34 L76 56 Z", i.vol("#B48CFF"), 4)
+    i.path("M52 56 H76 C78 70 72 80 64 84 C56 80 50 70 52 56 Z", i.vol("#6FCB5A"), 4)
+    i.shine(34, 32, 8, 4, -30, 0.7)
+
+
+@icon("up_kiln_nozzle")
+def _(i):
+    i.glow(96, 56, 34, "#FF8A3D")
+    i.shadow(46)
+    i.path("M10 50 H40 V82 H10 Z", i.vol("#5A4A66"), 5)
+    i.path("M40 46 L86 56 V76 L40 86 Z", i.vol("#9C98B8"), 5)
+    i.path("M86 52 H96 V80 H86 Z", i.vol("#F2A922"), 5)
+    i.path("M96 58 C110 48 118 40 120 30 C126 50 124 70 112 80 C106 84 98 80 96 74 Z", i.grad("#FFF4A8", "#FF4A2A", "#FF9A3D"), 5)
+    i.path("M100 64 C108 58 112 52 114 46 C118 58 116 68 110 72 Z", "#FFF8D0", 0)
+    i.line("M46 56 L80 62", "#FFFFFF", 3, 0.7)
+
+
+@icon("up_gate_gloomwood")
+def _(i):
+    arch_gate(i, "#6A5A8E", "#A98BFF", "M64 50 C56 58 56 70 64 76 C72 70 72 58 64 50 Z M64 76 V96")
+
+
+@icon("up_gate_ember")
+def _(i):
+    arch_gate(i, "#6A3A26", "#FF7A2E", "M64 48 C72 58 74 66 70 74 C68 80 60 80 58 74 C56 68 60 62 64 48 Z M56 96 H72")
+
+
+# Order in the atlas (row-major, 8 per row). Must match client/UI/ItemArt.luau.
+ATLAS = [
+    # currency / misc (existing Figma icons)
+    "spark", "vigor", "chest", "capsule", "relic",
+    # food
+    "rootbulb", "crunchcap", "sunberry", "glowmite", "cinder_plum", "ashmoth",
+    # resources
+    "moss_dew", "fizz_crystal", "tide_pearl", "thorn_shard", "lumen_drop", "dusk_pollen", "spore_glow", "ink_pearl",
+    "moth_silk", "hollow_feather", "veil_essence", "star_geode", "cinder_flake", "ash_dust", "magma_drop", "scorch_plume",
+    "pyre_core", "sun_shard", "ember_opal", "magma_pebble", "sprout_seed", "petal_dust", "river_stone", "spore_cap",
+    "honey_drop", "buzz_nectar", "seed_fluff", "lily_gem", "gnash_fang",
+    # chord gems
+    "sprout_spark_chord", "dewdrop_chord", "hearthstone_chord",
+    # materials (existing Figma icons)
+    "glimmer_ore", "ancient_gear", "thistle_heart", "mire_pearl", "slag_core", "matriarch_glass", "kiln_ember",
+    # upgrades
+    "up_corral_2", "up_corral_3", "up_corral_level_2", "up_auto_feeder", "up_high_walls", "up_stamina_plus",
+    "up_puffer_pack", "up_seeker_lens", "up_thistle_guard", "up_kiln_nozzle", "up_gate_gloomwood", "up_gate_ember",
+]
+
+
+def main():
+    os.makedirs(SVG_DIR, exist_ok=True)
+    for name, fn in ICONS.items():
+        i = Icon()
+        fn(i)
+        with open(os.path.join(SVG_DIR, name + ".svg"), "w", encoding="utf-8") as f:
+            f.write(i.svg())
+    missing = [n for n in ATLAS if not os.path.exists(os.path.join(SVG_DIR, n + ".svg"))]
+    assert not missing, missing
+    assert len(ATLAS) <= 64 and len(set(ATLAS)) == len(ATLAS), len(ATLAS)
+    cells = []
+    for index, name in enumerate(ATLAS):
+        x, y = (index % 8) * 128, (index // 8) * 128
+        cells.append(f'<img src="svg/{name}.svg" style="position:absolute;left:{x + 4}px;top:{y + 4}px;width:120px;height:120px">')
+    with open(os.path.join(ROOT, "atlas.html"), "w", encoding="utf-8") as f:
+        f.write('<html><body style="margin:0;background:transparent;width:1024px;height:1024px;position:relative">' + "".join(cells) + "</body></html>")
+    # Preview sheet on a cream card background (for review only).
+    with open(os.path.join(ROOT, "preview.html"), "w", encoding="utf-8") as f:
+        f.write('<html><body style="margin:0;background:#FFF6E5;width:1024px;height:1024px;position:relative">' + "".join(cells) + "</body></html>")
+    print(f"{len(ICONS)} generated, atlas {len(ATLAS)} cells")
+
+
+if __name__ == "__main__":
+    main()
