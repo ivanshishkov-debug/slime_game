@@ -284,6 +284,13 @@ local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 		end
 		return false
 	end,
+	-- purchasefx <itemId> — показать анимацию покупки без покупки (клиент, PurchaseFxController)
+	purchasefx = function(player, arg)
+		player:SetAttribute("DevPurchaseFx", "")
+		task.wait()
+		player:SetAttribute("DevPurchaseFx", arg)
+		return true
+	end,
 	-- bossaudit — через 5 с перечислить все модели в радиусе 60 от каждого босса (поиск дублей).
 	bossaudit = function()
 		task.delay(5, function()

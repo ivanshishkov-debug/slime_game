@@ -501,3 +501,11 @@
 - Dev: `store buy/replay/offline/state/snapshot/restore/reset`. `DataService:Save`, `DataService:IsReady`.
 - **Проверено в Studio:** тесты 597/597, selene чисто. Песочница в Play: Pouch +1 500; чек RCPT-1 выдан один раз (повтор → без Sparks); чек для отсутствующего игрока → NotProcessedYet; VIP второй раз → «Already owned»; Starter Bundle второй раз → «Already purchased»; Bag Booster ×2 → 7 190 с; Big Bag + буст → сумка 5/52; Extra Storage → стопка 40; донат → Sparks не изменились. Вкладка Store открывается, VIP показан Owned, обводка Sparks золотая. Тестовые покупки откачены (`store restore`).
 - **Не проверено:** настоящие окна Roblox (ID ещё не созданы), сверка владения gamepasses и возврат (нужен реальный ID), титул/искры VIP и тег в чате на экране, плашка BOOST, наборы пылесоса руками.
+
+## 2026-12-10 — PROMPT 06b: иконки магазина и анимации покупки
+- 16 нарисованных иконок (Figma AI, стиль кнопок меню): Expanded/Big Bag, VIP, Extra Storage, Extra Loadout, Collector Pack, 3 пакета Sparks, Bag Booster, Starter Bundle, 2 сердца доната, Bag Stitching I/II, наборы. Вкладка Store, Upgrades (Bag Stitching) и наборы показывают их вместо кружков с текстом. [[SHOP_SYSTEM]]
+- Анимации покупки `UI/PurchaseFx` + `PurchaseFxController`: лучи из Figma, прыжок иконки, заголовок, конфетти, искры Sparks в счётчик, сердечки, вспышка у персонажа, тряска при ошибке, точки ожидания.
+- Исправлено до проверки игроком: праздник под главным меню закрывался, не показавшись, а конфетти летели из угла экрана. Теперь ждут, пока меню закроется.
+- **Проверено в Studio (Play, `purchasefx`):** VIP — лучи, корона, UNLOCKED!; Vault of Sparks — PURCHASED!, +10000 Sparks; донат — THANK YOU!, сердечки и конфетти из центра. Вкладка Store показывает нарисованные иконки и Owned. Тесты 597/597, selene чисто.
+- **Не проверено глазами:** полёт искр в счётчик Sparks, тряска карточки при отмене, точки ожидания (нужно настоящее окно Roblox), вспышка у персонажа.
+- В Studio-профиле сейчас куплены все 6 gamepasses через песочницу (клики в Store, 22:18). Сбросить — dev-команда `store reset`.

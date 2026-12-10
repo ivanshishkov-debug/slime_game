@@ -108,6 +108,19 @@ function ImageAtlas.upgradeName(upgradeId: string): string?
 	return if cells[name] then name else nil
 end
 
+-- PROMPT 06b: магазин — лист 4x4 по 256 px (Figma AI, фон вырезан art/key_white.py), art/store/store_sheet.png.
+local STORE_IMAGE = "rbxassetid://70950260537851"
+local STORE_ORDER = {
+	"st_expanded_bag", "st_big_bag", "st_vip", "st_extra_storage",
+	"st_extra_loadout", "st_collector_pack", "st_sparks_small", "st_sparks_medium",
+	"st_sparks_large", "st_temp_bag", "st_starter_bundle", "st_donate_small",
+	"st_donate_big", "up_bag_stitch_1", "up_bag_stitch_2", "st_loadouts",
+}
+for index, name in STORE_ORDER do
+	local i = index - 1
+	cells[name] = { image = STORE_IMAGE, x = (i % 4) * 256, y = (i // 4) * 256, size = 256 }
+end
+
 ImageAtlas.NAMES = {}
 for name in cells do
 	table.insert(ImageAtlas.NAMES, name)

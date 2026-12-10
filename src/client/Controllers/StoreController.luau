@@ -14,7 +14,7 @@
 	                                                       — успех / отмена / ошибка (для уведомлений)
 
 	ItemView: { id, category, kind ("gamepass"|"product"|"donation"|"vacuum"|"upgrade"|"skin"),
-	            currency ("Robux"|"Sparks"), displayName, description, icon, glyph, accent, badge?,
+	            currency ("Robux"|"Sparks"), displayName, description, icon, art (ImageAtlas), glyph, accent, badge?,
 	            price, priceText, owned, canBuy, reason?, label, state }
 	Клиент ничего не выдаёт: Purchase только просит сервер открыть окно Roblox (или песочницу в Studio).
 ]]
@@ -78,6 +78,7 @@ local function robuxView(item: any, data: any): any
 		displayName = item.displayName,
 		description = item.description,
 		icon = item.icon,
+		art = item.art,
 		glyph = item.glyph,
 		accent = item.accent,
 		badge = item.badge,
@@ -102,6 +103,7 @@ local function sparksView(kind: string, id: string, category: string, name: stri
 		displayName = name,
 		description = description,
 		icon = "",
+		art = if kind == "upgrade" then `up_{id}` elseif kind == "vacuum" then "vacuum" elseif kind == "skin" then "skins" else nil,
 		glyph = glyph,
 		accent = "FFC83D",
 		price = price,

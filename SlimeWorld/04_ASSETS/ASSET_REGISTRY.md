@@ -46,3 +46,10 @@
 `ServerStorage.NatureAssets`, `PropAssets` и `FoodMeshes` выгружены в `assets/place/*.rbxm` и подключены в `default.project.json` (ServerStorage, `$ignoreUnknownInstances`). Rojo создаёт их при подключении — у любого, кто сделал `git pull`.
 - Чтобы обновить модели: поправить папку в Studio → ПКМ → Save / Export → Save to File… → перезаписать файл в `assets/place/` → закоммитить. Иначе Rojo при следующем подключении вернёт версию из файла.
 - Проверено: Rojo создаёт копию, идентичную оригиналу (88 / 414 / 45 объектов, MeshId, размеры и текстуры совпали), в Play деревья и реквизит на месте.
+
+## Магазин (PROMPT 06b, 2026-12-10)
+| Файл | Asset ID | Что |
+|---|---|---|
+| `art/store/store_sheet.png` | 70950260537851 | 16 иконок магазина 4×4 (Figma AI, фон вырезан), `UI/ImageAtlas` `st_*`, `up_bag_stitch_*` |
+| `art/store/burst.png` | 97077084506115 | белые лучи с альфой для праздничного окна (`UI/PurchaseFx`) |
+Исходники: `art/store/store_sheet_white.png` (до вырезки), `art/store/burst_raw.png`.

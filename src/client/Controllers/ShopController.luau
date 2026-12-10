@@ -32,6 +32,7 @@ local ImageAtlas = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild(
 local DataController = require(script.Parent.DataController)
 local StoreController = require(script.Parent.StoreController)
 local Capacity = require(Shared:WaitForChild("Logic"):WaitForChild("Capacity"))
+local PurchaseFx = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("PurchaseFx"))
 local AimController = require(script.Parent.AimController)
 local Widgets = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Widgets"))
 local AudioManager = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioManager"))
@@ -559,11 +560,13 @@ local STORE_SECTIONS = { "gamepasses", "products", "inventory", "offers", "donat
 local SECTION_LABELS: { [string]: string } = { gamepasses = "Passes", products = "Sparks", inventory = "Inventory", offers = "Offers", donation = "Support", loadouts = "Loadouts" }
 local storeSection = "gamepasses"
 local storeMessage = ""
+local storeCards: { [string]: Frame } = {} -- карточки последней отрисовки: тряска при ошибке
 
 local function storeCard(view: any, order: number)
 	local accent = Color3.fromHex(view.accent or "FFC83D")
 	local card = Theme.panel(list, if view.owned then C.panel else C.card, { LayoutOrder = order, ClipsDescendants = true })
 	Theme.stroke(card, 3, if view.owned then C.green else C.ink)
+	storeCards[view.id] = card
 	local halo = Instance.new("Frame")
 	halo.AnchorPoint = Vector2.new(0.5, 0)
 	halo.Position = UDim2.new(0.5, 0, 0, 14)
@@ -577,7 +580,14 @@ local function storeCard(view: any, order: number)
 	shade.Parent = halo
 	Theme.stroke(halo, 3, accent:Lerp(C.ink, 0.45))
 	halo.Parent = card
-	if view.icon and view.icon ~= "" then
+	if view.art and ImageAtlas.has(view.art) then
+		-- Нарисованная иконка (атлас магазина) крупнее ореола: выступает за круг, как на карточках меню.
+		halo.BackgroundTransparency = 0.15
+		local art = Theme.itemIcon(halo, view.art, accent, 108)
+		art.AnchorPoint = Vector2.new(0.5, 0.5)
+		art.Position = UDim2.fromScale(0.5, 0.5)
+		art.Name = "Art"
+	elseif view.icon and view.icon ~= "" then
 		local image = Instance.new("ImageLabel")
 		image.BackgroundTransparency = 1
 		image.Size = UDim2.fromScale(0.9, 0.9)
@@ -617,6 +627,9 @@ local function storeCard(view: any, order: number)
 		Position = UDim2.new(0.5, 0, 1, -8),
 		Size = UDim2.new(1, -16, 0, 36),
 	})
+	if pending then
+		PurchaseFx.pending(button) -- бегущие точки, пока открыто окно Roblox
+	end
 	if view.canBuy and not pending then
 		button.Activated:Connect(function()
 			StoreController:Purchase(view.id)
@@ -642,6 +655,9 @@ local function loadoutCard(data: any, index: number, slots: number)
 	Theme.stroke(card, 3)
 	local vacuum = loadout.vacuum and Vacuums.byId[loadout.vacuum]
 	local skin = loadout.skin and VacuumSkins.byId[loadout.skin]
+	local badge = Theme.itemIcon(card, "st_loadouts", C.blue, 44)
+	badge.AnchorPoint = Vector2.new(1, 0)
+	badge.Position = UDim2.new(1, -8, 0, 6)
 	Theme.label(card, `Loadout {index}`, 18, { FontFace = Theme.FONT_HEAVY, Position = UDim2.fromOffset(10, 10), Size = UDim2.new(1, -20, 0, 22) })
 	Theme.label(card, if locked then "Extra Vacuum Loadout pass" elseif vacuum then `{vacuum.displayName}\n{if skin then skin.displayName else ""}` else "Empty", 13, {
 		Position = UDim2.fromOffset(10, 36),
@@ -709,6 +725,7 @@ local function renderStore(data: any)
 		return
 	end
 	grid.CellSize = UDim2.new(1 / 3, -8, 0, 236)
+	table.clear(storeCards)
 	for order, view in StoreController:GetItems(storeSection) do
 		storeCard(view, order)
 	end
@@ -940,10 +957,16 @@ function ShopController.Start(_self)
 			render()
 		end
 	end)
-	StoreController.PurchaseResult:Connect(function(_itemId: string, ok: boolean, message: string)
-		AudioManager.play(if ok then "purchase" else "not_enough")
+	StoreController.PurchaseResult:Connect(function(itemId: string, ok: boolean, message: string)
 		storeMessage = if ok then "" else message
 		render()
+		if not ok then
+			AudioManager.play("not_enough")
+			local card = storeCards[itemId]
+			if card and card.Parent then
+				PurchaseFx.shake(card)
+			end
+		end
 	end)
 	Net.onClientEvent("MarketPrices", function(newPrices: { [string]: number })
 		prices = newPrices
