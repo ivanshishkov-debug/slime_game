@@ -53,3 +53,5 @@
 | `art/store/store_sheet.png` | 70950260537851 | 16 иконок магазина 4×4 (Figma AI, фон вырезан), `UI/ImageAtlas` `st_*`, `up_bag_stitch_*` |
 | `art/store/burst.png` | 97077084506115 | белые лучи с альфой для праздничного окна (`UI/PurchaseFx`) |
 Исходники: `art/store/store_sheet_white.png` (до вырезки), `art/store/burst_raw.png`.
+| `art/store/shop_sheet.png` | 130911836597064 | 16 иконок разделов магазина 4×4 (вкладки, капсула, перерождение, закрытый скин, загон, категории, буст) |
+Исходники: `art/store/shop_sheet_white.png` (от Figma), `art/store/shop_sheet_keyed.png` (фон вырезан, до выравнивания).

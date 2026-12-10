@@ -70,3 +70,11 @@
 - Главное меню прячет все экраны: праздник ждёт его закрытия, таймер и эффекты стоят (так бывает, если Roblox досылает чек при входе).
 - Новый UI из Figma получает анимации без доработок: они висят на результате покупки. Можно вызывать и напрямую: `PurchaseFx.celebrate`, `shake`, `pending`, `worldBurst`.
 - Dev: `purchasefx <itemId>` — показать анимацию без покупки (только Studio).
+
+## Иконки разделов (PROMPT 06c)
+- Второй лист `art/store/shop_sheet.png` (`rbxassetid://130911836597064`), ячейки в `UI/ImageAtlas`: `tab_store`, `tab_vacuums`, `tab_skins`, `tab_upgrades`, `tab_special`, `tab_orders`, `tab_prices`, `sec_passes`, `sk_capsule`, `rebirth`, `skin_locked`, `corral`, `cat_ranch`, `cat_gear`, `cat_zone`, `boost`.
+- Где стоят:
+  - вкладки Market: иконка сверху, подпись снизу (`Theme.buttonArt(button, art, size, "top")`), высота вкладок 62;
+  - кнопки разделов Store: иконка слева (`"left"`). Sparks, Inventory, Offers, Support и Loadouts используют иконки товаров из первого листа;
+  - капсула скинов (маленькая в Skins, крупная в Special), перерождение, сундук с замком вместо «?» у закрытых скинов, загон у «Corral:», ярлычки категорий улучшений, молния у плашки BOOST в HUD.
+- Как собран лист: Figma AI (gemini-3.1-flash-image) → `art/key_white.py` (белый фон → прозрачный) → `art/repack_grid.py` (модель рисует сетку неровно: скрипт вырезает каждую иконку и ставит в центр ячейки 256 с полями 22).

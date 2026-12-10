@@ -463,6 +463,42 @@ function Theme.itemIcon(parent: Instance, name: string?, color: Color3, size: nu
 	return Theme.cube(parent, color, size)
 end
 
+-- Картинка на кнопке Theme.button: "top" — сверху, подпись снизу (вкладки); "left" — слева от подписи.
+function Theme.buttonArt(b: TextButton, art: string, size: number, layout: string?): Frame?
+	local face = b:FindFirstChild("Face") :: Frame
+	local caption = face:FindFirstChild("Caption") :: TextLabel
+	local ImageAtlas = require(script.Parent:WaitForChild("ImageAtlas")) :: any
+	if not ImageAtlas.has(art) then
+		return nil
+	end
+	local icon = Theme.itemIcon(face, art, C.white, size)
+	icon.Name = "ButtonArt"
+	icon.ZIndex = caption.ZIndex
+	for _, child in icon:GetChildren() do
+		if child:IsA("GuiObject") then
+			child.ZIndex = caption.ZIndex + 1
+		end
+	end
+	local pad = caption:FindFirstChildOfClass("UIPadding") :: UIPadding
+	if layout == "top" then
+		icon.AnchorPoint = Vector2.new(0.5, 0)
+		icon.Position = UDim2.new(0.5, 0, 0, 3)
+		caption.AnchorPoint = Vector2.new(0.5, 1)
+		caption.Position = UDim2.fromScale(0.5, 1)
+		caption.Size = UDim2.new(1, 0, 1, -(size + 1))
+		pad.PaddingTop = UDim.new(0, 0)
+		pad.PaddingBottom = UDim.new(0, 4)
+		pad.PaddingLeft = UDim.new(0, 4)
+		pad.PaddingRight = UDim.new(0, 4)
+	else
+		icon.AnchorPoint = Vector2.new(0, 0.5)
+		icon.Position = UDim2.new(0, 4, 0.5, 0)
+		pad.PaddingLeft = UDim.new(0, size + 6)
+		pad.PaddingRight = UDim.new(0, 6)
+	end
+	return icon
+end
+
 -- Иконка-«желе» (историческое имя cube): округлое тело с бликом и контуром, в цвет вида/предмета.
 function Theme.cube(parent: Instance, color: Color3, size: number): Frame
 	local holder = Instance.new("Frame")

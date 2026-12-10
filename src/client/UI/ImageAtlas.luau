@@ -120,6 +120,19 @@ for index, name in STORE_ORDER do
 	local i = index - 1
 	cells[name] = { image = STORE_IMAGE, x = (i % 4) * 256, y = (i // 4) * 256, size = 256 }
 end
+-- Разделы магазина (PROMPT 06c): вкладки, капсула, перерождение, закрытый скин, загон, категории улучшений, буст.
+-- Лист art/store/shop_sheet.png (Figma AI → key_white.py → repack_grid.py), 4×4 по 256.
+local SHOP_IMAGE = "rbxassetid://130911836597064"
+local SHOP_ORDER = {
+	"tab_store", "tab_vacuums", "tab_skins", "tab_upgrades",
+	"tab_special", "tab_orders", "tab_prices", "sec_passes",
+	"sk_capsule", "rebirth", "skin_locked", "corral",
+	"cat_ranch", "cat_gear", "cat_zone", "boost",
+}
+for index, name in SHOP_ORDER do
+	local i = index - 1
+	cells[name] = { image = SHOP_IMAGE, x = (i % 4) * 256, y = (i // 4) * 256, size = 256 }
+end
 
 ImageAtlas.NAMES = {}
 for name in cells do

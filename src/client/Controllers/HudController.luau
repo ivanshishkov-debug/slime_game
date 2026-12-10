@@ -249,8 +249,17 @@ local function renderBag(data: any, active: number)
 				TextColor3 = C.yellow,
 				ZIndex = 9,
 			})
+			local bolt = Theme.itemIcon(boost, "boost", C.yellow, 20)
+			bolt.Name = "Bolt"
+			bolt.AnchorPoint = Vector2.new(1, 0.5)
+			bolt.ZIndex = 10
 		end
-		(boost :: TextLabel).Text = `BOOST {math.ceil(boostLeft / 60)}m`
+		local label = boost :: TextLabel
+		label.Text = `BOOST {math.ceil(boostLeft / 60)}m`
+		local bolt = label:FindFirstChild("Bolt") :: Frame?
+		if bolt then -- молния вплотную слева от текста
+			bolt.Position = UDim2.new(0.5, -label.TextBounds.X / 2 - 1, 0.5, 0)
+		end
 	elseif boost then
 		boost:Destroy()
 	end

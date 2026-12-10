@@ -90,6 +90,18 @@ local function buy(def: any)
 end
 
 local CATEGORY_COLORS: { [string]: Color3 } = { Ranch = C.green, Gear = C.blue, Zone = C.purple, Bag = C.pink }
+-- Картинки разделов (PROMPT 06c): вкладки, кнопки разделов Store, категории улучшений.
+local TAB_ART: { [string]: string } = {
+	Store = "tab_store",
+	Vacuums = "tab_vacuums",
+	Skins = "tab_skins",
+	Upgrades = "tab_upgrades",
+	Special = "tab_special",
+	Orders = "tab_orders",
+	Prices = "tab_prices",
+}
+local CATEGORY_ART: { [string]: string } = { Ranch = "cat_ranch", Gear = "cat_gear", Zone = "cat_zone", Bag = "st_expanded_bag" }
+local TAB_HEIGHT = 62
 
 -- Иконка + число в строке цены (Sparks или материал). short — красным, если не хватает.
 local function priceChip(parent: Instance, art: string, text: string, short: boolean, order: number)
@@ -170,7 +182,23 @@ local function upgradeCard(def: any, data: any, order: number)
 	chipPad.PaddingLeft = UDim.new(0, 10)
 	chipPad.PaddingRight = UDim.new(0, 10)
 	chipPad.Parent = chip
-	Theme.outlinedLabel(chip, string.upper(def.category or ""), 12, { Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 5 })
+	local chipRow = Instance.new("UIListLayout")
+	chipRow.FillDirection = Enum.FillDirection.Horizontal
+	chipRow.VerticalAlignment = Enum.VerticalAlignment.Center
+	chipRow.Padding = UDim.new(0, 3)
+	chipRow.SortOrder = Enum.SortOrder.LayoutOrder
+	chipRow.Parent = chip
+	local categoryArt = CATEGORY_ART[def.category]
+	if categoryArt and ImageAtlas.has(categoryArt) then
+		chipPad.PaddingLeft = UDim.new(0, 4)
+		local icon = Theme.itemIcon(chip, categoryArt, accent, 24)
+		icon.ZIndex = 5
+		icon.LayoutOrder = 1
+		for _, child in icon:GetChildren() do
+			(child :: GuiObject).ZIndex = 6
+		end
+	end
+	Theme.outlinedLabel(chip, string.upper(def.category or ""), 12, { Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, ZIndex = 5, LayoutOrder = 2 })
 	if def.perCorral then
 		Theme.label(card, `Corral {selectedCorral}`, 12, {
 			AnchorPoint = Vector2.new(1, 0),
@@ -290,6 +318,9 @@ local function rebirthCard(data: any)
 	local cost = Rebirth.cost(n)
 	local ok, reason = Rebirth.check(data)
 	local card = Theme.panel(list, C.card, { LayoutOrder = 1 })
+	local art = Theme.itemIcon(card, "rebirth", C.yellow, 88)
+	art.AnchorPoint = Vector2.new(1, 0)
+	art.Position = UDim2.new(1, -14, 0, 10)
 	Theme.label(card, `Rebirth {n} → {n + 1}`, 24, {
 		FontFace = Theme.FONT_HEAVY,
 		Position = UDim2.fromOffset(16, 10),
@@ -304,7 +335,7 @@ local function rebirthCard(data: any)
 	}
 	Theme.label(card, table.concat(lines, "\n"), 15, {
 		Position = UDim2.fromOffset(16, 46),
-		Size = UDim2.new(1, -32, 0, 96),
+		Size = UDim2.new(1, -124, 0, 96),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		TextWrapped = true,
@@ -482,10 +513,19 @@ local function skinAction(action: string, id: string?)
 	render()
 end
 
-local function capsuleCard(data: any)
+local function capsuleCard(data: any, wide: boolean?)
 	local card = Theme.panel(list, Theme.tint(C.purple), { LayoutOrder = 0 })
 	Theme.stroke(card, 3, C.purple)
-	Theme.label(card, "Skin Capsule", 20, { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 24) })
+	-- Узкая карточка (Skins) — значок в углу; широкая (Special) — крупная капсула справа.
+	local art = Theme.itemIcon(card, "sk_capsule", C.purple, if wide then 130 else 46)
+	art.AnchorPoint = Vector2.new(1, 0)
+	art.Position = if wide then UDim2.new(1, -40, 0, 14) else UDim2.new(1, -6, 0, 4)
+	Theme.label(card, "Skin Capsule", 20, {
+		Position = UDim2.fromOffset(10, 8),
+		Size = UDim2.new(1, -60, 0, 24),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextScaled = true,
+	})
 	local y = 36
 	for _, id in Rarity.ORDER do
 		local odds = Capsule.odds()[id]
@@ -530,7 +570,16 @@ local function skinCard(skin: any, data: any, order: number)
 			Size = UDim2.new(1, -12, 0, 104),
 		})
 	else
-		Theme.label(card, "?", 54, { Position = UDim2.fromOffset(0, 18), Size = UDim2.new(1, 0, 0, 90), TextColor3 = C.panelDark })
+		local locked = Theme.itemIcon(card, "skin_locked", C.panelDark, 86)
+		locked.AnchorPoint = Vector2.new(0.5, 0)
+		locked.Position = UDim2.new(0.5, 0, 0, 20)
+		if ImageAtlas.has("skin_locked") then
+			for _, child in locked:GetChildren() do
+				if child:IsA("ImageLabel") then
+					child.ImageColor3 = Color3.fromRGB(205, 195, 215) -- приглушённо: ещё не открыт
+				end
+			end
+		end
 	end
 	Theme.label(card, if owned then skin.displayName else "Locked", 15, {
 		Position = UDim2.fromOffset(6, 116),
@@ -558,6 +607,7 @@ end
 -- ===== Вкладка Store (PROMPT 06): временный вид поверх StoreController, пока друг рисует дизайн в Figma =====
 local STORE_SECTIONS = { "gamepasses", "products", "inventory", "offers", "donation", "loadouts" }
 local SECTION_LABELS: { [string]: string } = { gamepasses = "Passes", products = "Sparks", inventory = "Inventory", offers = "Offers", donation = "Support", loadouts = "Loadouts" }
+local SECTION_ART: { [string]: string } = { gamepasses = "sec_passes", products = "st_sparks_small", inventory = "st_expanded_bag", offers = "st_starter_bundle", donation = "st_donate_small", loadouts = "st_loadouts" }
 local storeSection = "gamepasses"
 local storeMessage = ""
 local storeCards: { [string]: Frame } = {} -- карточки последней отрисовки: тряска при ошибке
@@ -694,9 +744,10 @@ local function renderStore(data: any)
 	Theme.label(corralRow, "", 1, { Size = UDim2.fromOffset(0, 34), LayoutOrder = 0 })
 	for index, section in STORE_SECTIONS do
 		local b = Theme.button(corralRow, SECTION_LABELS[section], if section == storeSection then C.pink else C.panelDark, {
-			Size = UDim2.fromOffset(84, 36),
+			Size = UDim2.fromOffset(92, 36),
 			LayoutOrder = index,
 		})
+		Theme.buttonArt(b, SECTION_ART[section], 26, "left")
 		b.Activated:Connect(function()
 			storeSection = section
 			storeMessage = ""
@@ -710,7 +761,7 @@ local function renderStore(data: any)
 		info ..= ` · Boost {math.ceil(boost / 60)}m`
 	end
 	Theme.label(corralRow, if storeMessage ~= "" then storeMessage else info, 12, {
-		Size = UDim2.fromOffset(270, 34),
+		Size = UDim2.fromOffset(150, 34),
 		LayoutOrder = 20,
 		TextColor3 = if storeMessage ~= "" then C.red else C.muted,
 		TextWrapped = true,
@@ -746,6 +797,8 @@ render = function()
 	corralRow.Visible = activeTab == "Upgrades" or activeTab == "Store"
 	selectedCorral = math.clamp(selectedCorral, 1, #data.ranch.corrals)
 	if activeTab == "Upgrades" then
+		local corralArt = Theme.itemIcon(corralRow, "corral", C.green, 34)
+		corralArt.LayoutOrder = -1
 		Theme.label(corralRow, "Corral:", 16, { Size = UDim2.fromOffset(64, 34), LayoutOrder = 0 })
 		for index = 1, #data.ranch.corrals do
 			local b = Theme.button(corralRow, tostring(index), if index == selectedCorral then C.yellow else C.panelDark, {
@@ -758,8 +811,9 @@ render = function()
 			end)
 		end
 	end
-	list.Position = UDim2.fromOffset(0, if corralRow.Visible then 98 else 56)
-	list.Size = UDim2.new(1, 0, 1, if corralRow.Visible then -98 else -56)
+	local top = TAB_HEIGHT + if corralRow.Visible then 52 else 10
+	list.Position = UDim2.fromOffset(0, top)
+	list.Size = UDim2.new(1, 0, 1, -top)
 
 	clear(list)
 	if activeTab == "Store" then
@@ -776,7 +830,7 @@ render = function()
 		rebirthArmed = false
 	end
 	if activeTab == "Special" then
-		capsuleCard(data)
+		capsuleCard(data, true)
 		rebirthCard(data)
 		return
 	end
@@ -845,7 +899,7 @@ local function build()
 
 	tabRow = Instance.new("Frame")
 	tabRow.BackgroundTransparency = 1
-	tabRow.Size = UDim2.new(1, 0, 0, 46)
+	tabRow.Size = UDim2.new(1, 0, 0, TAB_HEIGHT)
 	local tabLayout = Instance.new("UIListLayout")
 	tabLayout.FillDirection = Enum.FillDirection.Horizontal
 	tabLayout.Padding = UDim.new(0, 6)
@@ -858,6 +912,7 @@ local function build()
 			Size = UDim2.new(1 / #TABS, -5, 1, 0),
 			LayoutOrder = order,
 		})
+		Theme.buttonArt(tab, TAB_ART[name], 36, "top")
 		tab.Activated:Connect(function()
 			activeTab = name
 			render()
@@ -866,7 +921,7 @@ local function build()
 
 	corralRow = Instance.new("Frame")
 	corralRow.BackgroundTransparency = 1
-	corralRow.Position = UDim2.fromOffset(0, 54)
+	corralRow.Position = UDim2.fromOffset(0, TAB_HEIGHT + 8)
 	corralRow.Size = UDim2.new(1, 0, 0, 38)
 	local corralLayout = Instance.new("UIListLayout")
 	corralLayout.FillDirection = Enum.FillDirection.Horizontal
