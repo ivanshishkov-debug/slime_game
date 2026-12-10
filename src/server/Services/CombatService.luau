@@ -50,6 +50,8 @@ local drains: { [Player]: Drain } = {}
 local hp: { [Player]: number } = {}
 local lastHitAt: { [Player]: number } = {}
 local invulnerableUntil: { [Player]: number } = {}
+local dashAt: { [Player]: number } = {} -- рывок-уворот (Remote Dash)
+local powerUntil: { [Player]: number } = {} -- после идеального уворота поток сильнее
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 rayParams.IgnoreWater = true
@@ -183,6 +185,9 @@ end
 local function multiplier(player: Player, target: Target): (number, boolean)
 	local data = DataService:Get(player)
 	local k = if data and data.upgrades.kiln_nozzle then D.nozzleMultiplier else 1
+	if os.clock() < (powerUntil[player] or 0) then
+		k *= P.dodgePower
+	end
 	local weak = false
 	if target.minPower and data then
 		local power = Vacuums.get(data.vacuums and data.vacuums.equipped).power
@@ -250,6 +255,14 @@ function CombatService.HitPlayer(_self, player: Player, from: Vector3, damage: n
 	if now < (invulnerableUntil[player] or 0) or not alive(player) then
 		return
 	end
+	-- Рывок в последний миг: удар проходит мимо — идеальный уворот, поток на время сильнее.
+	if now - (dashAt[player] or -math.huge) < P.dashInvulnerable then
+		dashAt[player] = -math.huge
+		invulnerableUntil[player] = now + 0.6
+		powerUntil[player] = now + P.dodgeBuff
+		Net.fireClient("CombatEvent", player, "dodge", P.dodgeBuff)
+		return
+	end
 	local root = rootOf(player)
 	local character = player.Character
 	if root == nil or character == nil then
@@ -291,6 +304,12 @@ function CombatService.Start(_self)
 		return value == nil or (Guard.string(value, 64) and string.match(value :: string, "^[%w_]+$") ~= nil)
 	end
 	Net.onServerEvent("Drain", { isTarget }, { perSecond = 12, burst = 12 }, onDrain)
+	Net.onServerEvent("Dash", {}, { perSecond = 2, burst = 2 }, function(player: Player)
+		local now = os.clock()
+		if now - (dashAt[player] or -math.huge) >= P.dashCooldown and alive(player) then
+			dashAt[player] = now
+		end
+	end)
 
 	local function onPlayer(player: Player)
 		player:SetAttribute("VigorMax", P.maxHp)
@@ -331,6 +350,8 @@ function CombatService.Start(_self)
 		hp[player] = nil
 		lastHitAt[player] = nil
 		invulnerableUntil[player] = nil
+		dashAt[player] = nil
+		powerUntil[player] = nil
 	end)
 end
 

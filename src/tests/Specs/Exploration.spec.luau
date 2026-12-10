@@ -217,7 +217,8 @@ return function(t)
 	end
 	local fastestMini, slowestMini, fastestBoss = math.huge, 0, math.huge
 	for _, boss in Bosses.list do
-		local s = drainSeconds(boss.hp)
+		-- С рекомендуемым пылесосом (урон по боссам растёт с силой: Combat.DRAIN.bossPowerBonus).
+		local s = drainSeconds(boss.hp) / (1 + Combat.DRAIN.bossPowerBonus * (boss.minPower - 1))
 		if boss.kind == "mini" then
 			fastestMini = math.min(fastestMini, s)
 			slowestMini = math.max(slowestMini, s)

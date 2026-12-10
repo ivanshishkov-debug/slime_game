@@ -31,5 +31,11 @@ return table.freeze({
 		koInvulnerable = 4,
 		guardDamage = 0.65, -- Thistle Guard: урон ×0.65, отбрасывание ×0.5
 		slowSeconds = 0.8, -- замедление после удара
+		-- Рывок-уворот (Q / B / кнопка Dash): 0.35 с неуязвимости; удар в это окно — идеальный уворот:
+		-- поток ×dodgePower на dodgeBuff секунд. Сервер принимает рывок не чаще dashCooldown.
+		dashCooldown = 0.9,
+		dashInvulnerable = 0.35,
+		dodgeBuff = 3,
+		dodgePower = 1.5,
 	}),
 })

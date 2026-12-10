@@ -138,7 +138,7 @@ function DevCameraController.Start(_self)
 		elseif key == Enum.KeyCode.U then -- день (M занята главным меню)
 			dev("time 14")
 		-- Боссы: = — следующий босс (и к его арене), G — к арене, T — разбудить, Y — атака (по кругу),
-		-- Q — ярость (20 % HP), Z — победить, R — сбросить, C — камера на босса.
+		-- X — ярость (20 % HP), Z — победить, R — сбросить, C — камера на босса.
 		elseif key == Enum.KeyCode.Equals then
 			bossIndex = bossIndex % #BOSSES + 1
 			dev(`lab go {BOSSES[bossIndex]}`)
@@ -152,7 +152,7 @@ function DevCameraController.Start(_self)
 			dev(`lab kill {BOSSES[bossIndex]}`)
 		elseif key == Enum.KeyCode.R then
 			dev(`lab reset {BOSSES[bossIndex]}`)
-		elseif key == Enum.KeyCode.Q then
+		elseif key == Enum.KeyCode.X then
 			dev(`lab hp {BOSSES[bossIndex]} 0.2`) -- последняя фаза: ярость
 		elseif key == Enum.KeyCode.C then
 			-- Камера на Old Thistlehide спереди-сбоку; босс в левой части кадра. Повтор — обновить.

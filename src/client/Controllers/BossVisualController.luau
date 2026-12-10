@@ -62,6 +62,10 @@ type Entry = {
 	roarSeen: number,
 	dust: ParticleEmitter,
 	steam: ParticleEmitter,
+	chunks: ParticleEmitter, -- капли-«куски» отлетают при уроне
+	lastHurt: number,
+	hpScale: number, -- босс съёживается по мере потери здоровья (атрибут HpFrac)
+	stars: { Part }?, -- звёздочки над головой, пока открыт (OpenUntil)
 }
 
 local BossVisualController = {
@@ -69,6 +73,7 @@ local BossVisualController = {
 }
 
 local entries: { [Model]: Entry } = {}
+local fxFolder: Folder
 local random = Random.new()
 
 local ROLES: { [string]: string } = {
@@ -161,6 +166,21 @@ local function track(model: Model)
 	steam.LightEmission = 0.2
 	steam.Rate = 0
 	steam.Parent = top
+	local center = Instance.new("Attachment")
+	center.Name = "ChunkFx"
+	center.Parent = body
+	local chunks = Instance.new("ParticleEmitter")
+	chunks.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	chunks.Color = ColorSequence.new(body.Color)
+	chunks.LightEmission = 0.3
+	chunks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.09), NumberSequenceKeypoint.new(1, 0) })
+	chunks.Lifetime = NumberRange.new(0.5, 0.9)
+	chunks.Speed = NumberRange.new(size * 1.2, size * 2)
+	chunks.SpreadAngle = Vector2.new(70, 70)
+	chunks.EmissionDirection = Enum.NormalId.Top
+	chunks.Acceleration = Vector3.new(0, -60, 0)
+	chunks.Rate = 0
+	chunks.Parent = center
 	entries[model] = {
 		model = model,
 		body = body,
@@ -177,6 +197,10 @@ local function track(model: Model)
 		roarSeen = 0,
 		dust = dust,
 		steam = steam,
+		chunks = chunks,
+		lastHurt = 0,
+		hpScale = 1,
+		stars = nil,
 	}
 end
 
@@ -281,6 +305,33 @@ local function animate(entry: Entry, dt: number, now: number, serverNow: number)
 		sx *= 0.95
 		bristle = math.max(bristle, 0.7)
 		frown = 2
+	elseif animName == "roll" and elapsed < animDur then
+		-- Свернулся в колючий шар (вращение даёт сервер).
+		sy *= 1.18
+		sx *= 0.9
+		sz *= 0.95
+		bristle = 1.1
+		eyeOpen = 0.25
+		frown = 2
+	elseif animName == "dive" and elapsed < animDur then
+		-- Растёкся лужей и скользит под землёй.
+		local k = smooth(elapsed / 0.55)
+		sy *= 1 - 0.93 * k
+		sx *= 1 + 0.45 * k + 0.05 * math.sin(t * 9) * k
+		sz *= 1 + 0.45 * k + 0.05 * math.cos(t * 9) * k
+		eyeOpen = 1 - k
+		bristle = 0
+		pouch = 0
+	elseif animName == "dazed" and elapsed < animDur then
+		-- Оглушён: обмяк, покачивается, глаза в кучу.
+		local k = smooth(elapsed / 0.3) * (1 - smooth((elapsed - animDur + 0.3) / 0.3))
+		sy *= 1 - 0.14 * k
+		sx *= 1 + 0.07 * k
+		sz *= 1 + 0.07 * k
+		jitter = Vector3.new(math.sin(t * 5) * 0.045 * s * k, 0, math.cos(t * 4) * 0.03 * s * k)
+		eyeOpen = 1 - 0.65 * k
+		frown = 0
+		bristle = -0.5 * k
 	elseif animName == "down" then
 		local k = smooth(elapsed / animDur)
 		sy *= 1 - 0.72 * k
@@ -299,7 +350,49 @@ local function animate(entry: Entry, dt: number, now: number, serverNow: number)
 		sz *= 1 + 0.06 * hurt
 		sy *= 1 - 0.06 * hurt
 	end
-	entry.highlight.FillTransparency = 1 - 0.55 * hurt
+	if hurt > 0 and hurtAt ~= entry.lastHurt then
+		entry.lastHurt = hurtAt
+		entry.chunks:Emit(3)
+	end
+	-- Открыт (окно уязвимости): жёлтая пульсирующая подсветка и звёздочки над головой.
+	local opened = state == "fighting" and ((model:GetAttribute("OpenUntil") :: number?) or 0) > serverNow
+	local pulse = 0.5 + 0.5 * math.sin(now * 9)
+	entry.highlight.FillColor = if opened and hurt < 0.3 then Color3.fromHex("FFD84A") else Color3.new(1, 1, 1)
+	entry.highlight.FillTransparency = math.min(1 - 0.55 * hurt, if opened then 0.72 - 0.14 * pulse else 1)
+	entry.highlight.OutlineColor = Color3.fromHex("FFE680")
+	entry.highlight.OutlineTransparency = if opened then 0.05 + 0.35 * (1 - pulse) else 1
+	if opened then
+		local stars = entry.stars
+		if stars == nil then
+			stars = {}
+			for _ = 1, 3 do
+				local star = Instance.new("Part")
+				star.Name = "DazedStar"
+				star.Shape = Enum.PartType.Ball
+				star.Anchored = true
+				star.CanCollide = false
+				star.CanQuery = false
+				star.CanTouch = false
+				star.CastShadow = false
+				star.Material = Enum.Material.Neon
+				star.Color = Color3.fromHex("FFE680")
+				star.Size = Vector3.one * math.max(s * 0.07, 0.6)
+				star.Parent = fxFolder
+				table.insert(stars, star)
+			end
+			entry.stars = stars
+		end
+		local top = entry.body.Position + Vector3.new(0, s * 0.62 * entry.hpScale, 0)
+		for i, star in stars :: { Part } do
+			local angle = now * 4 + i * math.pi * 2 / 3
+			star.CFrame = CFrame.new(top + Vector3.new(math.cos(angle) * s * 0.3, math.sin(now * 6 + i) * s * 0.03, math.sin(angle) * s * 0.3))
+		end
+	elseif entry.stars then
+		for _, star in entry.stars do
+			star:Destroy()
+		end
+		entry.stars = nil
+	end
 
 	-- Приземление после подскока: желейная отдача.
 	local y = entry.body.Position.Y
@@ -341,13 +434,19 @@ local function animate(entry: Entry, dt: number, now: number, serverNow: number)
 			end
 		end
 	end
-	entry.steam.Rate = if entry.rage > 0.5 then 7 else 0
+	entry.steam.Rate = if opened then 14 elseif entry.rage > 0.5 then 7 else 0
+
+	-- Съёживается по мере потери здоровья (до 74 % размера).
+	local frac = (model:GetAttribute("HpFrac") :: number?) or 1
+	local targetScale = if state == "asleep" then 1 else 0.74 + 0.26 * math.clamp(frac, 0, 1)
+	entry.hpScale += (targetScale - entry.hpScale) * math.min(1, dt * 3)
+	local g = entry.hpScale
 
 	-- Применить к деталям: сжатие от земли (низ тела на −0.42·size).
 	local floor = -0.42 * s
 	for _, info in entry.parts do
 		local p = info.offset.Position
-		local moved = Vector3.new(p.X * sx, floor + (p.Y - floor) * sy + lift * s, p.Z * sz)
+		local moved = Vector3.new(p.X * sx * g, floor + (p.Y - floor) * sy * g + lift * s, p.Z * sz * g)
 		local delta = info.offset:VectorToObjectSpace(moved - p + jitter)
 		local scale = info.scale
 		if info.role == "body" then
@@ -377,7 +476,7 @@ local function animate(entry: Entry, dt: number, now: number, serverNow: number)
 			delta += Vector3.new(0, info.part.Size.Y * (tall - 1) * 0.5, 0)
 		end
 		info.mesh.Offset = delta
-		info.mesh.Scale = scale
+		info.mesh.Scale = scale * g
 	end
 end
 
@@ -391,7 +490,6 @@ local PROJECTILES: { [string]: { mesh: string?, size: Vector3, neon: boolean, li
 	slag = { mesh = MESHES.crystal, size = Vector3.new(0.2, 0.24, 0.2), neon = true, light = true, spin = true },
 	ember = { mesh = MESHES.flame, size = Vector3.new(0.14, 0.22, 0.14), neon = true, light = true, spin = false },
 }
-local fxFolder: Folder
 
 local function launch(kind: string, from: Vector3, to: Vector3, flight: number, size: number, color: Color3)
 	local look = PROJECTILES[kind] or PROJECTILES.quill
@@ -536,6 +634,9 @@ function BossVisualController.Start(_self)
 		local serverNow = workspace:GetServerTimeNow()
 		for model, entry in entries do
 			if model.Parent == nil then
+				for _, star in entry.stars or {} do
+					star:Destroy()
+				end
 				entries[model] = nil
 			elseif (entry.body.Position - camera.CFrame.Position).Magnitude < DISTANCE then
 				animate(entry, dt, now, serverNow)

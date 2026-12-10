@@ -36,6 +36,9 @@ local BINDINGS: { [string]: Binding } = {
 	-- PvE: зажать — пылесос высасывает здоровье ближайшего противника перед тобой (DrainController).
 	-- ЛКМ / RT по противнику в прицеле делает то же самое.
 	Attack = { inputs = { Enum.KeyCode.F, Enum.KeyCode.ButtonX }, touchTitle = "Drain" },
+	-- Бой с боссом (BossFightController): рывок-уворот и бросок подобранного снаряда обратно в босса.
+	Dash = { inputs = { Enum.KeyCode.Q, Enum.KeyCode.ButtonB }, touchTitle = "Dash" },
+	Throw = { inputs = { Enum.KeyCode.E, Enum.KeyCode.DPadUp }, touchTitle = "Throw" },
 }
 
 local SLOT_KEYS: { Enum.KeyCode } = {
@@ -74,7 +77,7 @@ local function setHeld(action: string, state: Enum.UserInputState)
 end
 
 -- Тач-кнопки ContextActionService в стиле Jelly Pop: цветной круг, тёмный контур, белый текст с обводкой.
-local TOUCH_ACCENTS = { Bubble = Theme.COLORS.green, Release = Theme.COLORS.purple, Sprint = Theme.COLORS.yellow, Drain = Color3.fromHex("FF5C8A") }
+local TOUCH_ACCENTS = { Bubble = Theme.COLORS.green, Release = Theme.COLORS.purple, Sprint = Theme.COLORS.yellow, Drain = Color3.fromHex("FF5C8A"), Dash = Theme.COLORS.blue, Throw = Theme.COLORS.yellow }
 local function styleTouchButton(actionName: string, title: string)
 	local button = ContextActionService:GetButton(actionName)
 	if button == nil then

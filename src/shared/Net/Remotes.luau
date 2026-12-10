@@ -34,6 +34,8 @@ local Remotes: { [string]: RemoteKind } = table.freeze({
 	CombatEvent = "Event", -- (kind: "hit"|"ko"|"boss"|"bossHp"|"bossEnd", ...) — удары по игроку, полоса здоровья босса
 	CombatFx = "Unreliable", -- (kind: "telegraph"|"impact"|"windup"|"slam"|"spit"|"puddle"|"pop"|"drain", ...) — предупреждения атак и эффекты
 	Drain = "Event", -- C→S (targetId?: string): зажал атаку — высасывать цель; nil — отпустил (CombatService)
+	BossShoot = "Event", -- C→S (): бросить в босса подобранный снаряд (BossService, Bosses.AMMO)
+	Dash = "Event", -- C→S (): рывок-уворот — неуязвимость на миг; удар в это окно = идеальный уворот (CombatService)
 	DevBoss = "Event", -- C→S (action, bossId, arg?): Boss Lab — только Studio и разработчики (DevBossService)
 })
 
