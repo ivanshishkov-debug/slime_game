@@ -29,6 +29,10 @@ local Remotes: { [string]: RemoteKind } = table.freeze({
 	Notify = "Event",
 	Caught = "Event", -- (speciesId, variant?, isNew, newRare, creatureId): окно поимки у поймавшего
 	FxEvent = "Unreliable",
+	-- Исследование и бои (PROMPT 03)
+	ExploreEvent = "Event", -- (kind: "chest"|"secret"|"rite"|"denied", id, payload?) — награды и открытия
+	CombatEvent = "Event", -- (kind: "hit"|"ko"|"boss"|"bossHp"|"bossEnd", ...) — удары по игроку, полоса здоровья босса
+	CombatFx = "Unreliable", -- (kind: "telegraph"|"impact"|"windup"|"daze", ...) — предупреждения атак и эффекты
 })
 
 return Remotes

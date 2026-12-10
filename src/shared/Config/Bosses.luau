@@ -1,0 +1,251 @@
+--!strict
+--[[
+	Боссы и мини-боссы (PROMPT 03). Дизайн и тактика: SlimeWorld/03_WORLD/BOSSES.md.
+	Урон боссу — тем, что игрок выстреливает из пылесоса (ПКМ): предмет или Меллоу, попавший в босса (CombatService).
+	Атаки видны заранее: на земле загорается метка (круг / линия / кольцо), через telegraph секунд — удар.
+	Удар по игроку: отбрасывание и «оглушение»; после KO_HITS ударов подряд игрока выносит к входу арены (без смерти).
+
+	Фазы — по доле здоровья (from: 1 → 0). В фазе — набор атак (по кругу со случайностью) и темп.
+	shieldCores > 0 — на входе в фазу босс закрывается щитом, пока игроки не разобьют ядра вокруг арены.
+	summon — сколько агрессивных Gnashling позвать при входе в фазу.
+]]
+
+export type Attack = {
+	kind: string, -- "slam" | "ring" | "rain" | "charge"
+	telegraph: number, -- секунды предупреждения
+	radius: number?, -- slam: радиус круга; rain: радиус каждой капли
+	count: number?, -- rain: сколько меток
+	speed: number?, -- ring: скорость кольца; charge: скорость рывка
+	width: number?, -- charge: ширина полосы
+}
+
+export type Phase = { from: number, attacks: { string }, interval: number, shieldCores: number?, summon: number?, line: string? }
+
+export type BossDef = {
+	id: string,
+	displayName: string,
+	title: string,
+	kind: string, -- "mini" | "boss"
+	zone: string,
+	area: string, -- Config/WorldAreas: арена
+	arenaRadius: number,
+	summon: string, -- "auto" — просыпается, когда игрок входит в арену; "altar" — по алтарю
+	hp: number,
+	hpPerExtraPlayer: number, -- доля hp за каждого дополнительного игрока на арене
+	size: number,
+	colors: { body: Color3, accent: Color3, eye: Color3, glow: Color3 },
+	respawn: number, -- секунд после победы до нового появления
+	attacks: { [string]: Attack },
+	phases: { Phase },
+	firstRewards: { { kind: string, id: string?, min: number?, max: number?, chance: number? } },
+	repeatRewards: { { kind: string, id: string?, min: number?, max: number?, chance: number? } },
+	repeatCooldown: number, -- секунд между повторными наградами одному игроку
+	intro: string,
+}
+
+local list: { BossDef } = {
+	{
+		id = "thistlehide",
+		displayName = "Old Thistlehide",
+		title = "Grumpy Guardian of Bramble Hollow",
+		kind = "mini",
+		zone = "mossmeadow",
+		area = "bramble_hollow",
+		arenaRadius = 34,
+		summon = "auto",
+		hp = 36,
+		hpPerExtraPlayer = 0.6,
+		size = 9,
+		colors = { body = Color3.fromHex("7A8F4A"), accent = Color3.fromHex("5E4A32"), eye = Color3.fromHex("2A1E14"), glow = Color3.fromHex("D7F27A") },
+		respawn = 300,
+		attacks = {
+			charge = { kind = "charge", telegraph = 1.2, speed = 55, width = 7 },
+			quills = { kind = "slam", telegraph = 1.3, radius = 13 },
+		},
+		phases = {
+			{ from = 1, attacks = { "charge", "quills" }, interval = 3.4 },
+			{ from = 0.5, attacks = { "charge", "charge", "quills" }, interval = 2.6, line = "Thistlehide bristles all over!" },
+		},
+		firstRewards = {
+			{ kind = "relic", id = "thistle_crown" },
+			{ kind = "skin", id = "bramble_knight" },
+			{ kind = "material", id = "thistle_heart", min = 1, max = 1 },
+			{ kind = "sparks", min = 300, max = 300 },
+		},
+		repeatRewards = {
+			{ kind = "sparks", min = 110, max = 160 },
+			{ kind = "material", id = "thistle_heart", min = 1, max = 1, chance = 0.35 },
+			{ kind = "material", id = "glimmer_ore", min = 1, max = 2 },
+		},
+		repeatCooldown = 20 * 60,
+		intro = "Old Thistlehide wakes up!",
+	},
+	{
+		id = "mirebell",
+		displayName = "Mirebell",
+		title = "Toad Queen of Whisperbog",
+		kind = "mini",
+		zone = "gloomwood",
+		area = "whisperbog",
+		arenaRadius = 30,
+		summon = "auto",
+		hp = 60,
+		hpPerExtraPlayer = 0.6,
+		size = 10,
+		colors = { body = Color3.fromHex("6A5AA8"), accent = Color3.fromHex("9FE8B8"), eye = Color3.fromHex("FFE38A"), glow = Color3.fromHex("9FFFD0") },
+		respawn = 360,
+		attacks = {
+			spit = { kind = "rain", telegraph = 1.4, radius = 6, count = 4 },
+			belly = { kind = "ring", telegraph = 1.0, speed = 24 },
+		},
+		phases = {
+			{ from = 1, attacks = { "spit", "belly" }, interval = 3.4 },
+			{ from = 0.5, attacks = { "spit", "belly", "spit" }, interval = 2.8, summon = 2, line = "Mirebell croaks for help!" },
+		},
+		firstRewards = {
+			{ kind = "material", id = "mire_pearl", min = 1, max = 1 },
+			{ kind = "material", id = "ancient_gear", min = 1, max = 1 },
+			{ kind = "sparks", min = 450, max = 450 },
+		},
+		repeatRewards = {
+			{ kind = "sparks", min = 160, max = 220 },
+			{ kind = "material", id = "mire_pearl", min = 1, max = 1, chance = 0.35 },
+			{ kind = "material", id = "glimmer_ore", min = 1, max = 2 },
+		},
+		repeatCooldown = 20 * 60,
+		intro = "Mirebell rises from the bog!",
+	},
+	{
+		id = "matriarch",
+		displayName = "The Lantern Matriarch",
+		title = "Keeper of Lantern Hollow",
+		kind = "boss",
+		zone = "gloomwood",
+		area = "matriarch_hollow",
+		arenaRadius = 40,
+		summon = "altar",
+		hp = 140,
+		hpPerExtraPlayer = 0.7,
+		size = 16,
+		colors = { body = Color3.fromHex("B9A8FF"), accent = Color3.fromHex("FFD58A"), eye = Color3.fromHex("2C2247"), glow = Color3.fromHex("FFE7B8") },
+		respawn = 480,
+		attacks = {
+			lanterns = { kind = "rain", telegraph = 1.5, radius = 7, count = 5 },
+			pulse = { kind = "ring", telegraph = 1.1, speed = 28 },
+			hush = { kind = "slam", telegraph = 1.6, radius = 16 },
+		},
+		phases = {
+			{ from = 1, attacks = { "lanterns", "pulse" }, interval = 3.2 },
+			{ from = 0.6, attacks = { "lanterns", "hush", "pulse" }, interval = 2.8, shieldCores = 3, summon = 2, line = "The Matriarch hides behind her crystals! Shoot them!" },
+			{ from = 0.25, attacks = { "lanterns", "pulse", "lanterns", "hush" }, interval = 2.1, line = "The Lantern Matriarch blazes!" },
+		},
+		firstRewards = {
+			{ kind = "relic", id = "matriarch_veil" },
+			{ kind = "skin", id = "lanternlight" },
+			{ kind = "material", id = "matriarch_glass", min = 1, max = 1 },
+			{ kind = "material", id = "ancient_gear", min = 2, max = 2 },
+			{ kind = "sparks", min = 1200, max = 1200 },
+		},
+		repeatRewards = {
+			{ kind = "sparks", min = 380, max = 480 },
+			{ kind = "material", id = "matriarch_glass", min = 1, max = 1, chance = 0.3 },
+			{ kind = "material", id = "ancient_gear", min = 1, max = 1, chance = 0.5 },
+		},
+		repeatCooldown = 30 * 60,
+		intro = "The Lantern Matriarch answers the altar...",
+	},
+	{
+		id = "slagback",
+		displayName = "Slagback",
+		title = "Forge-Eater of the Obsidian Shelf",
+		kind = "mini",
+		zone = "ember",
+		area = "obsidian_shelf",
+		arenaRadius = 30,
+		summon = "auto",
+		hp = 80,
+		hpPerExtraPlayer = 0.6,
+		size = 10,
+		colors = { body = Color3.fromHex("4A3A36"), accent = Color3.fromHex("FF7A2A"), eye = Color3.fromHex("FFD36B"), glow = Color3.fromHex("FF8A3D") },
+		respawn = 360,
+		attacks = {
+			charge = { kind = "charge", telegraph = 1.1, speed = 60, width = 8 },
+			quake = { kind = "ring", telegraph = 1.0, speed = 30 },
+			slag = { kind = "rain", telegraph = 1.3, radius = 6, count = 4 },
+		},
+		phases = {
+			{ from = 1, attacks = { "charge", "quake" }, interval = 3.2 },
+			{ from = 0.5, attacks = { "charge", "slag", "quake" }, interval = 2.6, summon = 2, line = "Slagback's back glows white-hot!" },
+		},
+		firstRewards = {
+			{ kind = "relic", id = "kiln_key" },
+			{ kind = "material", id = "slag_core", min = 1, max = 1 },
+			{ kind = "material", id = "ancient_gear", min = 1, max = 1 },
+			{ kind = "sparks", min = 600, max = 600 },
+		},
+		repeatRewards = {
+			{ kind = "sparks", min = 200, max = 280 },
+			{ kind = "material", id = "slag_core", min = 1, max = 1, chance = 0.35 },
+			{ kind = "material", id = "glimmer_ore", min = 1, max = 2 },
+		},
+		repeatCooldown = 20 * 60,
+		intro = "Slagback crawls out of the forge!",
+	},
+	{
+		id = "kilnmother",
+		displayName = "Kilnmother",
+		title = "Heart of the Kiln Crown",
+		kind = "boss",
+		zone = "ember",
+		area = "kiln_crown",
+		arenaRadius = 30,
+		summon = "altar",
+		hp = 200,
+		hpPerExtraPlayer = 0.7,
+		size = 18,
+		colors = { body = Color3.fromHex("A8552E"), accent = Color3.fromHex("FFB347"), eye = Color3.fromHex("2B140C"), glow = Color3.fromHex("FFC266") },
+		respawn = 600,
+		attacks = {
+			magma = { kind = "rain", telegraph = 1.4, radius = 7, count = 6 },
+			shock = { kind = "ring", telegraph = 1.0, speed = 32 },
+			press = { kind = "slam", telegraph = 1.5, radius = 15 },
+			roll = { kind = "charge", telegraph = 1.3, speed = 50, width = 10 },
+		},
+		phases = {
+			{ from = 1, attacks = { "magma", "shock", "press" }, interval = 3.0 },
+			{ from = 0.6, attacks = { "magma", "roll", "shock" }, interval = 2.6, shieldCores = 3, summon = 3, line = "Kilnmother seals herself in clay! Break the vents!" },
+			{ from = 0.25, attacks = { "magma", "shock", "roll", "magma", "press" }, interval = 2.0, line = "Kilnmother boils over!" },
+		},
+		firstRewards = {
+			{ kind = "skin", id = "kilnforged" },
+			{ kind = "material", id = "kiln_ember", min = 1, max = 1 },
+			{ kind = "material", id = "ancient_gear", min = 3, max = 3 },
+			{ kind = "sparks", min = 2000, max = 2000 },
+		},
+		repeatRewards = {
+			{ kind = "sparks", min = 600, max = 750 },
+			{ kind = "material", id = "kiln_ember", min = 1, max = 1, chance = 0.25 },
+			{ kind = "material", id = "ancient_gear", min = 1, max = 2 },
+		},
+		repeatCooldown = 30 * 60,
+		intro = "The Kiln Crown trembles. Kilnmother awakens!",
+	},
+}
+
+local byId: { [string]: BossDef } = {}
+for _, def in list do
+	byId[def.id] = table.freeze(def)
+end
+
+return table.freeze({
+	list = table.freeze(list),
+	byId = table.freeze(byId),
+	-- Урон по боссу от выстрела: Меллоу тяжелее предмета.
+	DAMAGE = table.freeze({ creature = 4, item = 2 }),
+	CORE_HITS = 2, -- попаданий на одно ядро щита
+	KO_HITS = 3, -- ударов за KO_WINDOW секунд → игрока выносит к входу
+	KO_WINDOW = 12,
+	DAZE_SECONDS = 1.2,
+	LEASH = 1.6, -- босс не уходит дальше arenaRadius * LEASH от центра
+	DISENGAGE = 25, -- секунд без игроков на арене → босс восстанавливается и засыпает
+})

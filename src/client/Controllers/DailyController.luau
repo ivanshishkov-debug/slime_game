@@ -17,6 +17,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
 
 local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
+local Icons = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Icons"))
 local DataController = require(script.Parent.DataController)
 local AimController = require(script.Parent.AimController)
 
@@ -82,10 +83,29 @@ local function renderStreak(state: Daily.State, day: number)
 			TextColor3 = C.muted,
 			FontFace = Theme.FONT_BODY_HEAVY,
 		})
-		Theme.label(cell, if taken then "✅" elseif i == #Daily.REWARDS then "🎁" else "💰", 22, {
-			Position = UDim2.fromOffset(0, 20),
-			Size = UDim2.new(1, 0, 0, 30),
-		})
+		-- Значок дня (без эмодзи): получено — зелёная галочка; последний день — подарок из Icons; иначе — монета-ромб.
+		local mark = Instance.new("Frame")
+		mark.AnchorPoint = Vector2.new(0.5, 0)
+		mark.Position = UDim2.new(0.5, 0, 0, 20)
+		mark.Size = UDim2.fromOffset(30, 30)
+		mark.BackgroundTransparency = 1
+		mark.Parent = cell
+		if taken then
+			Theme.label(mark, "✓", 24, { FontFace = Theme.FONT_HEAVY, TextColor3 = Theme.deep(C.green) })
+		elseif i == #Daily.REWARDS and Icons.has("gift") then
+			Icons.draw(mark, "gift")
+		else
+			local coin = Instance.new("Frame")
+			coin.AnchorPoint = Vector2.new(0.5, 0.5)
+			coin.Position = UDim2.fromScale(0.5, 0.5)
+			coin.Size = UDim2.fromOffset(16, 16)
+			coin.Rotation = 45
+			coin.BackgroundColor3 = C.yellow
+			coin.BorderSizePixel = 0
+			Theme.corner(coin, 3)
+			Theme.stroke(coin, 2)
+			coin.Parent = mark
+		end
 		Theme.label(cell, tostring(Daily.REWARDS[i]), 16, {
 			AnchorPoint = Vector2.new(0, 1),
 			Position = UDim2.new(0, 0, 1, -4),

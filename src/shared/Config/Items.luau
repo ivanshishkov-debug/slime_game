@@ -43,6 +43,7 @@ local Items: { [string]: Types.ItemDef } = {
 	buzz_nectar = { id = "buzz_nectar", displayName = "Buzz Nectar", kind = "Resource", basePrice = 15, color = Color3.fromHex("FFE14D") },
 	seed_fluff = { id = "seed_fluff", displayName = "Seed Fluff", kind = "Resource", basePrice = 16, color = Color3.fromHex("F4F7FF") },
 	lily_gem = { id = "lily_gem", displayName = "Lily Gem", kind = "Resource", basePrice = 17, color = Color3.fromHex("4FC27A") },
+	gnash_fang = { id = "gnash_fang", displayName = "Gnash Fang", kind = "Resource", basePrice = 42, color = Color3.fromHex("F2E6D0") }, -- Gnashling (агрессивный)
 
 	-- Chord Gems
 	sprout_spark_chord = { id = "sprout_spark_chord", displayName = "Sprout Spark Chord", kind = "ChordGem", basePrice = 55, color = Color3.fromHex("FFD166") },

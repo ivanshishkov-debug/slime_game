@@ -68,11 +68,6 @@ local MOOD_COLORS = {
 	Content = Color3.fromHex("5FD68C"),
 	Happy = Color3.fromHex("FFC93C"),
 }
-local MOOD_ICONS = {
-	Grumpy = "😠",
-	Content = "🙂",
-	Happy = "😊",
-}
 local PLATE_COLOR = Color3.fromHex("FFF6E5")
 local INK = Color3.fromHex("3B2A4D")
 
@@ -226,7 +221,7 @@ end
 
 local function refreshLabel(corral: CorralRuntime, comfort: number)
 	local count = memberCount(corral)
-	corral.label.Text = `{MOOD_ICONS[corral.mood] or ""} Harmony {corral.harmony} · {corral.mood}\n{count}/{comfort} Mellows`
+	corral.label.Text = `Harmony {corral.harmony} · {corral.mood}\n{count}/{comfort} Mellows`
 	local edge = (corral.label.Parent :: Instance):FindFirstChild("Edge") :: UIStroke?
 	if edge then
 		edge.Color = MOOD_COLORS[corral.mood] or INK

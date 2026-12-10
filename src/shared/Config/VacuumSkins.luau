@@ -22,6 +22,7 @@ export type SkinDef = {
 	effect: string?,
 	effectColor: Color3?,
 	anim: string?,
+	exclusive: boolean?, -- не выпадает из капсул: только за боссов и исследование (Config/Exploration, Config/Bosses)
 }
 
 local M = Enum.Material
@@ -55,6 +56,11 @@ local list: { SkinDef } = {
 	{ id = "cosmic_void", displayName = "Cosmic Void", rarity = "Mythic", theme = "A slice of night sky: deep void, drifting stars.", body = s("0B0A1A", M.SmoothPlastic, 0.2), trim = s("3B2A7A", M.Metal, 0.3), accent = s("05040D", M.SmoothPlastic), dark = s("05040A", M.Rubber), glow = Color3.fromHex("8A7CFF"), tank = Color3.fromHex("B3A8FF"), effect = "stars", effectColor = Color3.fromHex("FFFFFF"), anim = "hue" },
 	{ id = "aurora", displayName = "Aurora Veil", rarity = "Mythic", theme = "Northern lights flowing over frosted glass.", body = s("E9F7FF", M.Glass, 0.3), trim = s("BFFFE8", M.Glass, 0.3), accent = s("9FD8FF", M.Glass, 0.3), dark = s("2A3E57", M.SmoothPlastic), glow = Color3.fromHex("6BFFC4"), tank = Color3.fromHex("CFFFF0"), effect = "wisps", effectColor = Color3.fromHex("8AFFD8"), anim = "hue" },
 	{ id = "ancient_spirit", displayName = "Ancient Spirit", rarity = "Mythic", theme = "Moss-grown stone awakened by green spirit fire.", body = s("6E6A60", M.Slate), trim = s("4E7A3A", M.Grass), accent = s("8C877A", M.Cobblestone), dark = s("2E2B26", M.Slate), glow = Color3.fromHex("5BFF7A"), tank = Color3.fromHex("A8FFB8"), effect = "wisps", effectColor = Color3.fromHex("7CFF94"), anim = "pulse" },
+	-- Эксклюзивные (PROMPT 03): награды боссов и коллекции реликвий.
+	{ id = "bramble_knight", displayName = "Bramble Knight", rarity = "Rare", exclusive = true, theme = "Bark plates and thistle quills from Old Thistlehide.", body = s("5E4A32", M.Wood), trim = s("9C7A4E", M.WoodPlanks), accent = s("6E8F3E", M.Grass), dark = s("2E2418", M.Leather), glow = Color3.fromHex("C7F07A"), tank = Color3.fromHex("E4F7C2") },
+	{ id = "lanternlight", displayName = "Lanternlight", rarity = "Epic", exclusive = true, theme = "Moonlit glass and old bronze from the Lantern Matriarch.", body = s("2C2747", M.SmoothPlastic, 0.15), trim = s("B9925A", M.Metal, 0.2), accent = s("3E3566", M.Glass, 0.2), dark = s("16132A", M.Leather), glow = Color3.fromHex("FFD58A"), tank = Color3.fromHex("FFE7B8"), effect = "wisps", effectColor = Color3.fromHex("FFE3A3"), anim = "pulse" },
+	{ id = "kilnforged", displayName = "Kilnforged", rarity = "Legendary", exclusive = true, theme = "Fired clay and molten glaze from Kilnmother.", body = s("8A4B2E", M.Slate), trim = s("D9A35E", M.Metal, 0.15), accent = s("4A2618", M.Basalt), dark = s("1F120C", M.Leather), glow = Color3.fromHex("FFB347"), tank = Color3.fromHex("FFD08A"), effect = "embers", effectColor = Color3.fromHex("FFAA4A"), anim = "flicker" },
+	{ id = "cartographer", displayName = "Cartographer", rarity = "Legendary", exclusive = true, theme = "Brass compass rings and inked map canvas. For finding every relic.", body = s("E6D3A8", M.Fabric), trim = s("B8863B", M.Metal, 0.25), accent = s("6B4A2B", M.Wood), dark = s("3A2716", M.Leather), glow = Color3.fromHex("7FE0FF"), tank = Color3.fromHex("D2F3FF"), effect = "sparkle", effectColor = Color3.fromHex("FFE3A0") },
 }
 
 local byId: { [string]: SkinDef } = {}

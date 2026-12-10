@@ -16,7 +16,7 @@ Capsule.DUPLICATE_REFUND = table.freeze({ Common = 150, Uncommon = 250, Rare = 4
 
 local byRarity: { [string]: { string } } = {}
 for _, skin in VacuumSkins.list do
-	if skin.id ~= VacuumSkins.DEFAULT then
+	if skin.id ~= VacuumSkins.DEFAULT and not skin.exclusive then
 		byRarity[skin.rarity] = byRarity[skin.rarity] or {}
 		table.insert(byRarity[skin.rarity], skin.id)
 	end

@@ -44,6 +44,8 @@ local template: Types.PlayerData = {
 	redeemedCodes = {}, -- id использованных промокодов (CodeService)
 	newsSeen = 0, -- id последней прочитанной новости (Config/News)
 	daily = { lastClaimDay = 0, streak = 0, questDay = 0, quests = {} }, -- Logic/Daily, ведёт DailyService
+	exploration = { chests = {}, secrets = {}, relics = {}, rites = {}, ritesDone = {}, bosses = {}, zoneBonus = {} }, -- ExplorationService, BossService
+	materials = {}, -- Config/Materials
 }
 
 return template

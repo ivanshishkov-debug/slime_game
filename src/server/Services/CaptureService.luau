@@ -30,12 +30,15 @@ local W = Gameplay.Wand
 local MAX_ID_LENGTH = 16
 local MAX_SLOTS = 8
 local FIRST_CATCH_BONUS = 25 -- награда за самого первого пойманного Меллоу (онбординг)
+local NO_AUTO_SECONDS = 6 -- выпущенное не подхватывается автопылесосом (WandController)
 
 local CaptureService = {
 	Name = "CaptureService",
 	-- Ферма (Ф6) подписывается, чтобы зарегистрировать существо, выпущенное в загон.
 	CreatureReleased = Signal.new() :: Signal.Signal<Player, any>,
 	CreatureCaptured = Signal.new() :: Signal.Signal<Player, string>,
+	-- Выстрел из пылесоса (CombatService: попадания по агрессивным и боссам): kind "item"|"creature", деталь, id.
+	Released = Signal.new() :: Signal.Signal<Player, string, BasePart, string>,
 }
 
 -- Ферма может вернуть точку загона, куда бросок «перекидывает» существо по дуге через забор.
@@ -123,6 +126,14 @@ local function onCapture(player: Player, targetId: string)
 	local creature = CreatureService:Get(targetId)
 	if creature then
 		if creature.state == "Penned" then -- слаймы в загоне пылесосом не берутся (ни свои, ни чужие)
+			return
+		end
+		-- Агрессивный (Gnashling) берётся только оглушённым: сначала попасть в него выстрелом.
+		if creature.species.hostile and creature.state == "Wild" and creature.model:GetAttribute("Dazed") ~= true then
+			if now - (lastTooStrong[player] or -math.huge) > 2 then
+				lastTooStrong[player] = now
+				notify(player, "warning", "It bristles! Stun it first: shoot something at it (right click)")
+			end
 			return
 		end
 		if (creature.root.Position - root.Position).Magnitude > range then
@@ -244,6 +255,9 @@ local function onRelease(player: Player, slot: number, aimDirection: Vector3)
 			return
 		end
 		creature.root.AssemblyLinearVelocity = velocity
+		-- Автопылесос (клиент) не втягивает только что выпущенное обратно.
+		creature.model:SetAttribute("NoAutoUntil", workspace:GetServerTimeNow() + NO_AUTO_SECONDS)
+		CaptureService.Released:Fire(player, "creature", creature.root, creature.id)
 		creature.lastHopAt = os.clock() + 1 -- дать приземлиться до первого прыжка
 		Net.fireAllClients("FxEvent", "release", position, creature.species.color)
 		store(player, newBubbles)
@@ -257,6 +271,8 @@ local function onRelease(player: Player, slot: number, aimDirection: Vector3)
 		if item == nil then
 			return
 		end
+		item.part:SetAttribute("NoAutoUntil", workspace:GetServerTimeNow() + NO_AUTO_SECONDS)
+		CaptureService.Released:Fire(player, "item", item.part, item.uid)
 		store(player, newBubbles)
 		Net.fireAllClients("FxEvent", "release", position, item.part.Color)
 	end

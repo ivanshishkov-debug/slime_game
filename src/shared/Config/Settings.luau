@@ -32,6 +32,7 @@ local list: { SettingDef } = {
 	{ key = "fov", label = "Field of View", section = "Camera", kind = "slider", default = 70, min = 55, max = 95, step = 1 },
 	{ key = "uiScale", label = "UI Scale", section = "Interface", kind = "slider", default = 1, min = 0.75, max = 1.3, step = 0.05 },
 	{ key = "language", label = "Language", section = "Interface", kind = "choice", default = "English", options = { "English" }, hint = "More languages after localization" },
+	{ key = "autoVacuum", label = "Auto-Vacuum", section = "Gameplay", kind = "toggle", default = false, hint = "Pulls in nearby Mellows and items without holding the button (key V)" },
 }
 
 local byKey: { [string]: SettingDef } = {}
@@ -44,7 +45,7 @@ end
 local Settings = {
 	list = list,
 	byKey = byKey,
-	SECTIONS = { "Audio", "Graphics", "Camera", "Interface" },
+	SECTIONS = { "Gameplay", "Audio", "Graphics", "Camera", "Interface" },
 }
 
 function Settings.defaults(): { [string]: any }

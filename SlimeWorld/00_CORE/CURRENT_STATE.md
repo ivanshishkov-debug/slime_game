@@ -1,7 +1,7 @@
 # CURRENT STATE
 
-**Дата:** 2026-12-09
-**Фаза:** v0.0.7 — PROMPT 02 + слияние ветки `ui-v3-jelly` (Jelly Pop, Daily, лидеры, частицы) + кнопки v3.1 с иллюстрациями и главное меню по центру; ждёт плейтеста по [[PLAYTEST_CHECKLIST]] 7c–7e, остаток — [[REMAINING_WORK]]. Рабочая ветка `phase-2-core` пушится на GitHub после каждого коммита.
+**Дата:** 2026-12-10
+**Фаза:** v0.0.8 — PROMPT 03 (мир, исследование, боссы, Gnashling, авто-всасывание; ждёт плейтеста [[PLAYTEST_CHECKLIST]] 7g). Ранее: v0.0.7 — PROMPT 02 + слияние ветки `ui-v3-jelly` (Jelly Pop, Daily, лидеры, частицы) + кнопки v3.1 с иллюстрациями и главное меню по центру; ждёт плейтеста по [[PLAYTEST_CHECKLIST]] 7c–7e, остаток — [[REMAINING_WORK]]. Рабочая ветка `phase-2-core` пушится на GitHub после каждого коммита.
 
 ## Что есть
 - Vault `SlimeWorld/`: GDD, архитектура, ADR 001–009.
@@ -12,8 +12,10 @@
 - UI v3 «Jelly Pop» (`Client/UI/Theme`, [[UI_DESIGN]], [[ADR-010-jelly-pop-ui]]): кремовые панели с контуром, «желейные» кнопки, FredokaOne + Nunito, меню-иконки слева; HUD, Market, Mellowdex, тосты; FX-шарики; метка-подсказка (вкл. путь в Gloomwood); dev-клавиши L/K/J/P/O в Studio.
 - Мир v3 (MapService, [[MAP_DESIGN]]): остров на Terrain — ровный центр с хабом и 6 участками, холмистый лес, пруд, горы со снегом, Gloomwood за ущельем с вратами. Ember Reach — вулканическая долина на востоке за вратами gate_ember. Смена дня и ночи (DayNightService, 16 мин), атмосфера зон (AmbienceController).
 - Ферма: загоны, гармония/настроение, множитель производства, Chord Gems, побег Grumpy, Auto-Feeder; рынок с динамическим спросом, продажа в Exchange Bin; магазин улучшений (временное окно); цель-подсказка; планирование Puffer Pack.
-- Тесты: `ServerScriptService.Tests` — 387/387 в Studio; `selene src` — чисто. Раннер ждёт атрибут `Server.ServicesReady`.
+- Тесты: `ServerScriptService.Tests` — 514/514 в Studio; `selene src` — чисто. Раннер ждёт атрибут `Server.ServicesReady`.
 - Проверено в Studio: загрузка профиля, дельта sparks сервер → клиент, сохранение между сессиями.
+
+- Исследование (PROMPT 03): 11 новых участков и 3 пещеры, 29 сундуков, 16 секретов, 9 реликвий, 3 ритуала, 7 материалов, Атлас; 5 боссов и мини-боссов; агрессивный Gnashling; переключатель авто-всасывания. См. [[EXPLORATION_SYSTEM]].
 
 ## Окружение
 | Инструмент | Состояние |

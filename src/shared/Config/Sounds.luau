@@ -94,6 +94,19 @@ local Sounds: { [string]: SoundDef } = {
 	weather_rain = { id = rbx(1516791621), volume = 0.5, pitch = { 1, 1 }, group = "Ambient", looped = true }, -- Rain Effect (Roblox)
 	weather_wind = { id = rbx(116565742544806), volume = 0.4, pitch = { 1, 1 }, group = "Ambient", looped = true }, -- APM The Wind (Ambience Version)
 	weather_rainbow = { id = rbx(1841782931), volume = 0.5, pitch = { 1, 1 }, group = "UI" }, -- APM Forecast Rain or Shine (sting a)
+
+	-- ===== Исследование и бои (PROMPT 03): APM / Roblox, лицензия Creator Store =====
+	chest_open = { id = rbx(9040172794), volume = 0.6, pitch = { 0.98, 1.04 }, group = "SFX" }, -- APM Small Discoveries (sting a)
+	chest_rare = { id = rbx(9044827506), volume = 0.6, pitch = { 1, 1 }, group = "SFX" }, -- APM Disappearance and Discovery (sting)
+	secret_found = { id = rbx(1837765739), volume = 0.6, pitch = { 1, 1 }, group = "UI" }, -- APM New Discovery (sting)
+	rite_step = { id = rbx(108306323478967), volume = 0.5, pitch = { 0.95, 1.08 }, group = "SFX" }, -- APM Whoosh Magic Spell
+	boss_intro = { id = rbx(1841227716), volume = 0.6, pitch = { 1, 1 }, group = "SFX" }, -- APM Jungle Tension Sting (c)
+	boss_hit = { id = rbx(9047207931), volume = 0.55, pitch = { 0.9, 1.1 }, group = "SFX" }, -- APM Outrunning - Hit
+	boss_slam = { id = rbx(1843023670), volume = 0.55, pitch = { 0.9, 1 }, group = "SFX" }, -- APM Rumble Slam
+	boss_defeat = { id = rbx(9041815872), volume = 0.6, pitch = { 1, 1 }, group = "UI" }, -- APM The Heroes Return
+	player_hit = { id = rbx(9047207931), volume = 0.5, pitch = { 0.7, 0.8 }, group = "SFX" }, -- APM Outrunning - Hit (ниже)
+	gnash_windup = { id = rbx(1845713466), volume = 0.45, pitch = { 1.2, 1.35 }, group = "SFX", rolloff = 70 }, -- APM Nervous Ghosts F
+	geyser = { id = rbx(12222095), volume = 0.5, pitch = { 0.9, 1 }, group = "SFX" }, -- Roblox Rocket whoosh 01
 }
 
 -- ===== Музыка: плейлисты по контексту (случайный трек, без повтора подряд, плавный переход) =====
@@ -105,6 +118,7 @@ local Music: { [string]: { Track } } = {
 	menu = { track(9046598930), track(127049229667267) }, -- Watching the Garden Grow, Whimsical Walk
 	mossmeadow = { track(9042587470), track(1848349450), track(1845208804), track(130182237855242), track(116727326488399, 0.4) }, -- Spring Meadow(s), Landscape Garden, Pastures Green
 	mossmeadow_night = { track(15675069601, 0.35) }, -- ночь на лугу (19:00–6:00): Roblox_UI_Loop_Calm_Music (Roblox), из ui-v3-jelly
+	boss = { track(1845205138, 0.4), track(1837824826, 0.4) }, -- бой с боссом: APM Forest Chase, Ultimate Travesty (A) (CombatController)
 	gloomwood = { track(1837211641), track(1839883317), track(9039581164, 0.3), track(131046029665764, 0.4) }, -- The Enchanted Forest, Mystical Nature, Forest Light
 	ember = { track(1836031777), track(9045937895, 0.3), track(1836855069), track(100585407454746, 0.3) }, -- Volcano, Volcanoes On Mars (underscore), Blue Volcano
 	shop = { track(1842071889, 0.3), track(9046599262, 0.3) }, -- Whimsical Carousel, Pizzicato Spritz

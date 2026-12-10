@@ -25,6 +25,8 @@ local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Them
 local Sfx = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("Sfx"))
 local DataController = require(script.Parent.DataController)
 local WandController = require(script.Parent.WandController)
+local InputController = require(script.Parent.InputController)
+local SettingsController = require(script.Parent.SettingsController)
 local Vacuums = require(Config:WaitForChild("Vacuums"))
 local VacuumSkins = require(Config:WaitForChild("VacuumSkins"))
 local DailyController = require(script.Parent.DailyController)
@@ -46,11 +48,12 @@ local TOAST_COLORS: { [string]: Color3 } = {
 	info = C.blue,
 }
 local TOAST_ICONS: { [string]: string } = {
-	discovery = "✨",
-	sale = "💰",
-	purchase = "🛍️",
-	warning = "⚠️",
-	info = "💬",
+	-- Простые знаки шрифтом интерфейса вместо эмодзи (единый стиль, PROMPT 03 UI-аудит).
+	discovery = "!",
+	sale = "$",
+	purchase = "+",
+	warning = "!",
+	info = "i",
 }
 
 local HudController = {
@@ -259,7 +262,7 @@ local function showToast(kind: string, text: string)
 	local badge = Theme.panel(toast, accentColor, { Size = UDim2.fromOffset(34, 34), LayoutOrder = 1 })
 	local badgeRound = badge:FindFirstChildOfClass("UICorner") :: UICorner
 	badgeRound.CornerRadius = UDim.new(0.5, 0)
-	Theme.label(badge, TOAST_ICONS[kind] or "💬", 18)
+	Theme.label(badge, TOAST_ICONS[kind] or "i", 20, { FontFace = Theme.FONT_HEAVY, TextColor3 = C.white })
 	Theme.label(toast, text, 18, {
 		Size = UDim2.fromScale(0, 1),
 		AutomaticSize = Enum.AutomaticSize.X,
@@ -401,7 +404,23 @@ local function build()
 	local goal = Theme.panel(objectivePanel, C.pink, { Size = UDim2.fromOffset(28, 28), LayoutOrder = 1 })
 	local goalRound = goal:FindFirstChildOfClass("UICorner") :: UICorner
 	goalRound.CornerRadius = UDim.new(0.5, 0)
-	Theme.label(goal, "🎯", 15)
+	-- Мишень: белое кольцо с точкой.
+	local ring = Instance.new("Frame")
+	ring.AnchorPoint = Vector2.new(0.5, 0.5)
+	ring.Position = UDim2.fromScale(0.5, 0.5)
+	ring.Size = UDim2.fromOffset(14, 14)
+	ring.BackgroundTransparency = 1
+	Theme.corner(ring, 7)
+	Theme.stroke(ring, 2.5, C.white)
+	ring.Parent = goal
+	local dot = Instance.new("Frame")
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.Position = UDim2.fromScale(0.5, 0.5)
+	dot.Size = UDim2.fromOffset(5, 5)
+	dot.BackgroundColor3 = C.white
+	dot.BorderSizePixel = 0
+	Theme.corner(dot, 3)
+	dot.Parent = goal
 	objectiveLabel = Theme.label(objectivePanel, "", 16, {
 		Size = UDim2.fromOffset(0, 28),
 		AutomaticSize = Enum.AutomaticSize.X,
@@ -474,7 +493,7 @@ local function build()
 	travelRow.Parent = dock
 
 	-- Окна, которые закрываются при открытии другого (одно окно за раз).
-	local WINDOW_CONTROLLERS = { "ShopController", "MellowdexController", "DailyController", "SettingsController", "InventoryController", "CollectionController", "NewsController", "CodesController" }
+	local WINDOW_CONTROLLERS = { "ShopController", "MellowdexController", "DailyController", "SettingsController", "InventoryController", "CollectionController", "NewsController", "CodesController", "AtlasController" }
 	local function closeWindows()
 		for _, name in WINDOW_CONTROLLERS do
 			local target = controller(name)
@@ -521,8 +540,9 @@ local function build()
 		windowEntry("vacuums", "vacuum", "Vacuums", C.blue, "CollectionController", function(t)
 			t:Open("Vacuums")
 		end),
-		windowEntry("skins", "skins", "Skins", Color3.fromHex("FF9F5A"), "CollectionController", function(t)
-			t:Open("Skins")
+		-- Скины — вкладкой в окне Vacuums; место в доке занял Атлас исследования (PROMPT 03).
+		windowEntry("atlas", "atlas", "Atlas", Color3.fromHex("5BB89A"), "AtlasController", function(t)
+			t:Open()
 		end),
 		windowEntry("daily", "daily", "Daily", C.yellow, "DailyController", function(t)
 			t:Open()
@@ -736,6 +756,70 @@ local function build()
 	Theme.corner(tankFill, 6)
 	tankFill.Parent = track
 	tankText = Theme.label(track, "", 12, { ZIndex = 3, FontFace = Theme.FONT_HEAVY })
+
+	-- Переключатель автопылесоса (Settings → Gameplay → Auto-Vacuum, клавиша V): дорожка с ползунком.
+	vacuumName.Size = UDim2.new(1, -112, 0, 20)
+	local autoButton = Instance.new("TextButton")
+	autoButton.Name = "AutoVacuum"
+	autoButton.AutoButtonColor = false
+	autoButton.BackgroundTransparency = 1
+	autoButton.Text = ""
+	autoButton.AnchorPoint = Vector2.new(1, 0)
+	autoButton.Position = UDim2.new(1, -10, 0, 6)
+	autoButton.Size = UDim2.fromOffset(96, 26)
+	autoButton.Parent = vacuum
+	local autoCaption = Theme.label(autoButton, "AUTO", 12, {
+		FontFace = Theme.FONT_HEAVY,
+		Size = UDim2.new(0, 42, 1, 0),
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextColor3 = C.muted,
+	})
+	local trackOn = Theme.panel(autoButton, C.slot, {
+		Name = "Track",
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.fromScale(1, 0.5),
+		Size = UDim2.fromOffset(46, 24),
+	})
+	;(trackOn:FindFirstChildOfClass("UICorner") :: UICorner).CornerRadius = UDim.new(0.5, 0)
+	local knob = Instance.new("Frame")
+	knob.Name = "Knob"
+	knob.AnchorPoint = Vector2.new(0, 0.5)
+	knob.Size = UDim2.fromOffset(18, 18)
+	knob.BackgroundColor3 = C.white
+	knob.BorderSizePixel = 0
+	knob.ZIndex = 4
+	Theme.corner(knob, 9)
+	knob.Parent = trackOn
+	local function renderAuto(on: boolean, animate: boolean)
+		local info = TweenInfo.new(if animate then 0.18 else 0, Enum.EasingStyle.Back)
+		TweenService:Create(knob, info, { Position = if on then UDim2.new(1, -21, 0.5, 0) else UDim2.new(0, 3, 0.5, 0) }):Play()
+		TweenService:Create(trackOn, TweenInfo.new(if animate then 0.18 else 0), { BackgroundColor3 = if on then C.green else C.slot }):Play()
+		autoCaption.Text = if on then "AUTO ON" else "AUTO"
+		autoCaption.TextColor3 = if on then Theme.deep(C.green) else C.muted
+		if animate then
+			Theme.pop(trackOn, 1.12)
+		end
+	end
+	renderAuto(WandController:IsAuto(), false)
+	local function toggleAuto()
+		local on = not WandController:IsAuto()
+		SettingsController:Change("autoVacuum", on)
+		Sfx.play(if on then "ui_tab" else "ui_close")
+		showToast("info", if on then "Auto-Vacuum ON: nearby Mellows and items are pulled in" else "Auto-Vacuum OFF")
+	end
+	autoButton.Activated:Connect(toggleAuto)
+	WandController.AutoChanged:Connect(function(on)
+		renderAuto(on, true)
+	end)
+	InputController.ActionBegan:Connect(function(action)
+		if action == "ToggleAuto" then
+			toggleAuto()
+		end
+	end)
+	WandController.TankFull:Connect(function()
+		showToast("warning", "Tank full: sell or release to catch more")
+		Theme.shake(track)
+	end)
 
 	gui.Parent = player:WaitForChild("PlayerGui")
 end

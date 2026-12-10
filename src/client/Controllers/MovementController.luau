@@ -39,6 +39,7 @@ local params: Stamina.Params = {
 }
 local state = Stamina.new(params.max)
 local lastReported = -1
+local slowUntil, slowFactor = 0, 1
 
 local function onCharacter(character: Model)
 	humanoid = character:WaitForChild("Humanoid") :: Humanoid
@@ -54,6 +55,9 @@ local function update(dt: number)
 	local moving = h.MoveDirection.Magnitude > MOVING_THRESHOLD
 	local sprinting = Stamina.step(state, dt, InputController:IsHeld("Sprint"), moving, params)
 	local targetSpeed = if sprinting then P.SPRINT_SPEED else P.WALK_SPEED
+	if os.clock() < slowUntil then
+		targetSpeed *= slowFactor -- оглушение от удара (CombatController)
+	end
 	if h.WalkSpeed ~= targetSpeed then
 		h.WalkSpeed = targetSpeed
 	end
@@ -63,6 +67,12 @@ local function update(dt: number)
 		lastReported = rounded
 		MovementController.StaminaChanged:Fire(state.value, params.max)
 	end
+end
+
+-- Замедлить на seconds (оглушение после удара босса или Gnashling).
+function MovementController.Slow(_self, seconds: number, factor: number)
+	slowUntil = os.clock() + seconds
+	slowFactor = factor
 end
 
 function MovementController.Start(_self)

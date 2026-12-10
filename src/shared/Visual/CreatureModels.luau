@@ -22,6 +22,7 @@ local WHITE = Color3.new(1, 1, 1)
 local BLUSH = Color3.fromHex("FF8FB1")
 
 local SIZES: { [string]: number } = {
+	gnashling = 3.2,
 	mossbun = 3,
 	fizzpip = 2.5,
 	puddlepuff = 2.8,
@@ -491,6 +492,31 @@ local function build(speciesId: string): Model
 		glow.Brightness = 2
 		glow.Parent = shell
 		face(model, body, size)
+	elseif speciesId == "gnashling" then
+		-- Агрессивный: тёмное тело, гребень костяных шипов, горящие злые глаза и зубастая ухмылка (без милого румянца).
+		local bone = Color3.fromHex("E8DCC4")
+		for i = 0, 6 do
+			local t = (i - 3) / 3
+			local z = t * 0.34 * size
+			local y = top - math.abs(t) * 0.12 * size
+			local height = (0.34 - math.abs(t) * 0.12) * size
+			piece(model, body, "Spike", Vector3.new(0.12 * size, height, 0.2 * size), CFrame.new(0, y + height * 0.3, z) * CFrame.Angles(math.rad(-20 + t * 30), 0, 0), bone, Enum.Material.SmoothPlastic)
+		end
+		for _, side in { -1, 1 } do
+			piece(model, body, "SideSpike", Vector3.new(0.1, 0.24, 0.14) * size, CFrame.new(side * 0.42 * size, -0.02 * size, 0.05 * size) * CFrame.Angles(0, 0, math.rad(side * -70)), bone, Enum.Material.SmoothPlastic)
+			local x, y = side * 0.18, 0.08
+			local eye = CFrame.new(x * size, y * size, surfaceZ(size, x, y) + 0.03 * size)
+			orb(model, body, "AngryEye", Vector3.new(0.16, 0.12, 0.06) * size, eye, Color3.fromHex("FF7A3A"), Enum.Material.Neon)
+			orb(model, body, "Pupil", Vector3.new(0.05, 0.08, 0.03) * size, eye * CFrame.new(0, 0, -0.03 * size), Color3.fromHex("2A0E08"))
+			piece(model, body, "Brow", Vector3.new(0.2, 0.05, 0.05) * size, CFrame.new(x * size, (y + 0.1) * size, surfaceZ(size, x, y + 0.1) + 0.03 * size) * CFrame.Angles(0, 0, math.rad(side * 24)), INK)
+		end
+		-- Ухмылка: тёмный рот и ряд зубов.
+		local my = -0.12
+		piece(model, body, "Mouth", Vector3.new(0.34, 0.08, 0.04) * size, CFrame.new(0, my * size, surfaceZ(size, 0, my) + 0.01 * size), Color3.fromHex("2A1418"))
+		for i = -2, 2 do
+			local tx = i * 0.065
+			piece(model, body, "Tooth", Vector3.new(0.045, 0.06, 0.03) * size, CFrame.new(tx * size, (my + 0.015) * size, surfaceZ(size, tx, my) + 0.03 * size) * CFrame.Angles(0, 0, math.rad(45)), bone)
+		end
 	end
 
 	return model

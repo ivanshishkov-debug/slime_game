@@ -203,6 +203,11 @@ local function build()
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 end
 
+-- Изменить настройку извне окна (кнопка Auto-Vacuum в HUD): применяется и сохраняется как из окна.
+function SettingsController.Change(_self, key: string, value: any)
+	change(key, value)
+end
+
 function SettingsController.Open(_self)
 	render()
 	Widgets.openWindow(window)

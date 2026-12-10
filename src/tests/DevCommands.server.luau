@@ -27,6 +27,11 @@ local CreatureService = require(Services.CreatureService) :: any
 local ItemService = require(Services.ItemService) :: any
 local DayNightService = require(Services.DayNightService) :: any
 local WeatherService = require(Services.WeatherService) :: any
+local BossService = require(Services.BossService) :: any
+local HostileService = require(Services.HostileService) :: any
+local MapService = require(Services.MapService) :: any
+local WorldAreas = require(ReplicatedStorage.Shared.Config.WorldAreas)
+local MaterialsConfig = require(ReplicatedStorage.Shared.Config.Materials)
 local RebirthService = require(Services.RebirthService) :: any
 local Tags = require(ReplicatedStorage.Shared.Tags)
 
@@ -63,6 +68,45 @@ local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 			return false
 		end
 		return WeatherService:Set(region, id)
+	end,
+	-- tp sunset_cove | tp mossy_grotto — к участку (Config/WorldAreas), в пещере — в зал.
+	tp = function(player, arg)
+		local area = WorldAreas.byId[arg or ""]
+		local character = player.Character
+		if area == nil or character == nil then
+			return false
+		end
+		local at = area.center
+		local y = if area.cave then MapService:CaveFloor(area.id) else MapService:GroundAt(at.X, at.Z)
+		character:PivotTo(CFrame.new(at.X, (y or 0) + 5, at.Z))
+		return true
+	end,
+	-- boss thistlehide — разбудить босса; bossdmg thistlehide 999 — нанести урон (щит снимается).
+	boss = function(_player, arg)
+		return BossService:Wake(arg or "")
+	end,
+	bossdmg = function(player, arg)
+		local id, amount = string.match(arg or "", "^(%S+)%s+(%d+)$")
+		return id ~= nil and BossService:Damage(id, player, tonumber(amount))
+	end,
+	-- hostile — Gnashling в 20 studs перед игроком.
+	hostile = function(player)
+		return HostileService:SpawnNear(player)
+	end,
+	-- mats — по 10 каждого материала.
+	mats = function(player)
+		for _, def in MaterialsConfig.list do
+			DataService:Update(player, { "materials", def.id }, function(old)
+				return (old or 0) + 10
+			end)
+		end
+		return true
+	end,
+	-- explore_reset — забыть сундуки, секреты, реликвии, ритуалы и победы над боссами.
+	explore_reset = function(player)
+		return DataService:Update(player, { "exploration" }, function()
+			return { chests = {}, secrets = {}, relics = {}, rites = {}, ritesDone = {}, bosses = {}, zoneBonus = {} }
+		end)
 	end,
 	zone = function(player, arg)
 		local root = rootOf(player)

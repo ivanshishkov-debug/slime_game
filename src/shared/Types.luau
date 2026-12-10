@@ -23,6 +23,7 @@ export type SpeciesDef = {
 	hop: { height: number, interval: number, speed: number },
 	wild: { flee: number?, fleeSpeed: number?, curious: number? }?, -- поведение в дикой природе (Logic/Behavior)
 	nightOnly: boolean?, -- дикие появляются только ночью и тают на рассвете
+	hostile: boolean?, -- агрессивный (Config/Hostiles): появляется через HostileService, а не обычным спавном
 	resist: number, -- 1..7: нужная мощность пылесоса (Logic/Suction)
 	rarity: string, -- Config/Rarity: частота появления и оформление
 	description: string?, -- описание для Mellowdex
@@ -53,6 +54,7 @@ export type UpgradeDef = {
 	perCorral: boolean, -- покупается отдельно для каждого загона
 	description: string?, -- одна строка для карточки магазина
 	unlocksZone: string?, -- покупка открывает зону (data.unlockedZones[zone] = true)
+	materials: { [string]: number }?, -- кроме Sparks нужны материалы (Config/Materials)
 	requires: UpgradeRequirement?,
 }
 
@@ -119,6 +121,17 @@ export type PlayerData = {
 	redeemedCodes: { [string]: boolean },
 	newsSeen: number,
 	daily: { lastClaimDay: number, streak: number, questDay: number, quests: { { id: string, base: number, claimed: boolean } } },
+	-- Исследование (v4, PROMPT 03): Config/Exploration, Logic/Loot.PlayerExploration
+	exploration: {
+		chests: { [string]: number },
+		secrets: { [string]: boolean },
+		relics: { [string]: boolean },
+		rites: { [string]: { [string]: boolean } },
+		ritesDone: { [string]: boolean },
+		bosses: { [string]: { wins: number, last: number } },
+		zoneBonus: { [string]: boolean },
+	},
+	materials: { [string]: number }, -- Config/Materials (не в баке)
 }
 
 return {}

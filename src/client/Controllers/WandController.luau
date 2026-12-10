@@ -14,12 +14,16 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Gameplay = require(Shared:WaitForChild("Config"):WaitForChild("Gameplay"))
 local Net = require(Shared:WaitForChild("Net"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
+local Tags = require(Shared:WaitForChild("Tags"))
+local Bubbles = require(Shared:WaitForChild("Logic"):WaitForChild("Bubbles"))
+local ClientSettings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("ClientSettings"))
 
 local InputController = require(script.Parent.InputController)
 local AimController = require(script.Parent.AimController)
@@ -31,6 +35,8 @@ local WandController = {
 	Name = "WandController",
 	ActiveSlotChanged = Signal.new() :: Signal.Signal<number>,
 	CaptureSent = Signal.new() :: Signal.Signal<string>,
+	AutoChanged = Signal.new() :: Signal.Signal<boolean>,
+	TankFull = Signal.new() :: Signal.Signal<>,
 }
 
 local player = Players.LocalPlayer
@@ -38,7 +44,7 @@ local camera = workspace.CurrentCamera
 local activeSlot = 1
 local holdTarget: Instance? = nil
 local holdTime = 0
-local suction = { active = false, target = nil :: Instance?, catchable = false, progress = 0 }
+local suction = { active = false, target = nil :: Instance?, catchable = false, progress = 0, auto = false, full = false }
 
 local function capacity(): number
 	local data = DataController:Get()
@@ -64,25 +70,103 @@ local function hasVacuum(): boolean
 	return character ~= nil and character:FindFirstChildOfClass("Tool") ~= nil
 end
 
-local function updateCapture(dt: number)
-	local held = InputController:IsHeld("Capture") and hasVacuum()
-	suction.active = held
-	if not held then
-		holdTarget = nil
-		holdTime = 0
-		suction.target = nil
-		suction.progress = 0
+-- ===== Проверки цели (общие для ручного и автоматического режима) =====
+local AUTO_SCAN_INTERVAL = 0.2
+local AUTO_RADIUS_SHARE = 0.55 -- доля дальности пылесоса
+local AUTO_RADIUS_MAX = 16
+local AUTO_PAUSE_AFTER_RELEASE = 1.5
+local PENDING_SECONDS = 1.2 -- повторный захват той же цели не раньше (сервер мог ещё не убрать её)
+
+local pending: { [string]: number } = {}
+local autoEnabled = false
+local autoTarget: Instance? = nil
+local autoScan = 0
+local releasedAt = -math.huge
+local fullWarnedAt = -math.huge
+
+local function entryFor(target: Instance): any
+	local speciesId = target:GetAttribute("SpeciesId")
+	if type(speciesId) == "string" then
+		local variant = target:GetAttribute("Variant")
+		return { kind = "creature", speciesId = speciesId, hunger = 0, variant = if type(variant) == "string" then variant else nil }
+	end
+	local itemId = target:GetAttribute("ItemId")
+	return if type(itemId) == "string" then { kind = "item", itemId = itemId } else nil
+end
+
+-- Влезет ли цель в бак (та же логика, что на сервере: Logic/Bubbles).
+local function fits(target: Instance): boolean
+	local data = DataController:Get()
+	local entry = entryFor(target)
+	if data == nil or entry == nil then
+		return false
+	end
+	return Bubbles.withInserted(data.bubbles, data.wandCapacity, entry, W.STACK_MAX) ~= nil
+end
+
+local function isPending(id: string): boolean
+	local untilAt = pending[id]
+	return untilAt ~= nil and os.clock() < untilAt
+end
+
+local function sendCapture(target: Instance)
+	local id = targetId(target)
+	if id == nil or isPending(id) then
 		return
 	end
-	local target = AimController:GetTarget()
-	suction.target = target
-	suction.catchable = target ~= nil and AimController:IsCatchable()
-	if target == nil or not suction.catchable then
-		holdTarget = nil
-		holdTime = 0
-		suction.progress = 0
-		return
+	pending[id] = os.clock() + PENDING_SECONDS
+	Net.fireServer("WandCapture", id)
+	WandController.CaptureSent:Fire(id)
+end
+
+local function warnFull()
+	if os.clock() - fullWarnedAt > 4 then
+		fullWarnedAt = os.clock()
+		WandController.TankFull:Fire()
 	end
+end
+
+-- Цель для автопылесоса: ближайшая ловимая в радиусе, не в загоне, не только что выпущенная, влезает в бак.
+local function findAutoTarget(root: BasePart): Instance?
+	local vacuum = AimController:GetVacuum()
+	local radius = math.min(vacuum.range * AUTO_RADIUS_SHARE, AUTO_RADIUS_MAX)
+	local now = workspace:GetServerTimeNow()
+	local best, bestDistance = nil, radius
+	local anyFull = false
+	for _, instance in CollectionService:GetTagged(Tags.WAND_TARGET) do
+		if instance:GetAttribute("State") ~= "Penned" and instance:GetAttribute("Aggressive") ~= true then
+			local part = if instance:IsA("Model") then instance.PrimaryPart else instance :: BasePart
+			if part and part:IsDescendantOf(workspace) then
+				local distance = (part.Position - root.Position).Magnitude
+				local noAuto = instance:GetAttribute("NoAutoUntil")
+				local id = targetId(instance)
+				if distance < bestDistance and id and not isPending(id) and not (type(noAuto) == "number" and now < noAuto) and AimController:CanCatch(instance) then
+					if fits(instance) then
+						best, bestDistance = instance, distance
+					else
+						anyFull = true
+					end
+				end
+			end
+		end
+	end
+	if best == nil and anyFull then
+		warnFull()
+	end
+	return best
+end
+
+local function resetSuction()
+	holdTarget = nil
+	holdTime = 0
+	suction.active = false
+	suction.target = nil
+	suction.progress = 0
+	suction.auto = false
+	suction.full = false
+end
+
+local function progressOn(target: Instance, dt: number)
 	if target ~= holdTarget then
 		holdTarget = target
 		holdTime = 0
@@ -92,12 +176,61 @@ local function updateCapture(dt: number)
 	suction.progress = math.clamp(holdTime / hold, 0, 1)
 	if holdTime >= hold then
 		holdTime = 0
-		local id = targetId(target)
-		if id then
-			Net.fireServer("WandCapture", id)
-			WandController.CaptureSent:Fire(id)
-		end
+		sendCapture(target)
 	end
+end
+
+local function updateCapture(dt: number)
+	local held = InputController:IsHeld("Capture") and hasVacuum()
+	if held then
+		-- Ручной режим главнее автоматического.
+		autoTarget = nil
+		suction.active = true
+		suction.auto = false
+		local target = AimController:GetTarget()
+		suction.target = target
+		suction.catchable = target ~= nil and AimController:IsCatchable()
+		suction.full = target ~= nil and suction.catchable and not fits(target)
+		if target == nil or not suction.catchable or suction.full then
+			if suction.full then
+				warnFull()
+			end
+			holdTarget = nil
+			holdTime = 0
+			suction.progress = 0
+			return
+		end
+		progressOn(target, dt)
+		return
+	end
+
+	-- Автопылесос: только если включён, пылесос в руках, меню закрыто и игрок только что ничего не выпускал.
+	if not autoEnabled or not hasVacuum() or player:GetAttribute("MenuOpen") == true or os.clock() - releasedAt < AUTO_PAUSE_AFTER_RELEASE then
+		resetSuction()
+		autoTarget = nil
+		return
+	end
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root == nil then
+		resetSuction()
+		return
+	end
+	autoScan += dt
+	if autoScan >= AUTO_SCAN_INTERVAL or (autoTarget and not autoTarget:IsDescendantOf(workspace)) then
+		autoScan = 0
+		autoTarget = findAutoTarget(root)
+	end
+	if autoTarget == nil then
+		resetSuction()
+		return
+	end
+	suction.active = true
+	suction.auto = true
+	suction.full = false
+	suction.target = autoTarget
+	suction.catchable = true
+	progressOn(autoTarget, dt)
 end
 
 local function aimDirection(): Vector3
@@ -109,6 +242,7 @@ end
 function WandController.Start(_self)
 	InputController.ActionBegan:Connect(function(action, slot)
 		if action == "Release" then
+			releasedAt = os.clock()
 			Net.fireServer("WandRelease", activeSlot, aimDirection())
 		elseif action == "SelectSlot" and slot then
 			if slot <= capacity() then
@@ -121,6 +255,25 @@ function WandController.Start(_self)
 		end
 	end)
 
+	autoEnabled = ClientSettings.get("autoVacuum") == true
+	ClientSettings.Changed:Connect(function(key, value)
+		if key == "autoVacuum" then
+			autoEnabled = value == true
+			WandController.AutoChanged:Fire(autoEnabled)
+		end
+	end)
+	-- Старые отметки «уже отправлено» чистим раз в 10 с.
+	task.spawn(function()
+		while true do
+			task.wait(10)
+			local now = os.clock()
+			for id, untilAt in pending do
+				if untilAt < now then
+					pending[id] = nil
+				end
+			end
+		end
+	end)
 	RunService.Heartbeat:Connect(updateCapture)
 end
 
@@ -134,6 +287,10 @@ end
 
 function WandController.GetSuction(_self): any
 	return suction
+end
+
+function WandController.IsAuto(_self): boolean
+	return autoEnabled
 end
 
 return WandController

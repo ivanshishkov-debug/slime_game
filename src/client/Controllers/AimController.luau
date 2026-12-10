@@ -91,6 +91,10 @@ local function catchable(instance: Instance): boolean
 	if instance:GetAttribute("State") == "Penned" then
 		return false
 	end
+	-- Агрессивный Gnashling — только оглушённым (сначала выстрел).
+	if instance:GetAttribute("Aggressive") == true and instance:GetAttribute("Dazed") ~= true then
+		return false
+	end
 	local variant = instance:GetAttribute("Variant")
 	return Suction.canCatch(vacuum.power, speciesId, if type(variant) == "string" then variant else nil)
 end
@@ -174,7 +178,7 @@ local function setTarget(newTarget: Instance?)
 	highlight.OutlineColor = if ok then Color3.new(1, 1, 1) else COLOR_STRONG
 	highlight.FillTransparency = if ok then 0.75 else 0.6
 	if newTarget and not ok then
-		strongLabel.Text = `Too strong! Needs {neededVacuum(newTarget)}`
+		strongLabel.Text = if newTarget:GetAttribute("Aggressive") == true then "Stun it first! Shoot it (RMB)" else `Too strong! Needs {neededVacuum(newTarget)}`
 		strongTag.Adornee = if newTarget:IsA("Model") then newTarget.PrimaryPart else newTarget :: any
 		strongTag.Parent = player:FindFirstChildOfClass("PlayerGui")
 	else
@@ -306,6 +310,11 @@ end
 
 function AimController.IsCatchable(_self): boolean
 	return target ~= nil and targetCatchable
+end
+
+-- Может ли текущий пылесос поймать этот объект (для автопылесоса WandController).
+function AimController.CanCatch(_self, instance: Instance): boolean
+	return catchable(instance)
 end
 
 function AimController.GetVacuum(_self): any

@@ -586,6 +586,27 @@ local Species: { [string]: Types.SpeciesDef } = {
 		wild = { flee = 18, fleeSpeed = 1.6 },
 		color = Color3.fromHex("FFD43B"),
 	},
+	-- Агрессивный (PROMPT 03, Config/Hostiles): во всех трёх землях, чаще к Ember Reach. Ловится только оглушённым.
+	gnashling = {
+		id = "gnashling",
+		resist = 1,
+		rarity = "Uncommon",
+		hostile = true,
+		displayName = "Gnashling",
+		description = "A spiky grump with a toothy grin. Charges anyone who comes close. Stun it with a shot, then vacuum it up. Calms down in a corral.",
+		zoneId = "mossmeadow",
+		diet = "Critter",
+		favoriteFood = "glowmite",
+		resourceId = "gnash_fang",
+		temperament = "Grumpy",
+		likes = {},
+		dislikes = { "mossbun" },
+		loner = true,
+		jumpsWallsWhenGrumpy = true,
+		hungerPerSecond = BASE_HUNGER_PER_SECOND * 1.1,
+		hop = { height = 3.5, interval = 1.6, speed = 8 },
+		color = Color3.fromHex("4A4048"),
+	},
 }
 
 return table.freeze(Species)

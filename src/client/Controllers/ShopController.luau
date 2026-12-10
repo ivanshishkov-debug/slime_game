@@ -21,6 +21,7 @@ local Rebirth = require(Shared:WaitForChild("Logic"):WaitForChild("Rebirth"))
 local Shop = require(Shared:WaitForChild("Logic"):WaitForChild("Shop"))
 local Capsule = require(Shared:WaitForChild("Logic"):WaitForChild("Capsule"))
 local Vacuums = require(Config:WaitForChild("Vacuums"))
+local Materials = require(Config:WaitForChild("Materials"))
 local VacuumSkins = require(Config:WaitForChild("VacuumSkins"))
 local Rarity = require(Config:WaitForChild("Rarity"))
 local VacuumModels = require(Shared:WaitForChild("Visual"):WaitForChild("VacuumModels"))
@@ -105,17 +106,35 @@ local function upgradeCard(def: any, data: any, order: number)
 		TextWrapped = true,
 		TextColor3 = C.muted,
 	})
+	-- Цена: Sparks и, если нужно, материалы исследования (Config/Materials).
+	local materialText = {}
+	for materialId, count in def.materials or {} do
+		local material = Materials.byId[materialId]
+		local have = (data.materials or {})[materialId] or 0
+		table.insert(materialText, `{have}/{count} {if material then material.displayName else materialId}`)
+	end
 	Theme.label(card, `{def.cost}`, 18, {
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 34, 1, -10),
+		Position = UDim2.new(0, 34, 1, if #materialText > 0 then -24 else -10),
 		Size = UDim2.fromOffset(80, 26),
 		TextXAlignment = Enum.TextXAlignment.Left,
 	})
+	if #materialText > 0 then
+		Theme.label(card, table.concat(materialText, " · "), 11, {
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, 12, 1, -6),
+			Size = UDim2.new(0.45, -12, 0, 16),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+			TextColor3 = Theme.deep(C.blue),
+			FontFace = Theme.FONT_BODY_HEAVY,
+		})
+	end
 	local coin = Instance.new("Frame")
 	coin.BackgroundColor3 = C.yellow
 	coin.BorderSizePixel = 0
 	coin.AnchorPoint = Vector2.new(0.5, 0.5)
-	coin.Position = UDim2.new(0, 20, 1, -23)
+	coin.Position = UDim2.new(0, 20, 1, if #materialText > 0 then -37 else -23)
 	coin.Size = UDim2.fromOffset(14, 14)
 	coin.Rotation = 45
 	Theme.stroke(coin, 2)
@@ -440,7 +459,7 @@ local function skinCard(skin: any, data: any, order: number)
 		Size = UDim2.new(1, -12, 0, 14),
 		TextColor3 = Theme.deep(rarity.color),
 	})
-	local caption = if equipped then "Equipped" elseif owned then "Equip" else "Capsule"
+	local caption = if equipped then "Equipped" elseif owned then "Equip" elseif skin.exclusive then "Exploration" else "Capsule"
 	local button = Theme.button(card, caption, if equipped then C.panelDark elseif owned then C.blue else C.gray, {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -6),

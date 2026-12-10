@@ -9,6 +9,7 @@
 
 local Upgrades = require(script.Parent.Parent.Config.Upgrades)
 local Vacuums = require(script.Parent.Parent.Config.Vacuums)
+local Materials = require(script.Parent.Parent.Config.Materials)
 
 local Shop = {}
 
@@ -77,6 +78,12 @@ function Shop.check(data: any, upgradeId: string, corralIndex: number): (boolean
 	end
 	if data.sparks < def.cost then
 		return false, "Not enough Sparks"
+	end
+	for materialId, count in def.materials or {} do
+		if ((data.materials or {})[materialId] or 0) < count then
+			local material = Materials.byId[materialId]
+			return false, `Needs {count} × {if material then material.displayName else materialId}`
+		end
 	end
 	return true, nil
 end

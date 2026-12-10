@@ -32,6 +32,7 @@ local BINDINGS: { [string]: Binding } = {
 	NextSlot = { inputs = { Enum.KeyCode.ButtonR1 } },
 	PrevSlot = { inputs = { Enum.KeyCode.ButtonL1 } },
 	ToggleCursor = { inputs = { Enum.KeyCode.LeftControl } },
+	ToggleAuto = { inputs = { Enum.KeyCode.V, Enum.KeyCode.ButtonY } }, -- автопылесос вкл/выкл (HudController)
 }
 
 local SLOT_KEYS: { Enum.KeyCode } = {

@@ -10,7 +10,7 @@ local Settings = require(game:GetService("ReplicatedStorage").Shared.Config.Sett
 
 local Migrations = {}
 
-Migrations.CURRENT_VERSION = 3
+Migrations.CURRENT_VERSION = 4
 
 Migrations.STEPS = {
 	-- v1 → v2: пылесосы вместо улучшений палочки. Купленная вместимость превращается в модели того же уровня.
@@ -46,6 +46,14 @@ Migrations.STEPS = {
 		data.settings = settings
 		data.redeemedCodes = data.redeemedCodes or {}
 		data.newsSeen = data.newsSeen or 0
+	end,
+	-- v3 → v4: исследование мира (сундуки, секреты, реликвии, боссы) и материалы улучшений.
+	[3] = function(data)
+		data.exploration = data.exploration or { chests = {}, secrets = {}, relics = {}, rites = {}, ritesDone = {}, bosses = {}, zoneBonus = {} }
+		data.materials = data.materials or {}
+		if type(data.settings) == "table" and data.settings.autoVacuum == nil then
+			data.settings.autoVacuum = false
+		end
 	end,
 } :: { [number]: Step }
 

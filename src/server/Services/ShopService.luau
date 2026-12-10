@@ -66,6 +66,11 @@ local function onPurchase(player: Player, upgradeId: string, corralIndex: number
 	DataService:Update(player, { "sparks" }, function(old: number)
 		return old - def.cost
 	end)
+	for materialId, count in def.materials or {} do
+		DataService:Update(player, { "materials", materialId }, function(old: number?)
+			return math.max((old or 0) - count, 0)
+		end)
+	end
 	applyEffect(player, def, corralIndex)
 	Net.fireClient("Notify", player, "purchase", `Bought {def.displayName}!`)
 	return { ok = true }

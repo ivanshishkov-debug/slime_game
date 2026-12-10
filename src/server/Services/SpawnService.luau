@@ -46,7 +46,7 @@ rayParams.FilterType = Enum.RaycastFilterType.Exclude
 local function speciesForZone(zoneId: string): { string }
 	local list = {}
 	for id, def in Species do
-		if def.zoneId == zoneId then
+		if def.zoneId == zoneId and not def.hostile then -- агрессивные — через HostileService
 			table.insert(list, id)
 		end
 	end

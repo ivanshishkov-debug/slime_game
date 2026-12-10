@@ -120,6 +120,7 @@ local function track(instance: Instance)
 		nextBlink = os.clock() + math.random() * 4,
 		wobble = 0,
 		lastVy = 0,
+		nextIdleVoice = os.clock() + 4 + math.random() * 10,
 	}
 end
 

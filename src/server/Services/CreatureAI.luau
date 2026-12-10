@@ -45,6 +45,14 @@ function CreatureAI.SetProduceHook(_self, hook: ProduceHook?)
 	produceHook = hook
 end
 
+-- Особое поведение (HostileService: агрессивные). Вернул true — обычное поведение в этот тик пропускается.
+export type BehaviorOverride = (creature: any, now: number, players: { Vector3 }) -> boolean
+local behaviorOverride: BehaviorOverride? = nil
+
+function CreatureAI.SetBehaviorOverride(_self, override: BehaviorOverride?)
+	behaviorOverride = override
+end
+
 local random = Random.new()
 local statsTotal, statsTicks, statsMax = 0, 0, 0
 
@@ -175,6 +183,10 @@ local function updateCreature(creature: CreatureService.Creature, dt: number, no
 		produce(creature)
 	end
 
+	if behaviorOverride and behaviorOverride(creature, now, playerPositions) then
+		return
+	end
+
 	-- Еда: цель ищется не чаще FOOD_SEARCH_INTERVAL.
 	local target: ItemService.WorldItem? = nil
 	if creature.hunger >= C.HUNGRY_FROM and creature.produceAt == nil then
@@ -249,6 +261,11 @@ local function tick(dt: number)
 	statsTotal += elapsedMs
 	statsTicks += 1
 	statsMax = math.max(statsMax, elapsedMs)
+end
+
+-- Прыжок существа в направлении (для HostileService: та же физика, что у обычных).
+function CreatureAI.Hop(_self, creature: any, direction: Vector3, speedFactor: number)
+	hop(creature, direction, speedFactor, os.clock())
 end
 
 function CreatureAI.Start(_self)

@@ -25,6 +25,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Tags = require(ReplicatedStorage.Shared.Tags)
 local Zones = require(ReplicatedStorage.Shared.Config.Zones)
+local WorldAreas = require(ReplicatedStorage.Shared.Config.WorldAreas)
 
 export type PlotLayout = {
 	index: number,
@@ -68,8 +69,8 @@ local FALL_HEIGHT = -100
 -- Terrain
 local VOXEL = 4
 local CHUNK = 64 -- studs на чанк WriteVoxels
-local REGION_MIN = Vector3.new(-480, -16, -864)
-local REGION_MAX = Vector3.new(864, 176, 480)
+local REGION_MIN = Vector3.new(-560, -16, -944) -- расширено под новые участки (Config/WorldAreas)
+local REGION_MAX = Vector3.new(864, 176, 576)
 local MAX_HEIGHT = 168
 -- Поверхность Terrain встаёт на ~2 studs выше записанной высоты (замер лучом) — пишем ниже.
 local TERRAIN_LIFT = 2
@@ -81,6 +82,28 @@ local PLAYABLE = {
 	{ -GATE_HALF, GATE_HALF, -420, -380 }, -- ущелье с вратами
 	{ EMBER_MIN.X, EMBER_MAX.X, EMBER_MIN.Z, EMBER_MAX.Z },
 	{ 380, 444, -GATE_HALF, GATE_HALF }, -- восточное ущелье к Ember Reach
+}
+-- Новые участки (PROMPT 03): свой прямоугольник и узкий проход к нему.
+for _, area in WorldAreas.list do
+	if area.rect then
+		table.insert(PLAYABLE, area.rect)
+	end
+	if area.corridor then
+		table.insert(PLAYABLE, area.corridor)
+	end
+end
+local AREAS = WorldAreas.byId
+-- Сухие островки в болоте (x, радиус, z): сундук, святилище, камни эха, арена Mirebell.
+local BOG_DRY = {
+	Vector3.new(-292, 9, -644),
+	Vector3.new(-300, 11, -664),
+	Vector3.new(-306, 8, -506),
+	Vector3.new(-226, 8, -506),
+	Vector3.new(-312, 8, -560),
+	Vector3.new(-236, 8, -650),
+	Vector3.new(-282, 8, -610),
+	Vector3.new(-256, 30, -580),
+	Vector3.new(-174, 10, -548),
 }
 
 local M = Enum.Material
@@ -102,6 +125,7 @@ local TERRAIN_COLORS: { [Enum.Material]: Color3 } = {
 	[M.Limestone] = Color3.fromHex("7A68C9"), -- Gloomwood: светлый сиреневый мох пятнами
 	[M.Glacier] = Color3.fromHex("63D6C6"), -- берег Лунного пруда: светящийся бирюзовый мох
 	[M.Concrete] = Color3.fromHex("5F5552"), -- Ember Reach: пепел
+	[M.Ice] = Color3.fromHex("2B2433"), -- Obsidian Shelf: чёрное вулканическое стекло (Ice — блестящий)
 	[M.Asphalt] = Color3.fromHex("3E312C"), -- тропы Ember Reach
 	[M.Asphalt] = Color3.fromHex("2F2828"),
 }
@@ -339,6 +363,108 @@ local function surface(x: number, z: number): (number, Enum.Material, boolean)
 	end
 	height = math.min(height, MAX_HEIGHT)
 
+	-- ===== Новые участки (Config/WorldAreas) =====
+	local function inRectList(rect: { number }?): boolean
+		return rect ~= nil and x >= rect[1] and x <= rect[2] and z >= rect[3] and z <= rect[4]
+	end
+	-- Sunset Cove: пляж полого уходит в море на юге; в проходе — песчаная тропа.
+	local cove = AREAS.sunset_cove
+	if inRectList(cove.rect) then
+		local t = math.clamp((z - 440) / 70, 0, 1)
+		local beach = 5 * (1 - t) - 7 * t + noise(x, z, 18, 12.1) * 0.8
+		-- Приливные лужицы у кромки.
+		if t > 0.3 and t < 0.55 and noise(x, z, 9, 13.7) > 0.32 then
+			return beach - 1.6, M.Sand, true
+		end
+		local blend = smooth((z - (cove.rect :: { number })[3]) / 14)
+		local h = height * (1 - blend) + beach * blend
+		return h, M.Sand, h < 0
+	end
+	if inRectList(cove.corridor) then
+		return height * 0.4, M.Sand, false
+	end
+	-- Windy Bluffs: столовая гора, юго-западный склон — уступы по 4 studs (запрыгнуть можно).
+	local bluffs = AREAS.windy_bluffs
+	do
+		local dx, dz = x - bluffs.center.X, z - bluffs.center.Z
+		local d = math.sqrt(dx * dx + dz * dz)
+		local southWest = (-dx + dz) / math.max(d, 1e-3) / math.sqrt(2) -- 1 = точно на юго-запад
+		local terraced = southWest > 0.8
+		local spread = if terraced then 52 else 9
+		if d < bluffs.radius + spread then
+			local top = 46
+			local k = smooth((bluffs.radius + spread - d) / spread)
+			local mesa = top * k
+			if terraced then
+				mesa = math.floor(mesa / 4) * 4
+			end
+			if mesa > height then
+				height = mesa
+				if d < bluffs.radius - 2 then
+					return height, if noise(x, z, 14, 15.2) > -0.4 then M.LeafyGrass else M.Ground, false
+				end
+				return height, if terraced then M.Ground else M.Rock, false
+			end
+		end
+	end
+	-- Bramble Hollow: чаша поляны для мини-босса.
+	local hollow = AREAS.bramble_hollow
+	do
+		local d = math.sqrt((x - hollow.center.X) ^ 2 + (z - hollow.center.Z) ^ 2)
+		if d < hollow.radius + 12 then
+			local k = smooth((hollow.radius + 12 - d) / 12)
+			height = height * (1 - k) - 2.5 * k
+			if d < hollow.radius then
+				return height, if noise(x, z, 10, 16.4) > 0.35 then M.Ground else M.LeafyGrass, false
+			end
+		end
+	end
+	-- Whisperbog: плоское болото, лужи воды между кочками.
+	local bog = AREAS.whisperbog
+	if inRectList(bog.rect) or inRectList(bog.corridor) then
+		local flat = 0.8 + noise(x, z, 30, 17.3) * 1.5
+		local hb = height * 0.25 + flat
+		hb += smooth(1 - inside / 30) ^ 2 * 14 -- края поднимаются к скалам
+		local dry = false
+		for _, spot in BOG_DRY do
+			if (x - spot.X) ^ 2 + (z - spot.Z) ^ 2 < spot.Y ^ 2 then
+				dry = true
+				break
+			end
+		end
+		if inRectList(bog.rect) and inside > 8 and not dry and noise(x, z, 22, 18.9) > 0.18 then
+			return -1.8, M.Mud, true
+		end
+		return hb, if noise(x, z, 12, 19.5) > 0.2 then M.Limestone else M.Mud, false
+	end
+	-- Арены с ровным полом (Lantern Hollow, Kiln Crown): ровно, по краю — кольцо холмов.
+	for _, id in { "matriarch_hollow", "kiln_crown" } do
+		local area = AREAS[id]
+		if inRectList(area.rect) then
+			local floor = area.floor or 2
+			local rim = smooth(1 - inside / 22) ^ 2 * 20
+			local h = floor + rim
+			if id == "kiln_crown" then
+				local d = math.sqrt((x - area.center.X) ^ 2 + (z - area.center.Z) ^ 2)
+				if d > 30 and d < 40 then
+					return floor - 2, M.CrackedLava, false -- огненное кольцо вокруг круга
+				end
+				return h, if d < 30 then M.Slate else M.Concrete, false
+			end
+			local d = math.sqrt((x - area.center.X) ^ 2 + (z - area.center.Z) ^ 2)
+			return h, if d < 26 then M.Salt elseif noise(x, z, 14, 20.1) > 0.2 then M.Limestone else M.Mud, false
+		end
+	end
+	-- Obsidian Shelf: чёрное стекло пятнами по тёмному камню.
+	local shelf = AREAS.obsidian_shelf
+	if inRectList(shelf.rect) or inRectList(shelf.corridor) then
+		local hs = height * 0.6
+		if hs > 26 then
+			return hs, M.Sandstone, false
+		end
+		return hs, if noise(x, z, 20, 21.7) > 0.15 then M.Ice else M.Slate, false
+	end
+
 	-- Ручей и полянки (только на лугу): земля вокруг выравнивается к уровню воды / ровной площадке.
 	if not gloom and not ember and inside > -12 then
 		local gladeDistance, glade = gladeAt(x, z)
@@ -543,6 +669,39 @@ local function buildTerrain()
 				Vector3.new(chunkX + CHUNK, REGION_MIN.Y + layers * VOXEL, chunkZ + CHUNK)
 			)
 			terrain:WriteVoxels(region, VOXEL, materialGrid, occupancyGrid)
+		end
+	end
+end
+
+-- Пещеры (Config/WorldAreas.cave): туннель шарами по точкам, зал, ровный пол. Стены — камень своего биома.
+local CAVE_FLOOR: { [string]: Enum.Material } = { mossmeadow = M.Ground, gloomwood = M.Mud, ember = M.Slate }
+local function carveCaves()
+	local terrain = workspace.Terrain
+	for _, area in WorldAreas.list do
+		local cave = area.cave
+		if cave then
+			local floorMaterial = CAVE_FLOOR[area.zone] or M.Ground
+			local points = table.clone(cave.path)
+			table.insert(points, cave.hall)
+			for i = 1, #points - 1 do
+				local a, b = points[i], points[i + 1]
+				local steps = math.max(1, math.ceil((b - a).Magnitude / 3))
+				for s = 0, steps do
+					local p = a:Lerp(b, s / steps)
+					terrain:FillBall(p + Vector3.new(0, cave.tunnelRadius * 0.35, 0), cave.tunnelRadius, M.Air)
+				end
+			end
+			terrain:FillBall(cave.hall + Vector3.new(0, cave.hallRadius * 0.3, 0), cave.hallRadius, M.Air)
+			-- Пол: плита под туннелем и залом, чтобы не скатываться в «дно шара».
+			for i = 1, #points - 1 do
+				local a, b = points[i], points[i + 1]
+				local mid = (a + b) / 2
+				local flat = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
+				local length = math.max(flat.Magnitude, 1)
+				local look = if flat.Magnitude > 1e-3 then CFrame.lookAt(mid, mid + flat) else CFrame.new(mid)
+				terrain:FillBlock(look * CFrame.new(0, -cave.tunnelRadius * 0.45 - 1, 0) * CFrame.Angles(math.atan2(b.Y - a.Y, length), 0, 0), Vector3.new(cave.tunnelRadius * 1.6, 2, length + 4), floorMaterial)
+			end
+			terrain:FillBlock(CFrame.new(cave.hall - Vector3.new(0, cave.hallRadius * 0.45 + 1, 0)), Vector3.new(cave.hallRadius * 1.8, 2, cave.hallRadius * 1.8), floorMaterial)
 		end
 	end
 end
@@ -1650,6 +1809,369 @@ local function buildEmberHabitats()
 	light(altar, Color3.fromHex("FFD86B"), 26, 1.8)
 end
 
+-- ===== Новые участки (PROMPT 03, Config/WorldAreas, WORLD_EXPANSION.md) =====
+
+local function plank(name: string, size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material?, collide: boolean?): Part
+	local p = deco({ Name = name, Size = size, CFrame = cframe, Color = color, Material = material or M.WoodPlanks })
+	if collide then
+		p.CanCollide = true
+		p.CanQuery = true
+	end
+	return p
+end
+
+local function curtain(name: string, center: Vector3, width: number, height: number, alongX: boolean, color: Color3)
+	-- Завеса лиан/листвы над проходом: проходима, но прячет его от случайного взгляда.
+	for i = 0, math.floor(width / 1.4) do
+		local offset = -width / 2 + i * 1.4 + random:NextNumber(-0.3, 0.3)
+		local length = height * random:NextNumber(0.65, 1)
+		local top = center + Vector3.new(0, height, 0)
+		local at = top + (if alongX then Vector3.new(offset, -length / 2, random:NextNumber(-0.6, 0.6)) else Vector3.new(random:NextNumber(-0.6, 0.6), -length / 2, offset))
+		local vine = deco({ Name = name, Size = Vector3.new(0.35, length, 0.35), CFrame = CFrame.new(at) * CFrame.Angles(0, random:NextNumber(0, math.pi), random:NextNumber(-0.06, 0.06)), Color = color:Lerp(Color3.new(0, 0, 0), random:NextNumber(0, 0.25)), Material = M.LeafyGrass })
+		vine.CastShadow = false
+		if random:NextNumber() < 0.5 then
+			blob("Leaf", at + Vector3.new(0, random:NextNumber(-length / 3, length / 3), 0), Vector3.new(1.1, 0.5, 1.1), color, M.LeafyGrass)
+		end
+	end
+end
+
+local function deadTree(position: Vector3, color: Color3, scale: number)
+	local base = onGround(position)
+	local height = random:NextNumber(9, 14) * scale
+	local trunk = cylinder("DeadTrunk", base - Vector3.new(0, 0.5, 0), height, 1.3 * scale, color, M.Wood)
+	trunk.CanCollide = true
+	for _ = 1, random:NextInteger(2, 4) do
+		local y = random:NextNumber(0.45, 0.9) * height
+		local yaw = random:NextNumber(0, math.pi * 2)
+		local length = random:NextNumber(3, 5) * scale
+		local dir = Vector3.new(math.cos(yaw), 0.55, math.sin(yaw)).Unit
+		local mid = base + Vector3.new(0, y, 0) + dir * length / 2
+		deco({ Name = "Branch", Size = Vector3.new(0.45 * scale, length, 0.45 * scale), CFrame = CFrame.lookAt(mid, mid + dir) * CFrame.Angles(math.rad(90), 0, 0), Color = color, Material = M.Wood })
+	end
+end
+
+local function bogLight(position: Vector3, color: Color3)
+	local orb = blob("BogLight", position, Vector3.one * 0.9, color, M.Neon)
+	orb.CastShadow = false
+	light(orb, color, 12, 1.2)
+end
+
+local function buildMeadowExpansion()
+	-- Sunset Cove: завеса кустов у щели в скалах, обломки лодки, коряги, ракушки, руины смотровой.
+	local cove = AREAS.sunset_cove
+	for i = 0, 5 do
+		bush(Vector3.new(-62 + i * 2.8, 0, 394 + random:NextNumber(-1.5, 1.5)), PALETTE.leaves)
+	end
+	sign("Sunset Cove", Vector3.new(-40, 0, 438), world)
+	do
+		local at = onGround(Vector3.new(-84, 0, 476)) + Vector3.new(0, 0.6, 0)
+		local frame = CFrame.new(at) * CFrame.Angles(0, math.rad(-20), math.rad(12))
+		local wood = Color3.fromHex("8A6A4A")
+		plank("Keel", Vector3.new(14, 0.8, 1.2), frame, wood:Lerp(Color3.new(0, 0, 0), 0.2), M.Wood, true)
+		for _, side in { -1, 1 } do
+			plank("Hull", Vector3.new(13, 2.6, 0.5), frame * CFrame.new(0, 1.1, side * 2.2) * CFrame.Angles(side * math.rad(18), 0, 0), wood, M.WoodPlanks, true)
+		end
+		plank("Stern", Vector3.new(0.5, 2.4, 4.4), frame * CFrame.new(6.5, 1.1, 0), wood, M.WoodPlanks, true)
+		plank("Mast", Vector3.new(0.6, 9, 0.6), frame * CFrame.new(-1, 4.5, 0) * CFrame.Angles(0, 0, math.rad(-28)), wood, M.Wood)
+		local sail = plank("TornSail", Vector3.new(4.5, 5, 0.1), frame * CFrame.new(-3.2, 5.5, 0.4) * CFrame.Angles(0, 0, math.rad(-28)), Color3.fromHex("E8DCC4"), M.Fabric)
+		sail.Transparency = 0.05
+	end
+	for _ = 1, 9 do
+		local x, z = random:NextNumber(-140, 50), random:NextNumber(440, 470)
+		local base = onGround(Vector3.new(x, 0, z))
+		if base.Y > 0.2 then
+			if random:NextNumber() < 0.5 then
+				local yaw = random:NextNumber(0, math.pi)
+				plank("Driftwood", Vector3.new(random:NextNumber(4, 7), 0.8, 0.8), CFrame.new(base + Vector3.new(0, 0.35, 0)) * CFrame.Angles(0, yaw, math.rad(6)), Color3.fromHex("B9A68C"), M.Wood)
+			else
+				blob("Shell", base + Vector3.new(0, 0.2, 0), Vector3.new(0.9, 0.4, 0.8), pick({ Color3.fromHex("FFC1CC"), Color3.fromHex("FFE6B8"), Color3.fromHex("F7F2E8") }), M.SmoothPlastic)
+			end
+		end
+	end
+	-- Каменная арка у Starlit Coffer и обломок смотровой башни.
+	do
+		local base = onGround(Vector3.new(-126, 0, 448))
+		for _, side in { -1, 1 } do
+			cylinder("ArchPillar", base + Vector3.new(side * 5, -0.5, -3), 9, 2.2, Color3.fromHex("B9B0A0"), M.Cobblestone).CanCollide = true
+		end
+		part({ Name = "ArchTop", Size = Vector3.new(13, 1.8, 2.6), CFrame = CFrame.new(base + Vector3.new(0, 8.8, -3)), Color = Color3.fromHex("B9B0A0"), Material = M.Cobblestone }, decor)
+		local tower = onGround(Vector3.new(30, 0, 446))
+		cylinder("LookoutRuin", tower - Vector3.new(0, 0.5, 0), 11, 6, Color3.fromHex("C9BFAE"), M.Cobblestone).CanCollide = true
+	end
+	-- Море за пляжем: невидимые стенки, чтобы не уплыть за край мира.
+	wall(Vector3.new(-45, 10, 550), Vector3.new(240, 60, 4))
+	wall(Vector3.new(-152, 10, 515), Vector3.new(4, 60, 80))
+	wall(Vector3.new(62, 10, 515), Vector3.new(4, 60, 80))
+	zoneVolume("mossmeadow", Vector3.new(cove.center.X, 0, 450), 190, 40)
+
+	-- Mossy Grotto: водопад-завеса у входа, светящийся мох и кристаллы в зале.
+	local grotto = AREAS.mossy_grotto
+	local cave = grotto.cave :: WorldAreas.Cave
+	do
+		local mouth = cave.path[1] + Vector3.new(4, 0, 0)
+		local fall = deco({ Name = "Waterfall", Size = Vector3.new(1.2, 16, 14), CFrame = CFrame.new(mouth + Vector3.new(0, 6, 0)), Color = Color3.fromHex("9FD8FF"), Material = M.Glass, Transparency = 0.45 })
+		fall.CastShadow = false
+		local mist = Instance.new("ParticleEmitter")
+		mist.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		mist.Rate = 12
+		mist.Lifetime = NumberRange.new(1.5, 2.5)
+		mist.Speed = NumberRange.new(1, 3)
+		mist.Size = NumberSequence.new(4)
+		mist.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.75), NumberSequenceKeypoint.new(1, 1) })
+		mist.Color = ColorSequence.new(Color3.fromHex("EAF7FF"))
+		mist.EmissionDirection = Enum.NormalId.Bottom
+		mist.Parent = fall
+		local hall = cave.hall
+		local floorY = hall.Y - cave.hallRadius * 0.45
+		for i = 1, 9 do
+			local angle = i / 9 * math.pi * 2
+			local r = cave.hallRadius * random:NextNumber(0.55, 0.85)
+			local spot = Vector3.new(hall.X + math.cos(angle) * r, floorY, hall.Z + math.sin(angle) * r)
+			if i % 3 == 0 then
+				crystal(spot, random:NextNumber(2, 4), 0.9, Color3.fromHex("8FE8FF"), 0.3)
+			else
+				local moss = blob("GlowMoss", spot + Vector3.new(0, 0.2, 0), Vector3.new(3, 0.6, 3), Color3.fromHex("9CFF7A"), M.Neon)
+				moss.Transparency = 0.35
+				moss.CastShadow = false
+			end
+		end
+		local lamp = deco({ Name = "GrottoGlow", Size = Vector3.one, Position = hall + Vector3.new(0, 2, 0), Transparency = 1 })
+		light(lamp, Color3.fromHex("A8FFD8"), 26, 1.6)
+	end
+
+	-- Windy Bluffs: каменная пирамида-маяк, флажок, деревца на вершине.
+	local bluffs = AREAS.windy_bluffs
+	do
+		local top = onGround(bluffs.center)
+		for i = 0, 3 do
+			local size = 4 - i * 0.8
+			blob("Cairn", top + Vector3.new(0, 1 + i * size * 0.75, 0), Vector3.new(size * 1.3, size * 0.9, size * 1.2), Color3.fromHex("A9A39A"), M.Slate)
+		end
+		local pole = onGround(bluffs.center + Vector3.new(8, 0, 6))
+		cylinder("FlagPole", pole, 12, 0.4, COLORS.woodDark, M.Wood)
+		deco({ Name = "Flag", Size = Vector3.new(4, 2.4, 0.1), Position = pole + Vector3.new(2.2, 10.6, 0), Color = Color3.fromHex("E8584A"), Material = M.Fabric })
+		for _ = 1, 4 do
+			local angle = random:NextNumber(0, math.pi * 2)
+			tree(bluffs.center + Vector3.new(math.cos(angle), 0, math.sin(angle)) * random:NextNumber(18, 32), PALETTE.leaves, 0.8)
+		end
+		placeAsset("StoneBench", bluffs.center + Vector3.new(-10, 0, 12), 1, "all", nil, math.rad(225))
+	end
+
+	-- Bramble Hollow: кольцо колючих кустов с проходом на восток, поваленное бревно.
+	local hollow = AREAS.bramble_hollow
+	for i = 0, 17 do
+		local angle = i / 18 * math.pi * 2
+		if math.abs(math.cos(angle) - 1) > 0.15 then -- проход на восток
+			local at = hollow.center + Vector3.new(math.cos(angle), 0, math.sin(angle)) * (hollow.radius + 4)
+			if not placeAsset("DryBush", at, random:NextNumber(1.4, 2), "none") then
+				bush(at, { Color3.fromHex("5E6B3A"), Color3.fromHex("4E5A30") })
+			end
+		end
+	end
+	do
+		local base = onGround(hollow.center + Vector3.new(-14, 0, 18))
+		cylinder("FallenLog", base + Vector3.new(0, 1.2, 0), 14, 2.4, Color3.fromHex("6B4A33"), M.Wood).CFrame = CFrame.new(base + Vector3.new(0, 1.2, 0)) * CFrame.Angles(0, math.rad(30), 0)
+	end
+	sign("Bramble Hollow", hollow.center + Vector3.new(hollow.radius + 10, 0, 0), world)
+
+	-- Fairy Ring и полое бревно с сундуком в восточном лесу.
+	do
+		local center = Vector3.new(378, 0, -118)
+		for i = 0, 9 do
+			local angle = i / 10 * math.pi * 2
+			local base = onGround(center + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 6)
+			cylinder("RingStem", base, 0.9, 0.45, COLORS.cream, M.SmoothPlastic).CanCollide = false
+			blob("RingCap", base + Vector3.new(0, 0.95, 0), Vector3.new(1.5, 0.7, 1.5), Color3.fromHex("E8584A"), M.SmoothPlastic)
+		end
+		local logBase = onGround(Vector3.new(362, 0, 58))
+		local log = cylinder("HollowLog", logBase, 10, 4.6, Color3.fromHex("7A5236"), M.Wood)
+		log.CFrame = CFrame.new(logBase + Vector3.new(0, 2.3, 0)) * CFrame.Angles(0, math.rad(20), 0)
+		log.Transparency = 0.0
+		log.CanCollide = false
+	end
+end
+
+local function buildGloomExpansion()
+	local purpleWood = Color3.fromHex("3E2F52")
+	-- Завеса лиан на входе в Whisperbog.
+	curtain("BogVine", onGround(Vector3.new(-160, 0, -560)), 15, 11, false, Color3.fromHex("4A6B3A"))
+	local bog = AREAS.whisperbog
+	local rect = bog.rect :: { number }
+	for _ = 1, 26 do
+		local x, z = random:NextNumber(rect[1] + 10, rect[2] - 6), random:NextNumber(rect[3] + 10, rect[4] - 10)
+		local roll = random:NextNumber()
+		if roll < 0.3 then
+			deadTree(Vector3.new(x, 0, z), purpleWood, random:NextNumber(0.8, 1.3))
+		elseif roll < 0.65 then
+			for _ = 1, 5 do
+				local base = onGround(Vector3.new(x + random:NextNumber(-2, 2), 0, z + random:NextNumber(-2, 2)))
+				cylinder("Reed", base - Vector3.new(0, 0.3, 0), random:NextNumber(2.5, 4.5), 0.25, Color3.fromHex("6E8F5A"), M.Grass).CanCollide = false
+			end
+		else
+			bogLight(onGround(Vector3.new(x, 0, z)) + Vector3.new(0, random:NextNumber(2.5, 5), 0), pick({ Color3.fromHex("9FFFD0"), Color3.fromHex("C9A4FF") }))
+		end
+	end
+	-- Sunken Shrine: наклонённые колонны и светящаяся плита.
+	do
+		local base = onGround(Vector3.new(-300, 0, -664))
+		for i = 0, 3 do
+			local angle = i / 4 * math.pi * 2 + 0.4
+			local pillar = cylinder("ShrinePillar", base + Vector3.new(math.cos(angle) * 6, -1, math.sin(angle) * 6), random:NextNumber(5, 8), 1.6, Color3.fromHex("6E6A8C"), M.Slate)
+			pillar.CFrame = pillar.CFrame * CFrame.Angles(random:NextNumber(-0.18, 0.18), 0, random:NextNumber(-0.18, 0.18))
+			pillar.CanCollide = true
+		end
+		local slab = deco({ Name = "ShrineSlab", Size = Vector3.new(5, 0.6, 5), CFrame = CFrame.new(base + Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, 0.3, 0.06), Color = Color3.fromHex("9FFFD0"), Material = M.Neon, Transparency = 0.2 })
+		light(slab, Color3.fromHex("9FFFD0"), 16, 1.5)
+	end
+	zoneVolume("gloomwood", bog.center, rect[2] - rect[1] - 16, rect[4] - rect[3] - 16)
+
+	-- Lantern Hollow: кольцо стоячих камней с фонарями, табличка у прохода.
+	local hollow = AREAS.matriarch_hollow
+	for i = 0, 11 do
+		local angle = i / 12 * math.pi * 2
+		local at = hollow.center + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 46
+		local base = onGround(at)
+		local stone = part({ Name = "OldStone", Size = Vector3.new(3, random:NextNumber(7, 10), 2), CFrame = CFrame.lookAt(base + Vector3.new(0, 3.5, 0), hollow.center + Vector3.new(0, base.Y + 3.5, 0)), Color = Color3.fromHex("5A5478"), Material = M.Slate }, decor)
+		stone.CanCollide = true
+		if i % 2 == 0 then
+			local lamp = blob("StoneLantern", base + Vector3.new(0, stone.Size.Y + 0.6, 0), Vector3.new(1.4, 1.8, 1.4), Color3.fromHex("FFD58A"), M.Neon)
+			lamp.CastShadow = false
+			light(lamp, Color3.fromHex("FFD58A"), 14, 1.2)
+		end
+	end
+	sign("Lantern Hollow", Vector3.new(0, 0, -726), world)
+	zoneVolume("gloomwood", hollow.center, 120, 64)
+
+	-- Root Den: светящиеся корни и грибы в норе.
+	local den = AREAS.root_den
+	local denCave = den.cave :: WorldAreas.Cave
+	do
+		local floorY = denCave.hall.Y - denCave.hallRadius * 0.45
+		for i = 1, 7 do
+			local angle = i / 7 * math.pi * 2
+			local spot = Vector3.new(denCave.hall.X + math.cos(angle) * 7, floorY, denCave.hall.Z + math.sin(angle) * 7)
+			local root = deco({ Name = "GlowRoot", Size = Vector3.new(0.8, 0.8, 7), CFrame = CFrame.lookAt(spot + Vector3.new(0, 2, 0), denCave.hall + Vector3.new(0, 5, 0)), Color = Color3.fromHex("C9A4FF"), Material = M.Neon, Transparency = 0.3 })
+			root.CastShadow = false
+		end
+		local lamp = deco({ Name = "DenGlow", Size = Vector3.one, Position = denCave.hall, Transparency = 1 })
+		light(lamp, Color3.fromHex("C9A4FF"), 20, 1.4)
+	end
+end
+
+local function buildEmberExpansion()
+	-- Обсидиановая арка над проходом на Obsidian Shelf.
+	local shelf = AREAS.obsidian_shelf
+	do
+		local base = onGround(Vector3.new(608, 0, -178))
+		for _, side in { -1, 1 } do
+			part({ Name = "ArchLeg", Size = Vector3.new(3, 16, 3), CFrame = CFrame.new(base + Vector3.new(side * 9.5, 7, 0)) * CFrame.Angles(0, 0, math.rad(-side * 6)), Color = Color3.fromHex("221C26"), Material = M.Glass, Reflectance = 0.15 }, decor)
+		end
+		part({ Name = "ArchTop", Size = Vector3.new(24, 3, 3.4), CFrame = CFrame.new(base + Vector3.new(0, 15, 0)), Color = Color3.fromHex("221C26"), Material = M.Glass, Reflectance = 0.15 }, decor)
+		sign("Obsidian Shelf", Vector3.new(624, 0, -190), world)
+	end
+	local rect = shelf.rect :: { number }
+	-- Обсидиановые шпили и стеклянные осколки.
+	for _ = 1, 22 do
+		local x, z = random:NextNumber(rect[1] + 8, rect[2] - 8), random:NextNumber(rect[3] + 8, rect[4] - 8)
+		if Vector3.new(x - shelf.center.X, 0, z - shelf.center.Z).Magnitude > 36 then
+			local base = onGround(Vector3.new(x, 0, z))
+			local height = random:NextNumber(4, 12)
+			local spike = part({ Name = "ObsidianSpike", Size = Vector3.new(random:NextNumber(1.5, 3), height, random:NextNumber(1.5, 3)), CFrame = CFrame.new(base + Vector3.new(0, height * 0.42, 0)) * CFrame.Angles(random:NextNumber(-0.25, 0.25), random:NextNumber(0, math.pi), random:NextNumber(-0.25, 0.25)), Color = Color3.fromHex("2A2232"), Material = M.Glass, Reflectance = 0.2 }, decor)
+			spike.CanCollide = true
+		end
+	end
+	-- Гейзеры: пар; некоторые подбрасывают игрока (атрибут Launch — клиент TraversalController/ExplorationController).
+	local function geyser(at: Vector3, launch: Vector3?)
+		local base = onGround(at)
+		local ring = cylinder("GeyserRim", base - Vector3.new(0, 0.3, 0), 0.8, 5, Color3.fromHex("4A3E3A"), M.Slate)
+		ring.CanCollide = false
+		local pad = deco({ Name = "Geyser", Size = Vector3.new(4, 0.4, 4), Position = base + Vector3.new(0, 0.3, 0), Color = Color3.fromHex("F2EEE8"), Material = M.Neon, Transparency = 0.5 })
+		pad.CanTouch = true
+		if launch then
+			pad:SetAttribute("Launch", launch)
+			CollectionService:AddTag(pad, "Geyser")
+		end
+		local steam = Instance.new("ParticleEmitter")
+		steam.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		steam.Rate = if launch then 18 else 8
+		steam.Lifetime = NumberRange.new(1.5, 2.5)
+		steam.Speed = NumberRange.new(if launch then 22 else 10, if launch then 30 else 14)
+		steam.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 7) })
+		steam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1) })
+		steam.Color = ColorSequence.new(Color3.fromHex("F7F4F0"))
+		steam.EmissionDirection = Enum.NormalId.Top
+		steam.SpreadAngle = Vector2.new(8, 8)
+		steam.Parent = pad
+	end
+	geyser(Vector3.new(686, 0, -258), nil)
+	geyser(Vector3.new(700, 0, -280), nil)
+	geyser(Vector3.new(560, 0, -270), nil)
+	-- Ember Spire: колонна, верх ровно на y = 40; гейзер рядом подбрасывает к вершине.
+	do
+		local spireAt = Vector3.new(652, 0, -246)
+		local ground = groundHeight(spireAt.X, spireAt.Z)
+		local height = 40 - ground + 2
+		part({ Name = "EmberSpire", Size = Vector3.new(11, height, 11), CFrame = CFrame.new(spireAt.X, ground - 2 + height / 2, spireAt.Z) * CFrame.Angles(0, 0.4, 0), Color = Color3.fromHex("3A2E2C"), Material = M.Basalt }, decor).CanCollide = true
+		part({ Name = "SpireCap", Size = Vector3.new(12, 1, 12), CFrame = CFrame.new(spireAt.X, 39.5, spireAt.Z) * CFrame.Angles(0, 0.4, 0), Color = Color3.fromHex("4E3A33"), Material = M.Slate }, decor).CanCollide = true
+		local toward = (Vector3.new(spireAt.X, 0, spireAt.Z) - Vector3.new(636, 0, -234)).Unit
+		geyser(Vector3.new(636, 0, -234), Vector3.new(0, 128, 0) + toward * 16)
+	end
+	-- Старая кузница: стены-руины, наковальня, труба.
+	do
+		local base = onGround(Vector3.new(516, 0, -238))
+		local stone = Color3.fromHex("5A4A44")
+		part({ Name = "ForgeWall", Size = Vector3.new(14, 6, 1.5), CFrame = CFrame.new(base + Vector3.new(0, 2.5, -7)), Color = stone, Material = M.Brick }, decor)
+		part({ Name = "ForgeWall", Size = Vector3.new(1.5, 4, 10), CFrame = CFrame.new(base + Vector3.new(-7, 1.5, -2)), Color = stone, Material = M.Brick }, decor)
+		cylinder("Chimney", base + Vector3.new(5, -0.5, -6), 13, 3, stone, M.Brick).CanCollide = true
+		part({ Name = "Anvil", Size = Vector3.new(2.6, 1.6, 1.4), CFrame = CFrame.new(base + Vector3.new(1, 1.2, -1)), Color = Color3.fromHex("3A3A40"), Material = M.Metal }, decor).CanCollide = true
+		local coals = blob("ForgeCoals", base + Vector3.new(4.5, 0.4, -4.5), Vector3.new(3, 0.8, 3), Color3.fromHex("FF7A2E"), M.Neon)
+		light(coals, Color3.fromHex("FF8A3D"), 14, 1.3)
+	end
+	zoneVolume("ember", shelf.center, rect[2] - rect[1] - 16, rect[4] - rect[3] - 16)
+
+	-- Kiln Crown: ворота-печать в проходе (открываются локально после ритуала), глиняные печи по краю.
+	local crown = AREAS.kiln_crown
+	do
+		local corridor = crown.corridor :: { number }
+		local gateZ = 182
+		local base = onGround(Vector3.new((corridor[1] + corridor[2]) / 2, 0, gateZ))
+		local gate = part({ Name = "KilnGate", Size = Vector3.new(corridor[2] - corridor[1] + 6, 22, 2.4), CFrame = CFrame.new(base + Vector3.new(0, 9, 0)), Color = Color3.fromHex("6A3A26"), Material = M.Slate }, world)
+		gate:SetAttribute("RiteGate", "kiln_seals")
+		CollectionService:AddTag(gate, "RiteGate")
+		local rune = part({ Name = "GateRune", Size = Vector3.new(4, 4, 0.2), CFrame = gate.CFrame * CFrame.new(0, 1, -1.3) * CFrame.Angles(0, 0, math.rad(45)), Color = Color3.fromHex("FF8A3D"), Material = M.Neon, CanCollide = false }, gate)
+		rune:SetAttribute("RiteGate", "kiln_seals")
+		sign("Kiln Crown", Vector3.new(612, 0, 168), world)
+		for i = 0, 5 do
+			local angle = i / 6 * math.pi * 2 + 0.3
+			local at = crown.center + Vector3.new(math.cos(angle), 0, math.sin(angle)) * 48
+			local kiln = onGround(at)
+			blob("Kiln", kiln + Vector3.new(0, 3, 0), Vector3.new(6, 7, 6), Color3.fromHex("A8552E"), M.Slate)
+			local mouth = blob("KilnMouth", kiln + Vector3.new(0, 2.5, 0) + (crown.center - at).Unit * 2.8, Vector3.new(2, 1.6, 1), Color3.fromHex("FFB347"), M.Neon)
+			light(mouth, Color3.fromHex("FF9A4A"), 12, 1.2)
+		end
+	end
+	zoneVolume("ember", crown.center, 180, 80)
+
+	-- Lava Tube: солнечные кристаллы в зале.
+	local tube = AREAS.lava_tube
+	local tubeCave = tube.cave :: WorldAreas.Cave
+	do
+		local floorY = tubeCave.hall.Y - tubeCave.hallRadius * 0.45
+		for i = 1, 8 do
+			local angle = i / 8 * math.pi * 2
+			crystal(Vector3.new(tubeCave.hall.X + math.cos(angle) * 9, floorY, tubeCave.hall.Z + math.sin(angle) * 9), random:NextNumber(2.5, 5), 1.1, Color3.fromHex("FFE873"), 0.35)
+		end
+		local lamp = deco({ Name = "TubeGlow", Size = Vector3.one, Position = tubeCave.hall, Transparency = 1 })
+		light(lamp, Color3.fromHex("FFD36B"), 24, 1.5)
+	end
+end
+
+local function buildExpansion()
+	buildMeadowExpansion()
+	buildGloomExpansion()
+	buildEmberExpansion()
+end
+
 local function buildSky()
 	-- Море до горизонта: мир — остров.
 	part({ Name = "Ocean", Size = Vector3.new(6000, 1, 6000), Position = Vector3.new(0, -10, -160), Color = Color3.fromHex("2E8FD6"), Material = M.Glass, Transparency = 0.15, CanQuery = false, CastShadow = false }, world)
@@ -1726,6 +2248,7 @@ function MapService.Init(_self)
 	local started = os.clock()
 	computeLayout()
 	buildTerrain()
+	carveCaves()
 	buildMeadow()
 	buildHub()
 	buildPlots()
@@ -1733,6 +2256,7 @@ function MapService.Init(_self)
 	buildEmber()
 	buildGloomHabitats()
 	buildEmberHabitats()
+	buildExpansion()
 	buildSky()
 	world.Parent = workspace
 	pcall(function()
@@ -1743,6 +2267,21 @@ end
 
 function MapService.GetPlot(_self, index: number): PlotLayout
 	return plots[index]
+end
+
+-- Высота земли по карте высот (без декора). Для пещер — Config/WorldAreas + CaveFloor.
+function MapService.GroundAt(_self, x: number, z: number): number
+	return groundHeight(x, z)
+end
+
+-- Верх пола зала пещеры (carveCaves кладёт плиту толщиной 2 под залом).
+function MapService.CaveFloor(_self, areaId: string): number?
+	local area = WorldAreas.byId[areaId]
+	if area == nil or area.cave == nil then
+		return nil
+	end
+	local cave = area.cave :: WorldAreas.Cave
+	return cave.hall.Y - cave.hallRadius * 0.45
 end
 
 function MapService.GetHub(_self): Hub

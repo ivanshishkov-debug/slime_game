@@ -26,9 +26,9 @@ return function(t)
 
 	local meadow = 0
 	for _, def in Species do
-		if def.zoneId == "mossmeadow" then
+		if def.zoneId == "mossmeadow" and not def.hostile then -- агрессивный Gnashling — отдельно (HostileService)
 			meadow += 1
 		end
 	end
-	t.check("mossmeadow has 12 species", meadow == 12, tostring(meadow))
+	t.check("mossmeadow has 12 friendly species", meadow == 12, tostring(meadow))
 end
