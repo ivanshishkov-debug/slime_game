@@ -10,7 +10,13 @@
 	  через telegraph секунд проверяет, кого задело (CombatService:HitPlayer, при нокауте — к входу арены).
 	  slam — круг вокруг босса (прыжок не спасает); ring — расходящееся кольцо (перепрыгнуть);
 	  rain — метки у игроков; charge — линия рывка к игроку (отойти вбок).
-	Патроны: пока идёт бой, на арене появляется еда зоны — её можно втянуть и выстрелить в босса.
+	Свои атаки: roll — катится шаром и отскакивает от края арены; dive — ныряет и выныривает под игроком;
+	  darkness — гасит свет у игроков и сыплет фонарями; flood — лава по всей арене, кроме островков.
+	Окно уязвимости: после атак с opening босс стоит оглушённый (атрибут OpenUntil), урон ×OPEN_MULT.
+	  Slagback в броне (armor): вне окна урон высасыванием ×0.3.
+	Патроны: снаряды залпа (rain с projectile) остаются на земле (Bosses.AMMO). Игрок втягивает их потоком
+	  (это обычные цели CombatService), носит до carry штук (атрибуты BossAmmo / BossAmmoKind) и бросает в босса
+	  (Remote BossShoot): урон AMMO.damage от maxHp и оглушение; по щиту — разбивает ближайшее ядро.
 ]]
 
 local Players = game:GetService("Players")
@@ -22,6 +28,8 @@ local Bosses = require(Shared.Config.Bosses)
 local WorldAreas = require(Shared.Config.WorldAreas)
 local Loot = require(Shared.Logic.Loot)
 local Net = require(Shared.Net)
+
+local BossModels = require(script.Parent.Parent.Assets.BossModels)
 
 local DataService = require(script.Parent.DataService)
 local MapService = require(script.Parent.MapService)
@@ -51,7 +59,16 @@ type Fight = {
 	respawnAt: number,
 	bob: number,
 	altar: BasePart?,
+	openUntil: number, -- os.clock(): до этого момента босс открыт (урон ×OPEN_MULT)
+	hidden: boolean, -- нырнул (dive): не цель
+	scripted: boolean, -- рывок/качение/нырок сами ставят модель — цикл не трогает
+	faceDir: Vector3?, -- куда смотрит, когда цели нет
+	ammo: { [string]: BasePart }, -- патроны на земле
+	ammoSeq: number,
+	lastArmorNotice: { [Player]: number },
 }
+
+type Carried = { fight: string, kind: string, count: number }
 
 local BossService = {
 	Name = "BossService",
@@ -59,6 +76,7 @@ local BossService = {
 
 local random = Random.new()
 local fights: { [string]: Fight } = {}
+local carried: { [Player]: Carried } = {}
 local ZONE_HEART: { [string]: Vector3 } = {
 	mossmeadow = Vector3.new(0, 0, 0),
 	gloomwood = Vector3.new(0, 0, -560),
@@ -110,6 +128,10 @@ end
 
 -- Каждый босс — своя силуэтная идея (не просто большой слайм): шипы, жабьи глаза, фонарная корона, каменные плиты, печь.
 local function buildModel(def: Bosses.BossDef): (Model, BasePart)
+	local meshModel, meshBody = BossModels.build(def)
+	if meshModel and meshBody then
+		return meshModel, meshBody
+	end
 	local model = Instance.new("Model")
 	model.Name = `Boss_{def.id}`
 	local s = def.size
@@ -191,11 +213,27 @@ local function buildModel(def: Bosses.BossDef): (Model, BasePart)
 	return model, body
 end
 
-local function placeModel(fight: Fight, bobY: number, faceTo: Vector3?)
-	local origin = fight.position + Vector3.new(0, fight.def.size * 0.42 + bobY, 0)
-	local look = faceTo or (origin + Vector3.new(0, 0, -1))
-	local flat = Vector3.new(look.X - origin.X, 0, look.Z - origin.Z)
+-- Высота пола под телом: максимум по центру и четырём точкам под лапами, чтобы на склоне босс не уходил в холм.
+local function groundUnder(position: Vector3, size: number): number
+	local r = size * 0.32
+	local y = MapService:GroundAt(position.X, position.Z)
+	for _, d in { Vector3.new(r, 0, 0), Vector3.new(-r, 0, 0), Vector3.new(0, 0, r), Vector3.new(0, 0, -r) } do
+		y = math.max(y, MapService:GroundAt(position.X + d.X, position.Z + d.Z))
+	end
+	return y
+end
+
+local function placeModel(fight: Fight, bobY: number, faceTo: Vector3?, spin: CFrame?)
+	local floor = groundUnder(fight.position, fight.def.size)
+	local origin = Vector3.new(fight.position.X, floor + fight.def.size * 0.42 + bobY, fight.position.Z)
+	local flat = if faceTo then Vector3.new(faceTo.X - origin.X, 0, faceTo.Z - origin.Z) else (fight.faceDir or Vector3.new(0, 0, -1))
+	if flat.Magnitude > 1e-3 then
+		fight.faceDir = flat.Unit
+	end
 	local frame = if flat.Magnitude > 1e-3 then CFrame.lookAt(origin, origin + flat) else CFrame.new(origin)
+	if spin then
+		frame *= spin
+	end
 	for _, d in fight.model:GetChildren() do
 		if d:IsA("BasePart") then
 			local offset = d:GetAttribute("Offset")
@@ -205,6 +243,8 @@ local function placeModel(fight: Fight, bobY: number, faceTo: Vector3?)
 		end
 	end
 end
+
+local damageBossRef: (Fight, Player, number) -> ()
 
 local function setVisible(fight: Fight, visible: boolean)
 	for _, d in fight.model:GetChildren() do
@@ -223,6 +263,13 @@ end
 
 -- ===== Бой =====
 
+-- Анимация для клиента (BossVisualController): имя, момент начала по серверным часам, длительность.
+local function anim(fight: Fight, name: string, duration: number?)
+	fight.model:SetAttribute("Anim", name)
+	fight.model:SetAttribute("AnimAt", workspace:GetServerTimeNow())
+	fight.model:SetAttribute("AnimDur", duration or 0.7)
+end
+
 local function broadcast(fight: Fight, ...: any)
 	for _, player in playersNear(fight.center, fight.def.arenaRadius * 3) do
 		Net.fireClient("CombatEvent", player, ...)
@@ -239,6 +286,28 @@ local function clearCores(fight: Fight)
 		core.part:Destroy()
 	end
 	table.clear(fight.cores)
+end
+
+local function hitCore(fight: Fight, coreId: string, player: Player, amount: number)
+	local entry = fight.cores[coreId]
+	if entry == nil then
+		return
+	end
+	local core = entry.part
+	fight.damage[player] = (fight.damage[player] or 0) + amount
+	entry.hp = math.max(entry.hp - amount, 0)
+	core:SetAttribute("Hp", math.ceil(entry.hp))
+	core.Transparency = 0.15 + (1 - entry.hp / Bosses.CORE_HP) * 0.6
+	if entry.hp <= 0 then
+		CombatService:RemoveTarget(coreId)
+		fight.cores[coreId] = nil
+		Net.fireAllClients("CombatFx", "shatter", core.Position, fight.def.colors.glow)
+		core:Destroy()
+		if next(fight.cores) == nil then
+			broadcast(fight, "bossLine", fight.def.id, "The shield breaks!")
+		end
+	end
+	sendHp(fight)
 end
 
 local function spawnCores(fight: Fight, count: number)
@@ -272,31 +341,172 @@ local function spawnCores(fight: Fight, count: number)
 				return if core.Parent then core.Position else nil
 			end,
 			drain = function(player, amount)
-				local entry = fight.cores[coreId]
-				if entry == nil then
-					return
-				end
-				fight.damage[player] = (fight.damage[player] or 0) + amount
-				entry.hp = math.max(entry.hp - amount, 0)
-				core:SetAttribute("Hp", math.ceil(entry.hp))
-				core.Transparency = 0.15 + (1 - entry.hp / Bosses.CORE_HP) * 0.6
-				if entry.hp <= 0 then
-					CombatService:RemoveTarget(coreId)
-					fight.cores[coreId] = nil
-					Net.fireAllClients("CombatFx", "shatter", core.Position, fight.def.colors.glow)
-					core:Destroy()
-					if next(fight.cores) == nil then
-						broadcast(fight, "bossLine", fight.def.id, "The shield breaks!")
-					end
-				end
-				sendHp(fight)
+				hitCore(fight, coreId, player, amount)
 			end,
 		})
 	end
 end
 
+-- ===== Окно уязвимости =====
+
+local function open(fight: Fight, seconds: number, reason: string?)
+	if fight.state ~= "fighting" then
+		return
+	end
+	local now = os.clock()
+	fight.openUntil = math.max(fight.openUntil, now + seconds)
+	local left = fight.openUntil - now
+	fight.busyUntil = math.max(fight.busyUntil, fight.openUntil + 0.2)
+	fight.nextAttackAt = math.max(fight.nextAttackAt, fight.openUntil + 0.6)
+	fight.model:SetAttribute("OpenUntil", workspace:GetServerTimeNow() + left)
+	anim(fight, "dazed", left)
+	broadcast(fight, "bossOpen", fight.def.id, left, reason)
+end
+
+-- ===== Патроны: снаряды залпа на земле =====
+
+local function setCarried(player: Player, entry: Carried?)
+	carried[player] = entry
+	player:SetAttribute("BossAmmo", if entry then entry.count else nil)
+	player:SetAttribute("BossAmmoKind", if entry then entry.kind else nil)
+end
+
+local function clearAmmo(fight: Fight)
+	for ammoId, piece in fight.ammo do
+		CombatService:RemoveTarget(ammoId)
+		piece:Destroy()
+	end
+	table.clear(fight.ammo)
+	for player, entry in carried do
+		if entry.fight == fight.def.id then
+			setCarried(player, nil)
+		end
+	end
+end
+
+local function dropAmmo(fight: Fight, spot: Vector3, kind: string)
+	local A = Bosses.AMMO
+	local alive = 0
+	for _ in fight.ammo do
+		alive += 1
+	end
+	if alive >= A.maxOnGround then
+		return
+	end
+	fight.ammoSeq += 1
+	local ammoId = `ammo_{fight.def.id}_{fight.ammoSeq}`
+	local color = (fight.model:GetAttribute("ProjectileColor") :: Color3?) or fight.def.colors.accent
+	local piece = Instance.new("Part")
+	piece.Name = "BossAmmo"
+	piece.Shape = Enum.PartType.Ball
+	piece.Size = Vector3.new(2.4, 2.4, 2.4)
+	piece.Anchored = true
+	piece.CanCollide = false
+	piece.CanTouch = false
+	piece.Material = Enum.Material.Neon
+	piece.Color = color
+	piece.Transparency = 0.15
+	piece.CFrame = CFrame.new(spot + Vector3.new(0, 1.4, 0))
+	piece:SetAttribute("AmmoKind", kind)
+	piece:SetAttribute("BossId", nil)
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = 9
+	light.Brightness = 1.5
+	light.Parent = piece
+	piece.Parent = fight.model.Parent
+	fight.ammo[ammoId] = piece
+	local sucked = 0
+	local function remove()
+		if fight.ammo[ammoId] then
+			fight.ammo[ammoId] = nil
+			CombatService:RemoveTarget(ammoId)
+			piece:Destroy()
+		end
+	end
+	CombatService:AddTarget(ammoId, {
+		model = piece,
+		radius = 1.4,
+		position = function()
+			return if piece.Parent then piece.Position else nil
+		end,
+		drain = function(player, amount)
+			sucked += amount
+			piece.Size = Vector3.one * (2.4 * (1 - 0.4 * math.min(sucked / A.suck, 1)))
+			if sucked < A.suck or fight.ammo[ammoId] == nil then
+				return
+			end
+			local entry = carried[player]
+			if entry == nil or entry.fight ~= fight.def.id then
+				entry = { fight = fight.def.id, kind = kind, count = 0 }
+			end
+			if entry.count >= A.carry then
+				return
+			end
+			entry.kind = kind
+			entry.count += 1
+			setCarried(player, entry)
+			Net.fireAllClients("CombatFx", "pickup", player.UserId, piece.Position, color)
+			remove()
+		end,
+	})
+	task.delay(A.life, remove)
+end
+
+local function onShoot(player: Player)
+	local entry = carried[player]
+	local fight = entry and fights[entry.fight]
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if entry == nil or fight == nil or root == nil or entry.count <= 0 or fight.state ~= "fighting" or fight.hidden then
+		return
+	end
+	local target = fight.body.Position
+	local distance = (target - root.Position).Magnitude
+	if distance > Bosses.AMMO.range + fight.def.size * 0.5 then
+		Net.fireClient("CombatEvent", player, "bossLine", fight.def.id, "Too far! Get closer to throw.")
+		return
+	end
+	entry.count -= 1
+	setCarried(player, if entry.count > 0 then entry else nil)
+	local color = (fight.model:GetAttribute("ProjectileColor") :: Color3?) or fight.def.colors.accent
+	local flight = math.clamp(distance / 110, 0.18, 0.5)
+	local from = root.Position + Vector3.new(0, 1.5, 0)
+	Net.fireAllClients("CombatFx", "reflect", player.UserId, from, fight.def.id, entry.kind, color, flight)
+	task.delay(flight, function()
+		if fight.state ~= "fighting" then
+			return
+		end
+		Net.fireAllClients("CombatFx", "reflectHit", fight.body.Position, color)
+		if next(fight.cores) ~= nil then
+			-- Щит: бросок разбивает ближайшее к игроку ядро.
+			local best, bestDistance = nil, math.huge
+			for coreId, core in fight.cores do
+				local d = (core.part.Position - root.Position).Magnitude
+				if d < bestDistance then
+					best, bestDistance = coreId, d
+				end
+			end
+			if best then
+				hitCore(fight, best, player, Bosses.CORE_HP)
+			end
+			return
+		end
+		damageBossRef(fight, player, fight.maxHp * Bosses.AMMO.damage)
+		if os.clock() >= fight.openUntil then
+			open(fight, Bosses.AMMO.stun, "hit")
+		end
+	end)
+end
+
 local function enterPhase(fight: Fight, index: number)
 	fight.phase = index
+	-- Ярость — последняя фаза (у двухфазных — вторая).
+	fight.model:SetAttribute("Rage", index >= 2 and index == #fight.def.phases)
+	if index >= 2 and fight.model:GetAttribute("Animated") then
+		anim(fight, "roar", 1.4)
+		fight.busyUntil = os.clock() + 1.4
+	end
 	local phase = fight.def.phases[index]
 	if phase.line then
 		broadcast(fight, "bossLine", fight.def.id, phase.line)
@@ -319,6 +529,10 @@ local function wake(fight: Fight)
 	local present = playersNear(fight.center, fight.def.arenaRadius * 1.2)
 	fight.maxHp = Loot.scaledHp(fight.def.hp, fight.def.hpPerExtraPlayer, math.max(#present, 1))
 	fight.hp = fight.maxHp
+	fight.model:SetAttribute("HpFrac", 1)
+	fight.openUntil = 0
+	fight.hidden = false
+	fight.model:SetAttribute("OpenUntil", 0)
 	fight.state = "fighting"
 	HostileService:ClearArea(fight.center, fight.def.arenaRadius * 1.6)
 	fight.damage = {}
@@ -327,11 +541,22 @@ local function wake(fight: Fight)
 	broadcast(fight, "boss", fight.def.id, fight.def.displayName, fight.def.title, fight.maxHp, fight.def.kind)
 	broadcast(fight, "bossLine", fight.def.id, fight.def.intro)
 	enterPhase(fight, 1)
+	if fight.model:GetAttribute("Animated") then
+		anim(fight, "roar", 1.6)
+		fight.busyUntil = os.clock() + 1.6
+		fight.nextAttackAt = os.clock() + 2.6
+	end
 end
 
 local function sleep(fight: Fight)
 	fight.state = "asleep"
+	fight.model:SetAttribute("Rage", false)
+	fight.model:SetAttribute("HpFrac", 1)
+	fight.model:SetAttribute("OpenUntil", 0)
+	fight.hidden = false
+	fight.scripted = false
 	clearCores(fight)
+	clearAmmo(fight)
 	fight.position = Vector3.new(fight.center.X, fight.floorY, fight.center.Z)
 	fight.goal = fight.position
 	broadcast(fight, "bossEnd", fight.def.id, "reset")
@@ -340,9 +565,21 @@ end
 local function defeat(fight: Fight)
 	fight.state = "gone"
 	fight.respawnAt = os.clock() + fight.def.respawn
+	fight.hidden = false
+	fight.scripted = false
 	clearCores(fight)
+	clearAmmo(fight)
 	Net.fireAllClients("CombatFx", "bossDown", fight.body.Position, fight.def.colors.glow)
-	setVisible(fight, false)
+	if fight.model:GetAttribute("Animated") then
+		anim(fight, "down", 1.2)
+		task.delay(1.3, function()
+			if fight.state == "gone" then
+				setVisible(fight, false)
+			end
+		end)
+	else
+		setVisible(fight, false)
+	end
 	broadcast(fight, "bossEnd", fight.def.id, "win")
 	local now = os.time()
 	for player, hits in fight.damage do
@@ -378,6 +615,11 @@ local function damageBoss(fight: Fight, player: Player, amount: number)
 	end
 	fight.damage[player] = (fight.damage[player] or 0) + amount
 	fight.hp = math.max(fight.hp - amount, 0)
+	local now = workspace:GetServerTimeNow()
+	if now - ((fight.model:GetAttribute("HurtAt") :: number?) or 0) > 0.2 then
+		fight.model:SetAttribute("HurtAt", now)
+	end
+	fight.model:SetAttribute("HpFrac", fight.hp / fight.maxHp)
 	if fight.hp <= 0 then
 		sendHp(fight)
 		defeat(fight)
@@ -390,6 +632,8 @@ local function damageBoss(fight: Fight, player: Player, amount: number)
 		sendHp(fight)
 	end
 end
+
+damageBossRef = damageBoss
 
 -- ===== Атаки =====
 
@@ -416,6 +660,7 @@ local function attack(fight: Fight, name: string)
 		return
 	end
 	fight.busyUntil = now + a.telegraph + 0.8
+	anim(fight, "windup", a.telegraph)
 	if a.kind == "slam" then
 		local center = fight.position
 		local radius = a.radius or 12
@@ -424,9 +669,13 @@ local function attack(fight: Fight, name: string)
 			if fight.state ~= "fighting" then
 				return
 			end
+			anim(fight, "strike")
 			Net.fireAllClients("CombatFx", "slam", center, radius, def.colors.glow)
 			for _, player in playersNear(center, radius) do
 				hitPlayer(fight, player, center, 70, "slam")
+			end
+			if a.opening then
+				open(fight, a.opening)
 			end
 		end)
 	elseif a.kind == "ring" then
@@ -438,6 +687,7 @@ local function attack(fight: Fight, name: string)
 			if fight.state ~= "fighting" then
 				return
 			end
+			anim(fight, "strike")
 			local started = os.clock()
 			local hitOnce: { [Player]: boolean } = {}
 			while os.clock() - started < maxRadius / speed and fight.state == "fighting" do
@@ -463,14 +713,21 @@ local function attack(fight: Fight, name: string)
 		end
 		local radius = a.radius or 6
 		telegraph(fight, "rain", spots, radius, a.telegraph)
+		if a.projectile then
+			Net.fireAllClients("CombatFx", "volley", fight.def.id, spots, a.telegraph, a.projectile)
+		end
 		task.delay(a.telegraph, function()
 			if fight.state ~= "fighting" then
 				return
 			end
+			anim(fight, "strike")
 			for _, spot in spots do
 				Net.fireAllClients("CombatFx", "drop", spot, radius, def.colors.glow)
 				for _, player in playersNear(spot, radius) do
 					hitPlayer(fight, player, spot, 45, "rain")
+				end
+				if a.projectile and random:NextNumber() < 0.6 then
+					dropAmmo(fight, spot, a.projectile)
 				end
 			end
 		end)
@@ -492,6 +749,8 @@ local function attack(fight: Fight, name: string)
 			local duration = length / speed
 			local started = os.clock()
 			fight.busyUntil = started + duration + 0.4 -- пока несётся, обычный цикл босса не двигает
+			anim(fight, "charge", duration)
+			fight.scripted = true
 			local hitOnce: { [Player]: boolean } = {}
 			while os.clock() - started < duration and fight.state == "fighting" do
 				local t = (os.clock() - started) / duration
@@ -507,8 +766,186 @@ local function attack(fight: Fight, name: string)
 				end
 				task.wait(1 / 30)
 			end
+			fight.scripted = false
 			fight.position = Vector3.new(finish.X, MapService:GroundAt(finish.X, finish.Z), finish.Z)
 			fight.goal = fight.position
+			anim(fight, "strike") -- тормозит и колышется
+			if a.opening and fight.state == "fighting" then
+				task.delay(0.25, function()
+					open(fight, a.opening :: number)
+				end)
+			end
+		end)
+	elseif a.kind == "roll" then
+		-- Сворачивается в шар и катится к игрокам, отскакивая от края арены; потом кружится голова.
+		telegraph(fight, "circle", fight.position, def.size * 0.9, a.telegraph)
+		task.delay(a.telegraph, function()
+			if fight.state ~= "fighting" then
+				return
+			end
+			local duration = a.duration or 4
+			local speed = a.speed or 32
+			local started = os.clock()
+			fight.busyUntil = started + duration + 0.5
+			anim(fight, "roll", duration)
+			local function aim(): Vector3
+				local root = rootOf(targets[random:NextInteger(1, #targets)])
+				local to = if root then root.Position else fight.center
+				local d = (to - fight.position) * Vector3.new(1, 0, 1)
+				return if d.Magnitude > 1e-3 then d.Unit else Vector3.xAxis
+			end
+			local dir = aim()
+			local angle = 0
+			local lastHit: { [Player]: number } = {}
+			local last = os.clock()
+			fight.scripted = true
+			while os.clock() - started < duration and fight.state == "fighting" do
+				local now = os.clock()
+				local step = now - last
+				last = now
+				local nextPos = fight.position + dir * speed * step
+				if flatDistance(nextPos, fight.center) > def.arenaRadius * 0.85 then
+					-- Отскок: снова к игроку, с разбросом.
+					dir = (aim() + Vector3.new(random:NextNumber(-0.35, 0.35), 0, random:NextNumber(-0.35, 0.35))).Unit
+					Net.fireAllClients("CombatFx", "drop", fight.position, def.size, def.colors.glow)
+					nextPos = fight.position + dir * speed * step
+				end
+				fight.position = Vector3.new(nextPos.X, fight.position.Y, nextPos.Z)
+				fight.goal = fight.position
+				angle += speed * step / (def.size * 0.45)
+				placeModel(fight, 0, fight.position + dir, CFrame.Angles(-angle, 0, 0))
+				for _, player in Players:GetPlayers() do
+					local root = rootOf(player)
+					if root and now - (lastHit[player] or 0) > 0.8 and flatDistance(root.Position, fight.position) < def.size * 0.5 + 1.5 then
+						lastHit[player] = now
+						hitPlayer(fight, player, fight.position, 75, "roll")
+					end
+				end
+				task.wait(1 / 30)
+			end
+			fight.scripted = false
+			placeModel(fight, 0, fight.position + dir)
+			if fight.state == "fighting" then
+				open(fight, a.opening or 2, "dizzy")
+			end
+		end)
+	elseif a.kind == "dive" then
+		-- Ныряет (растекается лужей), скользит под землёй к игроку — пузыри и метка — и выныривает с ударом.
+		local radius = a.radius or 9
+		anim(fight, "dive", 0.6 + a.telegraph + 0.05)
+		fight.busyUntil = now + 0.6 + a.telegraph + 0.6
+		task.delay(0.6, function()
+			if fight.state ~= "fighting" then
+				return
+			end
+			fight.hidden = true
+			fight.scripted = true
+			local root = rootOf(targets[random:NextInteger(1, #targets)])
+			local aimAt = if root then root.Position else fight.center
+			if flatDistance(aimAt, fight.center) > def.arenaRadius * 0.9 then
+				aimAt = fight.center + ((aimAt - fight.center) * Vector3.new(1, 0, 1)).Unit * def.arenaRadius * 0.9
+			end
+			local spot = Vector3.new(aimAt.X, MapService:GroundAt(aimAt.X, aimAt.Z), aimAt.Z)
+			telegraph(fight, "circle", spot, radius, a.telegraph)
+			Net.fireAllClients("CombatFx", "bubbles", spot, radius, a.telegraph)
+			local from = fight.position
+			local started = os.clock()
+			local glide = a.telegraph * 0.75
+			while os.clock() - started < glide and fight.state == "fighting" do
+				local k = (os.clock() - started) / glide
+				fight.position = from:Lerp(spot, k * k * (3 - 2 * k))
+				fight.goal = fight.position
+				placeModel(fight, 0, spot)
+				task.wait(1 / 30)
+			end
+			fight.position = spot
+			fight.goal = spot
+			placeModel(fight, 0, nil)
+			task.wait(math.max(a.telegraph - (os.clock() - started), 0))
+			fight.hidden = false
+			fight.scripted = false
+			if fight.state ~= "fighting" then
+				return
+			end
+			anim(fight, "strike")
+			Net.fireAllClients("CombatFx", "slam", spot, radius, def.colors.glow)
+			for _, player in playersNear(spot, radius) do
+				hitPlayer(fight, player, spot, 80, "dive")
+			end
+			if a.opening then
+				task.delay(0.4, function()
+					open(fight, a.opening :: number, "winded")
+				end)
+			end
+		end)
+	elseif a.kind == "darkness" then
+		-- Гасит свет у всех на арене и сыплет фонарями (первая атака-«дождь» босса); в конце ядро тускнеет.
+		local duration = a.duration or 7
+		fight.busyUntil = now + a.telegraph + duration + 0.3
+		anim(fight, "roar", a.telegraph + 0.4)
+		local rainName: string? = nil
+		for attackName, other in def.attacks do
+			if other.kind == "rain" then
+				rainName = attackName
+			end
+		end
+		task.delay(a.telegraph, function()
+			if fight.state ~= "fighting" then
+				return
+			end
+			for _, player in playersNear(fight.center, def.arenaRadius * 1.8) do
+				Net.fireClient("CombatFx", player, "dark", duration, def.colors.glow)
+			end
+			for _, at in { 0.5, 2.7, 4.9 } do
+				task.delay(at, function()
+					if fight.state == "fighting" and rainName then
+						local keep = fight.busyUntil
+						attack(fight, rainName :: string)
+						fight.busyUntil = math.max(fight.busyUntil, keep)
+					end
+				end)
+			end
+			task.delay(duration, function()
+				if a.opening then
+					open(fight, a.opening :: number, "dim")
+				end
+			end)
+		end)
+	elseif a.kind == "flood" then
+		-- Лава заливает арену; спасают только островки (зелёные круги).
+		local count = a.islands or 3
+		local islandRadius = a.radius or 7
+		local islands: { Vector3 } = {}
+		local base = random:NextNumber(0, math.pi * 2)
+		for i = 1, count do
+			local angle = base + (i / count) * math.pi * 2 + random:NextNumber(-0.4, 0.4)
+			local r = def.arenaRadius * random:NextNumber(0.35, 0.65)
+			local x, z = fight.center.X + math.cos(angle) * r, fight.center.Z + math.sin(angle) * r
+			table.insert(islands, Vector3.new(x, MapService:GroundAt(x, z), z))
+		end
+		anim(fight, "roar", a.telegraph)
+		fight.busyUntil = now + a.telegraph + 1.2
+		Net.fireAllClients("CombatFx", "flood", fight.center, def.arenaRadius * 1.15, islands, islandRadius, a.telegraph)
+		task.delay(a.telegraph, function()
+			if fight.state ~= "fighting" then
+				return
+			end
+			anim(fight, "strike")
+			for _, player in playersNear(fight.center, def.arenaRadius * 1.15) do
+				local root = rootOf(player)
+				local safe = false
+				for _, island in islands do
+					if root and flatDistance(root.Position, island) <= islandRadius + 1 then
+						safe = true
+					end
+				end
+				if root and not safe and grounded(root, fight.floorY) then
+					hitPlayer(fight, player, root.Position - Vector3.new(0, 1, 0), 40, "flood")
+				end
+			end
+			if a.opening then
+				open(fight, a.opening :: number, "vent")
+			end
 		end)
 	end
 end
@@ -518,6 +955,9 @@ end
 local function update(fight: Fight, dt: number)
 	local now = os.clock()
 	local def = fight.def
+	if fight.model:GetAttribute("State") ~= fight.state then
+		fight.model:SetAttribute("State", fight.state)
+	end
 	if fight.state == "gone" then
 		if now >= fight.respawnAt then
 			fight.state = "asleep"
@@ -557,7 +997,7 @@ local function update(fight: Fight, dt: number)
 		-- Медленно подползает к ближайшему, не выходя за поводок.
 		if nearest and best > def.size * 0.8 then
 			local dir = (nearest.Position - fight.position) * Vector3.new(1, 0, 1)
-			local step = fight.position + dir.Unit * math.min(dt * 7, dir.Magnitude)
+			local step = fight.position + dir.Unit * math.min(dt * 9.5, dir.Magnitude)
 			if flatDistance(step, fight.center) <= def.arenaRadius * 0.9 then
 				fight.position = Vector3.new(step.X, MapService:GroundAt(step.X, step.Z), step.Z)
 			end
@@ -570,7 +1010,11 @@ local function update(fight: Fight, dt: number)
 			fight.nextAttackAt = now + phase.interval + random:NextNumber(-0.3, 0.4)
 		end
 	end
-	if now >= fight.busyUntil or fight.busyUntil - now > 0.9 then
+	if fight.scripted then
+		return
+	elseif now < fight.openUntil then
+		placeModel(fight, 0, nil) -- оглушён: стоит на месте (качается на клиенте)
+	elseif now >= fight.busyUntil or fight.busyUntil - now > 0.9 then
 		placeModel(fight, math.abs(math.sin(fight.bob * 3)) * 1.2, if nearest then nearest.Position else nil)
 	end
 end
@@ -664,6 +1108,12 @@ function BossService.Start(_self)
 			lastPresence = 0,
 			respawnAt = 0,
 			bob = random:NextNumber(0, 10),
+			openUntil = 0,
+			hidden = false,
+			scripted = false,
+			ammo = {},
+			ammoSeq = 0,
+			lastArmorNotice = {},
 		}
 		fights[def.id] = fight
 		placeModel(fight, 0, nil)
@@ -674,17 +1124,34 @@ function BossService.Start(_self)
 		CombatService:AddTarget(`boss_{def.id}`, {
 			model = model,
 			radius = def.size * 0.55,
+			minPower = def.minPower,
 			position = function()
-				return if fight.state == "fighting" then fight.body.Position else nil
+				return if fight.state == "fighting" and not fight.hidden then fight.body.Position else nil
 			end,
 			drain = function(player, amount)
-				damageBoss(fight, player, amount)
+				local isOpen = os.clock() < fight.openUntil
+				local mult = if isOpen then Bosses.OPEN_MULT else (def.armor or 1)
+				if not isOpen and def.armor then
+					local now = os.clock()
+					if now - (fight.lastArmorNotice[player] or 0) > 6 then
+						fight.lastArmorNotice[player] = now
+						Net.fireClient("CombatEvent", player, "bossLine", def.id, `{def.displayName}'s armor is too tough! Dodge the charge — he overheats.`)
+					end
+				end
+				damageBoss(fight, player, amount * mult)
 			end,
 			shielded = function()
 				return if next(fight.cores) ~= nil then "Shielded! Drain the glowing cores first." else nil
 			end,
 		})
 	end
+	Net.onServerEvent("BossShoot", {}, { perSecond = 4, burst = 4 }, onShoot)
+	Players.PlayerRemoving:Connect(function(player)
+		carried[player] = nil
+		for _, fight in fights do
+			fight.lastArmorNotice[player] = nil
+		end
+	end)
 	local accumulator = 0
 	RunService.Heartbeat:Connect(function(dt)
 		accumulator += dt
@@ -744,6 +1211,7 @@ function BossService.Reset(_self, id: string): boolean
 	fight.position = Vector3.new(fight.center.X, fight.floorY, fight.center.Z)
 	fight.goal = fight.position
 	fight.respawnAt = 0
+	fight.openUntil = 0
 	return true
 end
 

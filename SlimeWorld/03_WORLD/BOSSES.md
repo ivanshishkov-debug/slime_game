@@ -1,10 +1,11 @@
 # BOSSES (PROMPT 04)
 
 Код: `shared/Config/Bosses.luau`, `server/Services/BossService.luau`, `server/Services/CombatService.luau`, `server/Services/DevBossService.luau` (Boss Lab), клиент `CombatController.luau`, `DevBossController.luau`.
-Дизайн оригинальный: процедурные модели из примитивов.
+Дизайн оригинальный. Old Thistlehide — модель из Blender-мешей слаймов (`server/Assets/BossModels`) с клиентскими анимациями (`BossVisualController`); остальные пока из примитивов.
 
 ## Бой
 - Урон — удержание атаки ([[PVE_DRAIN]]): 10 HP/с с 22 studs при прямой видимости. Еды-«патронов» и выстрелов больше нет.
+- По боссам урон растёт с силой пылесоса (+30 % за уровень). Пылесос слабее рекомендуемого (`minPower`, колонка «пылесос») — урон ×0.3 и подсказка «Your vacuum is too weak!».
 - Атаки с меткой на земле (≥ 0.9 с, тест):
   - slam — круг, удар 30;
   - ring — волна, перепрыгнуть, удар 22;
@@ -14,14 +15,28 @@
 - Фазы по доле HP. Щит — 3 ядра по 40 HP: пока стоит хоть одно, босс неуязвим («Shielded! Drain the glowing cores first.»).
 - Нет игроков на арене дольше `DISENGAGE` — босс засыпает с полным HP. HP растёт с числом игроков.
 
+## Что делает бой живым
+- **Рывок-уворот** — Q / B (геймпад) / кнопка Dash: бросок в сторону движения, 0.35 с неуязвимости, кулдаун 0.9 с. Удар в это окно — «PERFECT DODGE!»: поток ×1.5 на 3 с.
+- **Снаряды обратно** — после залпа часть снарядов (иглы, слизь, фонари, шлак, угли) лежит на земле 9 с. Зажми атаку на снаряде — втянешь (до 3). E / D-pad ↑ / кнопка Throw — бросок в босса: 4.5 % его HP и оглушение 1.4 с; по щиту — разбивает ближайшее ядро.
+- **Окно уязвимости** — после некоторых атак босс оглушён (жёлтая подсветка, звёздочки): урон высасыванием ×2.5.
+- **Сочность** — босс съёживается с потерей HP (до 74 %), от него отлетают капли, над ним цифры урона (жёлтые — по открытому).
+
+| Босс | Своя механика | Когда открыт |
+|---|---|---|
+| Thistlehide | **roll** — колючий шар катится к игрокам, отскакивая от края арены | после шара (2.6 с), после рывка — иглы застряли (1.6 с) |
+| Mirebell | **dive** — ныряет, лужей скользит к игроку (пузыри + метка), выныривает с ударом | после нырка (1.8 с) |
+| Lantern Matriarch | **darkness** — гасит свет на 7 с и трижды сыплет фонарями | после темноты (2.4 с), после hush (1.6 с) |
+| Slagback | **броня**: вне окна урон ×0.3 | после рывка — перегрев (3 с) |
+| Kilnmother | **flood** — лава по всей арене, кроме трёх зелёных островков | после лавы (2.2 с), после press (1.8 с), после рывка (1.5 с) |
+
 ## Стражи: где и как дойти
-| Id | Имя | HP | Где | Как дойти обычной игрой | Условие |
+| Id | Имя | HP · пылесос | Где | Как дойти обычной игрой | Условие |
 |---|---|---|---|---|---|
-| thistlehide | Old Thistlehide (мини) | 220 | Mossmeadow, Bramble Hollow (запад) | от хаба на запад в лес, кольцо терновника | войти в кольцо |
-| mirebell | Mirebell (мини) | 300 | Gloomwood, Whisperbog | врата Gloomwood (1500 Sparks, 3 вида, Aether), на запад за завесу лиан | подойти |
-| matriarch | The Lantern Matriarch | 620 | Gloomwood, Lantern Hollow (юг, за Elder Roots) | через Gloomwood на юг | победить Mirebell → алтарь |
-| slagback | Slagback (мини) | 360 | Ember Reach, Obsidian Shelf | врата Ember (gate_gloomwood + 4 вида + Nova), на юг под обсидиановую арку | подойти |
-| kilnmother | Kilnmother | 820 | Ember Reach, Kiln Crown (северный проход) | на север по коридору x 588–604 | Kiln Key от Slagback → 3 Kiln Seals → ворота → алтарь |
+| thistlehide | Old Thistlehide (мини) | 480 · Gust | Mossmeadow, Bramble Hollow (запад) | от хаба на запад в лес, кольцо терновника | войти в кольцо |
+| mirebell | Mirebell (мини) | 650 · Aether | Gloomwood, Whisperbog | врата Gloomwood (1500 Sparks, 3 вида, Aether), на запад за завесу лиан | подойти |
+| matriarch | The Lantern Matriarch | 1300 · Nova | Gloomwood, Lantern Hollow (юг, за Elder Roots) | через Gloomwood на юг | победить Mirebell → алтарь |
+| slagback | Slagback (мини) | 950 · Nova | Ember Reach, Obsidian Shelf | врата Ember (gate_gloomwood + 4 вида + Nova), на юг под обсидиановую арку | подойти |
+| kilnmother | Kilnmother | 1700 · Singularity | Ember Reach, Kiln Crown (северный проход) | на север по коридору x 588–604 | Kiln Key от Slagback → 3 Kiln Seals → ворота → алтарь |
 
 В Атласе у каждого стража есть строка «как дойти» и кнопка **Show way**: над ареной ставится маркер с расстоянием, он исчезает в 25 studs от цели.
 

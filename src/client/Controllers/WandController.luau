@@ -289,7 +289,8 @@ function WandController.Start(_self)
 			setActiveSlot(if activeSlot > BAG then 1 else activeSlot + 1)
 		elseif action == "PrevSlot" then
 			setActiveSlot(if activeSlot > BAG then capacity() else activeSlot - 1)
-		elseif action == "BagSlot" then
+		elseif action == "BagSlot" and Players.LocalPlayer:GetAttribute("InCombat") ~= true then
+			-- В бою с боссом Q — рывок, D-pad вверх — бросок (BossFightController).
 			setActiveSlot(if activeSlot > BAG then activeSlot + 1 else BAG + 1)
 		end
 	end)

@@ -318,6 +318,10 @@ end
 -- Одинаковое сообщение не чаще раза в 2.5 с (не засоряем экран повторами).
 local lastToastAt: { [string]: number } = {}
 local function showToast(kind: string, text: string)
+	-- В бою с боссом — только предупреждения (фразы босса идут субтитром в CombatController).
+	if player:GetAttribute("InCombat") == true and kind ~= "warning" then
+		return
+	end
 	local now = os.clock()
 	if now - (lastToastAt[text] or -math.huge) < 2.5 then
 		return
@@ -938,8 +942,37 @@ local function renderVacuum()
 	tankText.Text = if ratio >= 1 then "TANK FULL" else `Tank {used} / {#data.bubbles}`
 end
 
+-- Режим боя (атрибут InCombat ставит CombatController): прячем всё, что не нужно в схватке, —
+-- меню, карточку цели, Sparks, подсказки, погоду, старые тосты. Остаются слоты, здоровье и полоса босса.
+local COMBAT_HIDE = { "Menu", "Objective", "Sparks" }
+local COMBAT_GUIS = { "Hint", "WeatherChip", "CatchToast" }
+local function applyCombat()
+	local on = player:GetAttribute("InCombat") == true
+	for _, name in COMBAT_HIDE do
+		local frame = gui:FindFirstChild(name)
+		if frame and frame:IsA("GuiObject") then
+			frame.Visible = not on
+		end
+	end
+	local playerGui = player:FindFirstChildOfClass("PlayerGui")
+	for _, name in COMBAT_GUIS do
+		local other = playerGui and playerGui:FindFirstChild(name)
+		if other and other:IsA("ScreenGui") then
+			other.Enabled = not on
+		end
+	end
+	if on then
+		for _, child in toastStack:GetChildren() do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+	end
+end
+
 function HudController.Start(_self)
 	build()
+	player:GetAttributeChangedSignal("InCombat"):Connect(applyCombat)
 	for _, key in { "vacuums", "skins", "bubbles" } do
 		DataController:Observe(key, renderVacuum)
 	end

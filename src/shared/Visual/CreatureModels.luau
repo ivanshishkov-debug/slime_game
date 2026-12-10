@@ -831,4 +831,8 @@ function CreatureModels.get(speciesId: string): Model
 	return template:Clone()
 end
 
+-- Для боссов (server/Assets/BossModels): те же Blender-меши, что у слаймов.
+CreatureModels.MESH_IDS = MESH_IDS
+CreatureModels.MESH_UNIT = MESH_UNIT
+
 return CreatureModels

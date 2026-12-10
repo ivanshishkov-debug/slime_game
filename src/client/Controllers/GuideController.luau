@@ -242,7 +242,7 @@ function GuideController.Start(_self)
 		end
 		local distance = (target.position - root.Position).Magnitude
 		anchor.Position = target.position
-		billboard.Enabled = distance > HIDE_DISTANCE and player:GetAttribute("MenuOpen") ~= true -- в главном меню метки нет
+		billboard.Enabled = distance > HIDE_DISTANCE and player:GetAttribute("MenuOpen") ~= true and player:GetAttribute("InCombat") ~= true -- в главном меню метки нет
 		caption.Text = `{target.text}\n{math.floor(distance)}m`
 	end)
 end

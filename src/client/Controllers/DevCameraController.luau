@@ -19,6 +19,9 @@ local DevCameraController = {
 local player = Players.LocalPlayer
 local active: CFrame? = nil
 local presetIndex = 0
+local BOSSES = { "thistlehide", "mirebell", "matriarch", "slagback", "kilnmother" }
+local bossIndex = 1
+local wide = true -- C на боссе: чередует ближний (первый) и дальний план
 
 local function plotCenter(): Vector3
 	local index = player:GetAttribute("PlotIndex")
@@ -134,6 +137,37 @@ function DevCameraController.Start(_self)
 			dev("time 22")
 		elseif key == Enum.KeyCode.U then -- день (M занята главным меню)
 			dev("time 14")
+		-- Боссы: = — следующий босс (и к его арене), минус — к арене (G занята выпуском), T — разбудить, Y — атака (по кругу),
+		-- X — ярость (20 % HP), Z — победить, R — сбросить, C — камера на босса.
+		elseif key == Enum.KeyCode.Equals then
+			bossIndex = bossIndex % #BOSSES + 1
+			dev(`lab go {BOSSES[bossIndex]}`)
+		elseif key == Enum.KeyCode.Minus then
+			dev(`lab go {BOSSES[bossIndex]}`)
+		elseif key == Enum.KeyCode.T then
+			dev(`lab start {BOSSES[bossIndex]}`)
+		elseif key == Enum.KeyCode.Y then
+			dev(`lab attack {BOSSES[bossIndex]}`)
+		elseif key == Enum.KeyCode.Z then
+			dev(`lab kill {BOSSES[bossIndex]}`)
+		elseif key == Enum.KeyCode.R then
+			dev(`lab reset {BOSSES[bossIndex]}`)
+		elseif key == Enum.KeyCode.X then
+			dev(`lab hp {BOSSES[bossIndex]} 0.2`) -- последняя фаза: ярость
+		elseif key == Enum.KeyCode.C then
+			-- Камера на Old Thistlehide спереди-сбоку; босс в левой части кадра. Повтор — обновить.
+			local folder = workspace:FindFirstChild("Bosses")
+			local boss = folder and folder:FindFirstChild(`Boss_{BOSSES[bossIndex]}`) :: Model?
+			local body = boss and boss.PrimaryPart
+			if body then
+				local look = body.CFrame.LookVector * Vector3.new(1, 0, 1)
+				local front = if look.Magnitude > 1e-3 then look.Unit else Vector3.zAxis
+				-- Повтор C — дальний план (видно игрока и метки атак).
+				wide = not wide
+				local far = if wide then 1 else 0
+				local eye = body.Position + front * (20 + far * 16) + front:Cross(Vector3.yAxis) * (9 + far * 6) + Vector3.new(0, 6 + far * 12, 0)
+				active = CFrame.lookAt(eye, body.Position) * CFrame.Angles(0, math.rad(-14), 0)
+			end
 		end
 	end)
 

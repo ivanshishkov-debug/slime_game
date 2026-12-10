@@ -191,26 +191,57 @@ local barLag: Frame
 local barPhase: TextLabel
 local barValue: TextLabel
 
+-- Фраза босса: одна строка-субтитр под полосой (новая заменяет старую), а не стопка тостов.
+local subtitle: TextLabel
+local subtitleId = 0
+local function say(text: string)
+	subtitleId += 1
+	local id = subtitleId
+	subtitle.Text = text
+	subtitle.TextTransparency = 0
+	local stroke = subtitle:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		stroke.Transparency = 0
+	end
+	subtitle.Visible = true
+	Theme.pop(subtitle, 0.8)
+	task.delay(2.6, function()
+		if subtitleId == id then
+			TweenService:Create(subtitle, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
+			if stroke then
+				TweenService:Create(stroke, TweenInfo.new(0.4), { Transparency = 1 }):Play()
+			end
+		end
+	end)
+end
+
 local function buildBar()
 	bar = Theme.panel(gui, C.panel, {
 		Name = "BossBar",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 62),
-		Size = UDim2.fromOffset(560, 84),
+		Position = UDim2.new(0.5, 0, 0, 10),
+		Size = UDim2.fromOffset(460, 58),
+		Visible = false,
+	})
+	subtitle = Theme.outlinedLabel(gui, "", 22, {
+		Name = "BossLine",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 76),
+		Size = UDim2.fromOffset(700, 30),
 		Visible = false,
 	})
 	local stripe = Instance.new("Frame")
 	stripe.Name = "Stripe"
 	stripe.BackgroundColor3 = C.red
 	stripe.BorderSizePixel = 0
-	stripe.Size = UDim2.new(1, -24, 0, 6)
-	stripe.Position = UDim2.fromOffset(12, 6)
+	stripe.Size = UDim2.new(1, -24, 0, 4)
+	stripe.Position = UDim2.fromOffset(12, 5)
 	Theme.corner(stripe, 3)
 	stripe.Parent = bar
-	barName = Theme.label(bar, "", 22, { FontFace = Theme.FONT_HEAVY, Position = UDim2.fromOffset(16, 14), Size = UDim2.new(0.6, 0, 0, 26), TextXAlignment = Enum.TextXAlignment.Left })
-	barTitle = Theme.label(bar, "", 12, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 14), Size = UDim2.new(0.4, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.muted })
-	barPhase = Theme.label(bar, "", 12, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 28), Size = UDim2.new(0.4, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Right, FontFace = Theme.FONT_BODY_HEAVY, TextColor3 = Theme.deep(C.red) })
-	local track = Theme.panel(bar, C.ink, { Name = "Track", Position = UDim2.fromOffset(16, 46), Size = UDim2.new(1, -32, 0, 26) })
+	barName = Theme.label(bar, "", 18, { FontFace = Theme.FONT_HEAVY, Position = UDim2.fromOffset(14, 12), Size = UDim2.new(0.65, 0, 0, 20), TextXAlignment = Enum.TextXAlignment.Left })
+	barTitle = Theme.label(bar, "", 12, { Visible = false })
+	barPhase = Theme.label(bar, "", 12, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 15), Size = UDim2.new(0.35, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Right, FontFace = Theme.FONT_BODY_HEAVY, TextColor3 = Theme.deep(C.red) })
+	local track = Theme.panel(bar, C.ink, { Name = "Track", Position = UDim2.fromOffset(14, 34), Size = UDim2.new(1, -28, 0, 16) })
 	barLag = Instance.new("Frame")
 	barLag.Name = "Lag"
 	barLag.BorderSizePixel = 0
@@ -237,12 +268,12 @@ local function buildBar()
 	shine.ZIndex = 3
 	Theme.corner(shine, 4)
 	shine.Parent = barFill
-	barValue = Theme.label(track, "", 13, { FontFace = Theme.FONT_HEAVY, ZIndex = 5, TextColor3 = C.white })
+	barValue = Theme.label(track, "", 11, { FontFace = Theme.FONT_HEAVY, ZIndex = 5, TextColor3 = C.white })
 	local valueOutline = Instance.new("UIStroke")
 	valueOutline.Color = C.ink
 	valueOutline.Thickness = 1.5
 	valueOutline.Parent = barValue
-	barShield = Theme.label(track, "SHIELDED · DRAIN THE CORES", 13, { FontFace = Theme.FONT_HEAVY, ZIndex = 6, Visible = false, TextColor3 = C.white })
+	barShield = Theme.label(track, "SHIELDED · DRAIN THE CORES", 11, { FontFace = Theme.FONT_HEAVY, ZIndex = 6, Visible = false, TextColor3 = C.white })
 	local outline = Instance.new("UIStroke")
 	outline.Color = C.ink
 	outline.Thickness = 1.5
@@ -338,6 +369,7 @@ local function onCombatEvent(kind: string, ...: any)
 		barPhase.Text = ""
 		bar.Visible = true
 		Theme.pop(bar, 0.85)
+		player:SetAttribute("InCombat", true)
 		AudioManager.sting("boss_intro")
 		AudioManager.pushMusic("boss")
 		shake(0.4, 0.6)
@@ -345,6 +377,7 @@ local function onCombatEvent(kind: string, ...: any)
 		if args[1] == activeBoss or activeBoss == nil then
 			activeBoss = args[1]
 			bar.Visible = true
+			player:SetAttribute("InCombat", true)
 			local hp, maxHp, phase, shielded = args[2] :: number, args[3] :: number, args[4], args[5] == true
 			local fraction = math.clamp(hp / math.max(maxHp, 1), 0, 1)
 			local size = UDim2.new(fraction, -6 * fraction, 1, -6)
@@ -360,11 +393,12 @@ local function onCombatEvent(kind: string, ...: any)
 			end
 		end
 	elseif kind == "bossLine" then
-		HudController:Toast("info", tostring(args[2]))
+		say(tostring(args[2]))
 	elseif kind == "bossEnd" then
 		if args[1] == activeBoss then
 			activeBoss = nil
 			bar.Visible = false
+			player:SetAttribute("InCombat", false)
 			AudioManager.popMusic("boss")
 			if args[2] == "reset" then
 				HudController:Toast("info", "The guardian lost interest and went back to sleep.")

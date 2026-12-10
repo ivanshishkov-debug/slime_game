@@ -29,7 +29,7 @@ local BINDINGS: { [string]: Binding } = {
 	Capture = { inputs = { Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2 }, touchTitle = "Bubble" },
 	-- G — выпустить без ПКМ (при свободном курсоре ПКМ вращает камеру).
 	Release = { inputs = { Enum.UserInputType.MouseButton2, Enum.KeyCode.G, Enum.KeyCode.ButtonL2 }, touchTitle = "Release" },
-	-- Q — сумка для слаймов: выбрать слайма (повторно — следующий) (WandController).
+	-- Q — сумка для слаймов: выбрать слайма (повторно — следующий) (WandController). В бою с боссом Q — рывок.
 	BagSlot = { inputs = { Enum.KeyCode.Q, Enum.KeyCode.DPadUp } },
 	Sprint = { inputs = { Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3 }, touchTitle = "Sprint" },
 	NextSlot = { inputs = { Enum.KeyCode.ButtonR1 } },
@@ -39,6 +39,9 @@ local BINDINGS: { [string]: Binding } = {
 	-- PvE: зажать — пылесос высасывает здоровье ближайшего противника перед тобой (DrainController).
 	-- ЛКМ / RT по противнику в прицеле делает то же самое.
 	Attack = { inputs = { Enum.KeyCode.F, Enum.KeyCode.ButtonX }, touchTitle = "Drain" },
+	-- Бой с боссом (BossFightController): рывок-уворот и бросок подобранного снаряда обратно в босса.
+	Dash = { inputs = { Enum.KeyCode.Q, Enum.KeyCode.ButtonB }, touchTitle = "Dash" },
+	Throw = { inputs = { Enum.KeyCode.E, Enum.KeyCode.DPadUp }, touchTitle = "Throw" },
 }
 
 local SLOT_KEYS: { Enum.KeyCode } = {
@@ -77,7 +80,7 @@ local function setHeld(action: string, state: Enum.UserInputState)
 end
 
 -- Тач-кнопки ContextActionService в стиле Jelly Pop: цветной круг, тёмный контур, белый текст с обводкой.
-local TOUCH_ACCENTS = { Bubble = Theme.COLORS.green, Release = Theme.COLORS.purple, Sprint = Theme.COLORS.yellow, Drain = Color3.fromHex("FF5C8A") }
+local TOUCH_ACCENTS = { Bubble = Theme.COLORS.green, Release = Theme.COLORS.purple, Sprint = Theme.COLORS.yellow, Drain = Color3.fromHex("FF5C8A"), Dash = Theme.COLORS.blue, Throw = Theme.COLORS.yellow }
 local function styleTouchButton(actionName: string, title: string)
 	local button = ContextActionService:GetButton(actionName)
 	if button == nil then

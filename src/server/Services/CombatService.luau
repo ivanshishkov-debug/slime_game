@@ -20,6 +20,7 @@ local Shared = ReplicatedStorage.Shared
 local Combat = require(Shared.Config.Combat)
 local Net = require(Shared.Net)
 local Guard = require(Shared.Util.Guard)
+local Vacuums = require(Shared.Config.Vacuums)
 
 local DataService = require(script.Parent.DataService)
 local MapService = require(script.Parent.MapService)
@@ -34,6 +35,8 @@ export type Target = {
 	radius: number,
 	drain: (player: Player, amount: number, at: Vector3) -> (),
 	shielded: (() -> string?)?, -- текст, если урон сейчас не проходит (щит)
+	-- Боссы: урон растёт с силой пылесоса; ниже minPower поток слабый (×weakFactor) и игрок получает подсказку.
+	minPower: number?,
 }
 
 type Drain = { target: string, lastNotice: number }
@@ -47,6 +50,8 @@ local drains: { [Player]: Drain } = {}
 local hp: { [Player]: number } = {}
 local lastHitAt: { [Player]: number } = {}
 local invulnerableUntil: { [Player]: number } = {}
+local dashAt: { [Player]: number } = {} -- рывок-уворот (Remote Dash)
+local powerUntil: { [Player]: number } = {} -- после идеального уворота поток сильнее
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 rayParams.IgnoreWater = true
@@ -177,9 +182,22 @@ function CombatService.StartDrain(_self, player: Player, targetId: string?)
 	onDrain(player, targetId)
 end
 
-local function multiplier(player: Player): number
+local function multiplier(player: Player, target: Target): (number, boolean)
 	local data = DataService:Get(player)
-	return if data and data.upgrades.kiln_nozzle then D.nozzleMultiplier else 1
+	local k = if data and data.upgrades.kiln_nozzle then D.nozzleMultiplier else 1
+	if os.clock() < (powerUntil[player] or 0) then
+		k *= P.dodgePower
+	end
+	local weak = false
+	if target.minPower and data then
+		local power = Vacuums.get(data.vacuums and data.vacuums.equipped).power
+		k *= 1 + D.bossPowerBonus * (power - 1)
+		if power < target.minPower then
+			k *= D.weakFactor
+			weak = true
+		end
+	end
+	return k, weak
 end
 
 local function step(dt: number)
@@ -203,7 +221,15 @@ local function step(dt: number)
 			end
 			continue
 		end
-		target.drain(player, D.dps * dt * multiplier(player), at)
+		local k, weak = multiplier(player, target)
+		if weak then
+			local now = os.clock()
+			if now - d.lastNotice > 5 then
+				d.lastNotice = now
+				Net.fireClient("CombatEvent", player, "bossLine", d.target, "Your vacuum is too weak! Barely a scratch...")
+			end
+		end
+		target.drain(player, D.dps * dt * k, at)
 	end
 end
 
@@ -227,6 +253,14 @@ end
 function CombatService.HitPlayer(_self, player: Player, from: Vector3, damage: number, knockback: number, source: string, safePoint: Vector3?)
 	local now = os.clock()
 	if now < (invulnerableUntil[player] or 0) or not alive(player) then
+		return
+	end
+	-- Рывок в последний миг: удар проходит мимо — идеальный уворот, поток на время сильнее.
+	if now - (dashAt[player] or -math.huge) < P.dashInvulnerable then
+		dashAt[player] = -math.huge
+		invulnerableUntil[player] = now + 0.6
+		powerUntil[player] = now + P.dodgeBuff
+		Net.fireClient("CombatEvent", player, "dodge", P.dodgeBuff)
 		return
 	end
 	local root = rootOf(player)
@@ -270,6 +304,12 @@ function CombatService.Start(_self)
 		return value == nil or (Guard.string(value, 64) and string.match(value :: string, "^[%w_]+$") ~= nil)
 	end
 	Net.onServerEvent("Drain", { isTarget }, { perSecond = 12, burst = 12 }, onDrain)
+	Net.onServerEvent("Dash", {}, { perSecond = 2, burst = 2 }, function(player: Player)
+		local now = os.clock()
+		if now - (dashAt[player] or -math.huge) >= P.dashCooldown and alive(player) then
+			dashAt[player] = now
+		end
+	end)
 
 	local function onPlayer(player: Player)
 		player:SetAttribute("VigorMax", P.maxHp)
@@ -310,6 +350,8 @@ function CombatService.Start(_self)
 		hp[player] = nil
 		lastHitAt[player] = nil
 		invulnerableUntil[player] = nil
+		dashAt[player] = nil
+		powerUntil[player] = nil
 	end)
 end
 
