@@ -44,7 +44,7 @@ local camera = workspace.CurrentCamera
 local activeSlot = 1
 local holdTarget: Instance? = nil
 local holdTime = 0
-local suction = { active = false, target = nil :: Instance?, catchable = false, progress = 0, auto = false, full = false }
+local suction = { active = false, target = nil :: Instance?, catchable = false, progress = 0, auto = false, full = false, drain = false }
 
 local function capacity(): number
 	local data = DataController:Get()
@@ -180,7 +180,24 @@ local function progressOn(target: Instance, dt: number)
 	end
 end
 
+-- PvE: пока DrainController высасывает цель, пылесос работает на неё (тот же луч и звук), захват не идёт.
+local drainTarget: Instance? = nil
+
 local function updateCapture(dt: number)
+	if drainTarget and drainTarget.Parent and hasVacuum() then
+		autoTarget = nil
+		holdTarget = nil
+		holdTime = 0
+		suction.active = true
+		suction.auto = false
+		suction.full = false
+		suction.target = drainTarget
+		suction.catchable = true
+		suction.drain = true
+		suction.progress = 0.75
+		return
+	end
+	suction.drain = false
 	local held = InputController:IsHeld("Capture") and hasVacuum()
 	if held then
 		-- Ручной режим главнее автоматического.
@@ -287,6 +304,10 @@ end
 
 function WandController.GetSuction(_self): any
 	return suction
+end
+
+function WandController.SetDrainTarget(_self, target: Instance?)
+	drainTarget = target
 end
 
 function WandController.IsAuto(_self): boolean

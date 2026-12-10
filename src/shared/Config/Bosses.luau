@@ -1,9 +1,9 @@
 --!strict
 --[[
 	Боссы и мини-боссы (PROMPT 03). Дизайн и тактика: SlimeWorld/03_WORLD/BOSSES.md.
-	Урон боссу — тем, что игрок выстреливает из пылесоса (ПКМ): предмет или Меллоу, попавший в босса (CombatService).
+	Урон боссу — высасывание: игрок зажимает атаку рядом с боссом, пылесос тянет из него здоровье (CombatService, PROMPT 04).
 	Атаки видны заранее: на земле загорается метка (круг / линия / кольцо), через telegraph секунд — удар.
-	Удар по игроку: отбрасывание и «оглушение»; после KO_HITS ударов подряд игрока выносит к входу арены (без смерти).
+	Удар по игроку: урон по здоровью (Config/Combat) и отбрасывание; на нуле — нокаут: игрока выносит к входу арены (без смерти и потерь).
 
 	Фазы — по доле здоровья (from: 1 → 0). В фазе — набор атак (по кругу со случайностью) и темп.
 	shieldCores > 0 — на входе в фазу босс закрывается щитом, пока игроки не разобьют ядра вокруг арены.
@@ -28,6 +28,7 @@ export type BossDef = {
 	kind: string, -- "mini" | "boss"
 	zone: string,
 	area: string, -- Config/WorldAreas: арена
+	access: string, -- как дойти обычным путём (Атлас, BOSSES.md)
 	arenaRadius: number,
 	summon: string, -- "auto" — просыпается, когда игрок входит в арену; "altar" — по алтарю
 	hp: number,
@@ -51,9 +52,10 @@ local list: { BossDef } = {
 		kind = "mini",
 		zone = "mossmeadow",
 		area = "bramble_hollow",
+		access = "Mossmeadow, west woods: walk into the thorn ring of Bramble Hollow to wake it.",
 		arenaRadius = 34,
 		summon = "auto",
-		hp = 36,
+		hp = 220,
 		hpPerExtraPlayer = 0.6,
 		size = 9,
 		colors = { body = Color3.fromHex("7A8F4A"), accent = Color3.fromHex("5E4A32"), eye = Color3.fromHex("2A1E14"), glow = Color3.fromHex("D7F27A") },
@@ -87,9 +89,10 @@ local list: { BossDef } = {
 		kind = "mini",
 		zone = "gloomwood",
 		area = "whisperbog",
+		access = "Gloomwood gate, then west through the vine curtain into Whisperbog. Wakes when you come close.",
 		arenaRadius = 30,
 		summon = "auto",
-		hp = 60,
+		hp = 300,
 		hpPerExtraPlayer = 0.6,
 		size = 10,
 		colors = { body = Color3.fromHex("6A5AA8"), accent = Color3.fromHex("9FE8B8"), eye = Color3.fromHex("FFE38A"), glow = Color3.fromHex("9FFFD0") },
@@ -122,9 +125,10 @@ local list: { BossDef } = {
 		kind = "boss",
 		zone = "gloomwood",
 		area = "matriarch_hollow",
+		access = "Gloomwood, far south past the Elder Roots: Lantern Hollow. Beat Mirebell first, then use the altar.",
 		arenaRadius = 40,
 		summon = "altar",
-		hp = 140,
+		hp = 620,
 		hpPerExtraPlayer = 0.7,
 		size = 16,
 		colors = { body = Color3.fromHex("B9A8FF"), accent = Color3.fromHex("FFD58A"), eye = Color3.fromHex("2C2247"), glow = Color3.fromHex("FFE7B8") },
@@ -161,9 +165,10 @@ local list: { BossDef } = {
 		kind = "mini",
 		zone = "ember",
 		area = "obsidian_shelf",
+		access = "Ember Reach gate, then south under the obsidian arch onto the Obsidian Shelf. Wakes when you come close.",
 		arenaRadius = 30,
 		summon = "auto",
-		hp = 80,
+		hp = 360,
 		hpPerExtraPlayer = 0.6,
 		size = 10,
 		colors = { body = Color3.fromHex("4A3A36"), accent = Color3.fromHex("FF7A2A"), eye = Color3.fromHex("FFD36B"), glow = Color3.fromHex("FF8A3D") },
@@ -198,9 +203,10 @@ local list: { BossDef } = {
 		kind = "boss",
 		zone = "ember",
 		area = "kiln_crown",
+		access = "Ember Reach, north pass. Beat Slagback for the Kiln Key, light 3 Kiln Seals, the gate opens; use the altar.",
 		arenaRadius = 30,
 		summon = "altar",
-		hp = 200,
+		hp = 820,
 		hpPerExtraPlayer = 0.7,
 		size = 18,
 		colors = { body = Color3.fromHex("A8552E"), accent = Color3.fromHex("FFB347"), eye = Color3.fromHex("2B140C"), glow = Color3.fromHex("FFC266") },
@@ -241,11 +247,8 @@ return table.freeze({
 	list = table.freeze(list),
 	byId = table.freeze(byId),
 	-- Урон по боссу от выстрела: Меллоу тяжелее предмета.
-	DAMAGE = table.freeze({ creature = 4, item = 2 }),
-	CORE_HITS = 2, -- попаданий на одно ядро щита
-	KO_HITS = 3, -- ударов за KO_WINDOW секунд → игрока выносит к входу
-	KO_WINDOW = 12,
-	DAZE_SECONDS = 1.2,
+	CORE_HP = 40, -- здоровье одного ядра щита (высасывается так же, как босс)
+	HIT_DAMAGE = table.freeze({ slam = 30, ring = 22, rain = 18, charge = 32 }), -- урон атак по здоровью игрока (из 100)
 	LEASH = 1.6, -- босс не уходит дальше arenaRadius * LEASH от центра
 	DISENGAGE = 25, -- секунд без игроков на арене → босс восстанавливается и засыпает
 })

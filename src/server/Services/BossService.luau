@@ -5,7 +5,7 @@
 	Жизненный цикл: спит на арене → просыпается (auto — игрок вошёл в арену; altar — у алтаря, с условием) →
 	  бой по фазам → победа (награды участникам, отметка в data.exploration.bosses) → пропадает до respawn.
 	  Нет игроков на арене DISENGAGE секунд — восстанавливает здоровье и засыпает.
-	Урон: выстрелы игроков (CombatService-цель «boss_<id>»), в фазе щита — только по ядрам (CORE_HITS каждое).
+	Урон: высасывание (CombatService-цель «boss_<id>»), в фазе щита — только ядра (CORE_HP каждое).
 	Атаки: сервер выбирает следующую атаку фазы, шлёт клиентам CombatFx("tele", …) с формой и временем,
 	  через telegraph секунд проверяет, кого задело (CombatService:HitPlayer, при нокауте — к входу арены).
 	  slam — круг вокруг босса (прыжок не спасает); ring — расходящееся кольцо (перепрыгнуть);
@@ -20,7 +20,6 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage.Shared
 local Bosses = require(Shared.Config.Bosses)
 local WorldAreas = require(Shared.Config.WorldAreas)
-local Zones = require(Shared.Config.Zones)
 local Loot = require(Shared.Logic.Loot)
 local Net = require(Shared.Net)
 
@@ -29,7 +28,6 @@ local MapService = require(script.Parent.MapService)
 local CombatService = require(script.Parent.CombatService)
 local RewardService = require(script.Parent.RewardService)
 local HostileService = require(script.Parent.HostileService)
-local ItemService = require(script.Parent.ItemService)
 
 type Fight = {
 	def: Bosses.BossDef,
@@ -47,11 +45,10 @@ type Fight = {
 	nextAttackAt: number,
 	attackCursor: number,
 	busyUntil: number,
-	cores: { [string]: { part: BasePart, hits: number } },
+	cores: { [string]: { part: BasePart, hp: number } },
 	damage: { [Player]: number },
 	lastPresence: number,
 	respawnAt: number,
-	ammoAt: number,
 	bob: number,
 	altar: BasePart?,
 }
@@ -265,21 +262,25 @@ local function spawnCores(fight: Fight, count: number)
 		light.Parent = core
 		core.Parent = fight.model
 		local coreId = `core_{fight.def.id}_{i}`
-		fight.cores[coreId] = { part = core, hits = 0 }
+		fight.cores[coreId] = { part = core, hp = Bosses.CORE_HP }
+		core:SetAttribute("Hp", Bosses.CORE_HP)
+		core:SetAttribute("MaxHp", Bosses.CORE_HP)
 		CombatService:AddTarget(coreId, {
+			model = core,
 			radius = 3.5,
 			position = function()
 				return if core.Parent then core.Position else nil
 			end,
-			onHit = function(player)
+			drain = function(player, amount)
 				local entry = fight.cores[coreId]
 				if entry == nil then
 					return
 				end
-				fight.damage[player] = (fight.damage[player] or 0) + 1
-				entry.hits += 1
-				core.Transparency = 0.15 + entry.hits * 0.3
-				if entry.hits >= Bosses.CORE_HITS then
+				fight.damage[player] = (fight.damage[player] or 0) + amount
+				entry.hp = math.max(entry.hp - amount, 0)
+				core:SetAttribute("Hp", math.ceil(entry.hp))
+				core.Transparency = 0.15 + (1 - entry.hp / Bosses.CORE_HP) * 0.6
+				if entry.hp <= 0 then
 					CombatService:RemoveTarget(coreId)
 					fight.cores[coreId] = nil
 					Net.fireAllClients("CombatFx", "shatter", core.Position, fight.def.colors.glow)
@@ -322,7 +323,6 @@ local function wake(fight: Fight)
 	fight.damage = {}
 	fight.attackCursor = 0
 	fight.lastPresence = os.clock()
-	fight.ammoAt = 0
 	broadcast(fight, "boss", fight.def.id, fight.def.displayName, fight.def.title, fight.maxHp, fight.def.kind)
 	broadcast(fight, "bossLine", fight.def.id, fight.def.intro)
 	enterPhase(fight, 1)
@@ -373,8 +373,7 @@ local function damageBoss(fight: Fight, player: Player, amount: number)
 		return
 	end
 	if next(fight.cores) ~= nil then
-		Net.fireClient("CombatEvent", player, "bossLine", fight.def.id, "Shielded! Hit the glowing cores first.")
-		return
+		return -- щит: CombatService сам подсказывает игроку
 	end
 	fight.damage[player] = (fight.damage[player] or 0) + amount
 	fight.hp = math.max(fight.hp - amount, 0)
@@ -403,8 +402,8 @@ local function telegraph(fight: Fight, shape: string, a: any, b: any, duration: 
 	end
 end
 
-local function hitPlayer(fight: Fight, player: Player, from: Vector3, strength: number)
-	CombatService:HitPlayer(player, from, strength, fight.def.id, fight.safePoint)
+local function hitPlayer(fight: Fight, player: Player, from: Vector3, strength: number, kind: string)
+	CombatService:HitPlayer(player, from, Bosses.HIT_DAMAGE[kind] or 20, strength, fight.def.id, fight.safePoint)
 end
 
 local function attack(fight: Fight, name: string)
@@ -426,7 +425,7 @@ local function attack(fight: Fight, name: string)
 			end
 			Net.fireAllClients("CombatFx", "slam", center, radius, def.colors.glow)
 			for _, player in playersNear(center, radius) do
-				hitPlayer(fight, player, center, 70)
+				hitPlayer(fight, player, center, 70, "slam")
 			end
 		end)
 	elseif a.kind == "ring" then
@@ -446,7 +445,7 @@ local function attack(fight: Fight, name: string)
 					local root = rootOf(player)
 					if root and not hitOnce[player] and math.abs(flatDistance(root.Position, center) - r) < 2.5 and grounded(root, fight.floorY) then
 						hitOnce[player] = true
-						hitPlayer(fight, player, center, 55)
+						hitPlayer(fight, player, center, 55, "ring")
 					end
 				end
 				task.wait(0.05)
@@ -470,7 +469,7 @@ local function attack(fight: Fight, name: string)
 			for _, spot in spots do
 				Net.fireAllClients("CombatFx", "drop", spot, radius, def.colors.glow)
 				for _, player in playersNear(spot, radius) do
-					hitPlayer(fight, player, spot, 45)
+					hitPlayer(fight, player, spot, 45, "rain")
 				end
 			end
 		end)
@@ -502,7 +501,7 @@ local function attack(fight: Fight, name: string)
 					local root = rootOf(player)
 					if root and not hitOnce[player] and flatDistance(root.Position, fight.position) < def.size * 0.5 + width * 0.3 then
 						hitOnce[player] = true
-						hitPlayer(fight, player, fight.position, 80)
+						hitPlayer(fight, player, fight.position, 80, "charge")
 					end
 				end
 				task.wait(1 / 30)
@@ -514,19 +513,6 @@ local function attack(fight: Fight, name: string)
 end
 
 -- ===== Цикл =====
-
-local function spawnAmmo(fight: Fight)
-	local foods = (Zones[fight.def.zone] or {}).foods or {}
-	if #foods == 0 then
-		return
-	end
-	for _ = 1, 2 do
-		local angle = random:NextNumber(0, math.pi * 2)
-		local r = random:NextNumber(fight.def.arenaRadius * 0.4, fight.def.arenaRadius * 0.9)
-		local x, z = fight.center.X + math.cos(angle) * r, fight.center.Z + math.sin(angle) * r
-		ItemService:Spawn(foods[random:NextInteger(1, #foods)], CFrame.new(x, MapService:GroundAt(x, z) + 3, z), { zoneId = fight.def.zone })
-	end
-end
 
 local function update(fight: Fight, dt: number)
 	local now = os.clock()
@@ -554,10 +540,6 @@ local function update(fight: Fight, dt: number)
 	elseif now - fight.lastPresence > Bosses.DISENGAGE then
 		sleep(fight)
 		return
-	end
-	if now >= fight.ammoAt then
-		fight.ammoAt = now + 7
-		spawnAmmo(fight)
 	end
 	local nearest: BasePart? = nil
 	local best = math.huge
@@ -680,7 +662,6 @@ function BossService.Start(_self)
 			damage = {},
 			lastPresence = 0,
 			respawnAt = 0,
-			ammoAt = 0,
 			bob = random:NextNumber(0, 10),
 		}
 		fights[def.id] = fight
@@ -690,12 +671,16 @@ function BossService.Start(_self)
 			buildAltar(fight)
 		end
 		CombatService:AddTarget(`boss_{def.id}`, {
+			model = model,
 			radius = def.size * 0.55,
 			position = function()
 				return if fight.state == "fighting" then fight.body.Position else nil
 			end,
-			onHit = function(player, _kind, damage)
-				damageBoss(fight, player, damage)
+			drain = function(player, amount)
+				damageBoss(fight, player, amount)
+			end,
+			shielded = function()
+				return if next(fight.cores) ~= nil then "Shielded! Drain the glowing cores first." else nil
 			end,
 		})
 	end
@@ -739,6 +724,79 @@ end
 
 function BossService.GetFight(_self, id: string): any
 	return fights[id]
+end
+
+-- ===== Boss Lab (DevBossService: только Studio и разработчики) =====
+
+-- Сбросить бой: босс засыпает с полным здоровьем (или возвращается, если был побеждён).
+function BossService.Reset(_self, id: string): boolean
+	local fight = fights[id]
+	if fight == nil then
+		return false
+	end
+	if fight.state == "gone" then
+		fight.state = "asleep"
+		setVisible(fight, true)
+	elseif fight.state == "fighting" then
+		sleep(fight)
+	end
+	fight.position = Vector3.new(fight.center.X, fight.floorY, fight.center.Z)
+	fight.goal = fight.position
+	fight.respawnAt = 0
+	return true
+end
+
+-- Установить долю здоровья (0..1) — проверить фазы; щит снимается.
+function BossService.SetHpFraction(_self, id: string, fraction: number): boolean
+	local fight = fights[id]
+	if fight == nil or fight.state ~= "fighting" then
+		return false
+	end
+	clearCores(fight)
+	fight.hp = math.clamp(fraction, 0.01, 1) * fight.maxHp
+	local index = Loot.phaseIndex(fight.def.phases, fight.hp / fight.maxHp)
+	if index ~= fight.phase then
+		enterPhase(fight, index)
+	else
+		sendHp(fight)
+	end
+	return true
+end
+
+-- Выполнить атаку по имени (или следующую по кругу) — проверить метку и урон.
+function BossService.ForceAttack(_self, id: string, name: string?): string?
+	local fight = fights[id]
+	if fight == nil or fight.state ~= "fighting" then
+		return nil
+	end
+	local chosen = name
+	if chosen == nil or fight.def.attacks[chosen] == nil then
+		local names = {}
+		for attackName in fight.def.attacks do
+			table.insert(names, attackName)
+		end
+		table.sort(names)
+		fight.attackCursor = (fight.attackCursor % #names) + 1
+		chosen = names[fight.attackCursor]
+	end
+	fight.busyUntil = 0
+	attack(fight, chosen :: string)
+	fight.nextAttackAt = os.clock() + 3
+	return chosen
+end
+
+-- Точка входа в арену (куда ведёт «Show the way» и телепорт Boss Lab).
+function BossService.EntryPoint(_self, id: string): Vector3?
+	local fight = fights[id]
+	return fight and fight.safePoint
+end
+
+function BossService.State(_self, id: string): (string?, number?, number?)
+	local fight = fights[id]
+	if fight == nil then
+		return nil
+	end
+	return fight.state, fight.hp, fight.maxHp
 end
 
 return BossService

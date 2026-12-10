@@ -14,8 +14,8 @@ local Upgrades: { [string]: Types.UpgradeDef } = {
 	puffer_pack = { id = "puffer_pack", displayName = "Puffer Pack", category = "Gear", cost = 800, perCorral = false, description = "Hold jump in the air to glide" },
 	-- Снаряжение за материалы исследования (PROMPT 03, Config/Materials).
 	seeker_lens = { id = "seeker_lens", displayName = "Seeker Lens", category = "Gear", cost = 600, materials = { glimmer_ore = 4 }, perCorral = false, description = "Reveals veiled chests and pings unopened chests nearby" },
-	thistle_guard = { id = "thistle_guard", displayName = "Thistle Guard", category = "Gear", cost = 900, materials = { thistle_heart = 1, glimmer_ore = 3 }, perCorral = false, description = "Bark padding: half knockback, shrug off one more hit" },
-	kiln_nozzle = { id = "kiln_nozzle", displayName = "Kiln Nozzle", category = "Gear", cost = 3000, materials = { slag_core = 1, ancient_gear = 2 }, perCorral = false, description = "Fired-clay nozzle: shots hit bosses 50% harder and stun longer" },
+	thistle_guard = { id = "thistle_guard", displayName = "Thistle Guard", category = "Gear", cost = 900, materials = { thistle_heart = 1, glimmer_ore = 3 }, perCorral = false, description = "Bark padding: take 35% less damage and half the knockback" },
+	kiln_nozzle = { id = "kiln_nozzle", displayName = "Kiln Nozzle", category = "Gear", cost = 3000, materials = { slag_core = 1, ancient_gear = 2 }, perCorral = false, description = "Fired-clay nozzle: drain foes and bosses 40% faster" },
 
 	gate_gloomwood = { id = "gate_gloomwood", displayName = "Gloomwood Gate", category = "Zone", cost = 1500, perCorral = false, description = "Open the gate to the purple Gloomwood valley", requires = { caughtSpecies = 3, vacuum = "aether" }, unlocksZone = "gloomwood" },
 	gate_ember = { id = "gate_ember", displayName = "Ember Reach Gate", category = "Zone", cost = 4000, perCorral = false, description = "Open the eastern pass to the volcanic Ember Reach", requires = { caughtSpecies = 4, upgrades = { "gate_gloomwood" }, vacuum = "nova" }, unlocksZone = "ember" },

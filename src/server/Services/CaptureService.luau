@@ -128,11 +128,11 @@ local function onCapture(player: Player, targetId: string)
 		if creature.state == "Penned" then -- слаймы в загоне пылесосом не берутся (ни свои, ни чужие)
 			return
 		end
-		-- Агрессивный (Gnashling) берётся только оглушённым: сначала попасть в него выстрелом.
-		if creature.species.hostile and creature.state == "Wild" and creature.model:GetAttribute("Dazed") ~= true then
+		-- Агрессивных не ловят: их побеждают высасыванием здоровья (CombatService, PROMPT 04).
+		if creature.species.hostile and creature.state == "Wild" then
 			if now - (lastTooStrong[player] or -math.huge) > 2 then
 				lastTooStrong[player] = now
-				notify(player, "warning", "It bristles! Stun it first: shoot something at it (right click)")
+				notify(player, "warning", "It fights back! Hold attack to drain its health.")
 			end
 			return
 		end

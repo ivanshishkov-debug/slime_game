@@ -13,12 +13,15 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Exploration = require(Shared:WaitForChild("Config"):WaitForChild("Exploration"))
 local Materials = require(Shared:WaitForChild("Config"):WaitForChild("Materials"))
 local Bosses = require(Shared:WaitForChild("Config"):WaitForChild("Bosses"))
+local WorldAreas = require(Shared:WaitForChild("Config"):WaitForChild("WorldAreas"))
 
 local UI = script.Parent.Parent:WaitForChild("UI")
 local Theme = require(UI:WaitForChild("Theme"))
+local Icons = require(UI:WaitForChild("Icons"))
 local Widgets = require(UI:WaitForChild("Widgets"))
 local DataController = require(script.Parent.DataController)
 local AimController = require(script.Parent.AimController)
+local ExplorationController = require(script.Parent.ExplorationController)
 
 local C = Theme.COLORS
 local UNLOCK_REASON = "Atlas"
@@ -90,6 +93,40 @@ local function row(title: string, detail: string, done: boolean, color: Color3?)
 		TextWrapped = true,
 		TextColor3 = if done then Theme.deep(color or C.green) else C.muted,
 	})
+end
+
+-- Страж: имя, победы, как дойти и кнопка «Show way» (маркер с расстоянием до арены).
+local function guardianRow(def: any, wins: number)
+	local r = Theme.panel(list, if wins > 0 then C.card else C.panel, { Size = UDim2.new(1, -8, 0, 64), LayoutOrder = nextOrder() })
+	gem(r, def.colors.glow, true, 12)
+	Theme.label(r, if wins > 0 then `{def.displayName} · defeated ×{wins}` else def.displayName, 15, {
+		FontFace = Theme.FONT_HEAVY,
+		Position = UDim2.fromOffset(36, 6),
+		Size = UDim2.new(1, -150, 0, 20),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	})
+	Theme.label(r, def.access, 12, {
+		Position = UDim2.fromOffset(36, 26),
+		Size = UDim2.new(1, -150, 0, 34),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextWrapped = true,
+		TextColor3 = C.muted,
+	})
+	local go = Theme.button(r, "Show way", C.blue, {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -10, 0.5, 0),
+		Size = UDim2.fromOffset(110, 36),
+	})
+	go.TextSize = 14
+	go.Activated:Connect(function()
+		local area = WorldAreas.byId[def.area]
+		if area then
+			ExplorationController:SetWaypoint(area.center, def.displayName, def.colors.glow)
+			AtlasController:Close()
+		end
+	end)
 end
 
 local function summary(parts: { { string } })
@@ -172,7 +209,7 @@ local function renderZone(zone: string)
 		if def.zone == zone then
 			local record = ex.bosses[def.id]
 			local wins = if record then record.wins else 0
-			row(def.displayName, if wins > 0 then `Defeated ×{wins}` else def.title, wins > 0, def.colors.glow)
+			guardianRow(def, wins)
 		end
 	end
 
@@ -217,6 +254,28 @@ local function renderMaterials()
 	for _, def in Materials.list do
 		local count = wallet[def.id] or 0
 		row(`{def.displayName} × {count}`, def.description, count > 0, def.color)
+		-- Иконка материала (Figma → UI/Icons) поверх ромбика строки.
+		local last: any = nil
+		for _, child in list:GetChildren() do
+			if child:IsA("Frame") and (last == nil or child.LayoutOrder > last.LayoutOrder) then
+				last = child
+			end
+		end
+		if last and Icons.has(def.icon) then
+			local art = Instance.new("Frame")
+			art.BackgroundTransparency = 1
+			art.AnchorPoint = Vector2.new(0, 0.5)
+			art.Position = UDim2.new(0, 4, 0.5, 0)
+			art.Size = UDim2.fromOffset(28, 28)
+			art.ZIndex = 5
+			art.Parent = last
+			Icons.draw(art, def.icon)
+			for _, d in last:GetChildren() do
+				if d:IsA("Frame") and d.Rotation == 45 then
+					d.Visible = false
+				end
+			end
+		end
 	end
 	Theme.label(list, "Spend materials on Gear in the Shop: Seeker Lens, Thistle Guard, Kiln Nozzle.", 12, {
 		Size = UDim2.new(1, -8, 0, 34),

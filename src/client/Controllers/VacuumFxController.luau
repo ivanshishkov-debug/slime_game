@@ -45,6 +45,7 @@ local player = Players.LocalPlayer
 local random = Random.new()
 local FX_DISTANCE = 150
 local RED = Color3.fromHex("FF4A4A")
+local DRAIN_COLOR = Color3.fromHex("FF5C8A") -- поток «жизненной силы» при высасывании (PvE)
 
 type Rig = {
 	tool: Tool,
@@ -297,7 +298,7 @@ local function updateMine(dt: number, now: number)
 		return
 	end
 	local s = WandController:GetSuction()
-	local full = fullness() >= 1
+	local full = fullness() >= 1 and not s.drain -- высасывание здоровья (PvE) бак не заполняет
 	local active = s.active
 
 	-- Цель: атрибуты для анимации существа.
@@ -336,7 +337,7 @@ local function updateMine(dt: number, now: number)
 	CameraFxController:SetRumble(if active then 0.25 + s.progress * 0.45 + strainShake * 0.8 else 0)
 
 	-- Поток частиц и свет в насадке.
-	local flowColor = if resisting or full then RED else rig.glow
+	local flowColor = if s.drain then DRAIN_COLOR elseif resisting or full then RED else rig.glow
 	local particleScale = ClientSettings.particleScale()
 	inflowDust.Rate = if active and not full then 70 * particleScale else 0
 	inflowAir.Rate = if active and not full then 26 * particleScale else 0

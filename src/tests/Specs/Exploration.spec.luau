@@ -8,6 +8,7 @@ local WorldAreas = require(Config.WorldAreas)
 local Materials = require(Config.Materials)
 local Bosses = require(Config.Bosses)
 local Hostiles = require(Config.Hostiles)
+local Combat = require(Config.Combat)
 local Species = require(Config.Species)
 local Zones = require(Config.Zones)
 local VacuumSkins = require(Config.VacuumSkins)
@@ -174,9 +175,65 @@ return function(t)
 	local m, g, e = Hostiles.ZONES.mossmeadow, Hostiles.ZONES.gloomwood, Hostiles.ZONES.ember
 	t.check("hostiles: rarer in the first land", m.chance < g.chance and g.chance < e.chance and m.cap < g.cap and g.cap < e.cap)
 	t.check("hostiles: never spawn in your face", Hostiles.MIN_SPAWN_DISTANCE >= 40 and Hostiles.MAX_SPAWN_DISTANCE > Hostiles.MIN_SPAWN_DISTANCE)
-	t.check("hostiles: windup gives time to react", Hostiles.WINDUP >= 0.6)
-	local gnash = Species[Hostiles.SPECIES]
-	t.check("gnashling is hostile species", gnash ~= nil and gnash.hostile == true)
+	-- Каждый вид: есть в Species как агрессивный, свой стиль, честный замах, урон не ваншотит, время победы разумное.
+	local styles: { [string]: boolean } = {}
+	local hostileProblems: { string } = {}
+	for id, def in Hostiles.SPECIES do
+		local species = Species[id]
+		if species == nil or species.hostile ~= true then
+			table.insert(hostileProblems, `{id}: not a hostile species`)
+		end
+		styles[def.style] = true
+		if def.style ~= "dart" and def.windup < 0.6 then
+			table.insert(hostileProblems, `{id}: windup too short`)
+		end
+		if def.damage >= Combat.PLAYER.maxHp * 0.5 then
+			table.insert(hostileProblems, `{id}: hits too hard`)
+		end
+		local seconds = def.hp / Combat.DRAIN.dps
+		if seconds < 2 or seconds > 12 then
+			table.insert(hostileProblems, `{id}: {seconds}s to drain`)
+		end
+		if def.material and Materials.byId[def.material.id] == nil then
+			table.insert(hostileProblems, `{id}: unknown material`)
+		end
+	end
+	for zoneId, zone in Hostiles.ZONES do
+		for id in zone.mix do
+			if Hostiles.SPECIES[id] == nil then
+				table.insert(hostileProblems, `{zoneId}: unknown hostile {id}`)
+			end
+		end
+	end
+	t.check("hostiles: species consistent", #hostileProblems == 0, table.concat(hostileProblems, "; "))
+	t.check("hostiles: four different styles", styles.lunge and styles.slam and styles.dart and styles.spit or false)
+	-- Время победы: обычные быстро, мини-боссы дольше, боссы дольше всех.
+	local function drainSeconds(hp: number): number
+		return hp / Combat.DRAIN.dps
+	end
+	local slowestHostile = 0
+	for _, def in Hostiles.SPECIES do
+		slowestHostile = math.max(slowestHostile, drainSeconds(def.hp))
+	end
+	local fastestMini, slowestMini, fastestBoss = math.huge, 0, math.huge
+	for _, boss in Bosses.list do
+		local s = drainSeconds(boss.hp)
+		if boss.kind == "mini" then
+			fastestMini = math.min(fastestMini, s)
+			slowestMini = math.max(slowestMini, s)
+		else
+			fastestBoss = math.min(fastestBoss, s)
+		end
+	end
+	t.check("pve pacing: foes < minis < bosses", slowestHostile < fastestMini and slowestMini < fastestBoss and fastestBoss <= 120, `{slowestHostile} {fastestMini}-{slowestMini} {fastestBoss}`)
+	t.check("pve: boss hits never one-shot", (function()
+		for _, dmg in Bosses.HIT_DAMAGE do
+			if dmg >= Combat.PLAYER.maxHp * 0.5 then
+				return false
+			end
+		end
+		return true
+	end)())
 
 	-- Эксклюзивные скины не выпадают из капсул.
 	local leaked = false

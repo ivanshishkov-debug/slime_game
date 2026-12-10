@@ -23,14 +23,18 @@ local Exploration = require(Shared:WaitForChild("Config"):WaitForChild("Explorat
 local WorldAreas = require(Shared:WaitForChild("Config"):WaitForChild("WorldAreas"))
 local Materials = require(Shared:WaitForChild("Config"):WaitForChild("Materials"))
 local Bosses = require(Shared:WaitForChild("Config"):WaitForChild("Bosses"))
+local Species = require(Shared:WaitForChild("Config"):WaitForChild("Species"))
+local Rarity = require(Shared:WaitForChild("Config"):WaitForChild("Rarity"))
 
 local UI = script.Parent.Parent:WaitForChild("UI")
 local Theme = require(UI:WaitForChild("Theme"))
+local Icons = require(UI:WaitForChild("Icons"))
 local AudioManager = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioManager"))
 local DataController = require(script.Parent.DataController)
 local HudController = require(script.Parent.HudController)
 
 local C = Theme.COLORS
+local WHITE = Color3.new(1, 1, 1)
 local LENS_RANGE = 90
 local LENS_MAX = 3
 local LID_OPEN_ANGLE = math.rad(-108)
@@ -204,15 +208,39 @@ end
 
 -- ===== Окно наград =====
 
-local function kindColor(kind: string, id: string?): Color3
-	if kind == "material" and id and Materials.byId[id] then
-		return Materials.byId[id].color
-	elseif kind == "relic" and id and Exploration.relics[id] then
-		return Exploration.relics[id].color
-	elseif kind == "skin" then
-		return C.purple
+-- Иконка, подпись количества и бейдж награды (макет Figma «Screen/Reward Popup»).
+local function rewardLook(item: any): (string, string, string?, Color3?)
+	local amount = if item.amount then (if item.kind == "sparks" then `+{item.amount}` else `×{item.amount}`) else "×1"
+	if item.kind == "sparks" then
+		return "spark", amount, nil, nil
+	elseif item.kind == "material" and item.id and Materials.byId[item.id] then
+		local def = Materials.byId[item.id]
+		return if Icons.has(def.icon) then def.icon else "ore", amount, string.upper(def.rarity), Rarity.get(def.rarity).color
+	elseif item.kind == "relic" then
+		return "relic", amount, "RELIC", Color3.fromHex("5BD6B8")
+	elseif item.kind == "skin" then
+		return "capsule", amount, "SKIN", Color3.fromHex("FF86BD")
 	end
-	return C.yellow
+	return "chest", amount, nil, nil
+end
+
+local function rarityBadge(parent: Instance, text: string, color: Color3)
+	local badge = Instance.new("Frame")
+	badge.Name = "Badge"
+	badge.AnchorPoint = Vector2.new(0.5, 1)
+	badge.Position = UDim2.new(0.5, 0, 1, -8)
+	badge.Size = UDim2.fromOffset(0, 18)
+	badge.AutomaticSize = Enum.AutomaticSize.X
+	badge.BackgroundColor3 = color
+	badge.BorderSizePixel = 0
+	Theme.corner(badge, 9)
+	Theme.stroke(badge, 2)
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 8)
+	pad.PaddingRight = UDim.new(0, 8)
+	pad.Parent = badge
+	Theme.label(badge, text, 10, { FontFace = Theme.FONT_BODY_HEAVY, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X })
+	badge.Parent = parent
 end
 
 function ExplorationController.ShowRewards(_self, title: string, subtitle: string, given: { any }, accent: Color3)
@@ -220,54 +248,82 @@ function ExplorationController.ShowRewards(_self, title: string, subtitle: strin
 	if old then
 		old:Destroy()
 	end
-	local rows = math.max(#given, 1)
+	local perRow = math.clamp(#given, 1, 4)
+	local rows = math.max(math.ceil(#given / 4), 1)
+	local cardW, cardH, gap = 100, 128, 10
+	local width = math.max(perRow * cardW + (perRow - 1) * gap + 48, 340)
 	local card = Theme.panel(gui, C.panel, {
 		Name = "Rewards",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.45),
-		Size = UDim2.fromOffset(340, 118 + rows * 36),
+		Size = UDim2.fromOffset(width, 104 + rows * (cardH + gap) + 64),
+		ClipsDescendants = true,
 	})
-	local band = Instance.new("Frame")
-	band.BackgroundColor3 = accent
-	band.BorderSizePixel = 0
-	band.Size = UDim2.new(1, 0, 0, 8)
-	Theme.corner(band, 4)
-	band.Parent = card
-	Theme.label(card, title, 22, { FontFace = Theme.FONT_HEAVY, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 28) })
-	Theme.label(card, subtitle, 13, { Position = UDim2.fromOffset(16, 44), Size = UDim2.new(1, -32, 0, 18), TextColor3 = C.muted, TextTruncate = Enum.TextTruncate.AtEnd })
+	Theme.stroke(card, 4)
+	-- Шапка: тёплый градиент (золото → акцент события).
+	local head = Instance.new("Frame")
+	head.Name = "Header"
+	head.BorderSizePixel = 0
+	head.Size = UDim2.new(1, 0, 0, 88)
+	head.BackgroundColor3 = WHITE
+	local shade = Instance.new("UIGradient")
+	shade.Rotation = 90
+	shade.Color = ColorSequence.new(Color3.fromHex("FFE180"), C.yellow:Lerp(accent, 0.35))
+	shade.Parent = head
+	head.Parent = card
+	Theme.outlinedLabel(head, title, 30, { Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -24, 0, 40), TextColor3 = WHITE })
+	Theme.label(head, subtitle, 14, { FontFace = Theme.FONT_BODY_HEAVY, Position = UDim2.fromOffset(16, 54), Size = UDim2.new(1, -32, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd })
+	local grid = Instance.new("Frame")
+	grid.BackgroundTransparency = 1
+	grid.AnchorPoint = Vector2.new(0.5, 0)
+	grid.Position = UDim2.new(0.5, 0, 0, 104)
+	grid.Size = UDim2.new(1, -32, 0, rows * (cardH + gap))
+	local layout = Instance.new("UIGridLayout")
+	layout.CellSize = UDim2.fromOffset(cardW, cardH)
+	layout.CellPadding = UDim2.fromOffset(gap, gap)
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = grid
+	grid.Parent = card
 	for index, item in given do
-		local row = Theme.panel(card, C.card, { Position = UDim2.fromOffset(16, 66 + (index - 1) * 36), Size = UDim2.new(1, -32, 0, 30) })
-		local dot = Instance.new("Frame")
-		dot.AnchorPoint = Vector2.new(0, 0.5)
-		dot.Position = UDim2.new(0, 10, 0.5, 0)
-		dot.Size = UDim2.fromOffset(14, 14)
-		dot.BackgroundColor3 = kindColor(item.kind, item.id)
-		dot.BorderSizePixel = 0
-		dot.Rotation = if item.kind == "relic" or item.kind == "material" then 45 else 0
-		Theme.corner(dot, if item.kind == "sparks" then 7 else 3)
-		dot.Parent = row
-		Theme.label(row, item.text, 14, { Position = UDim2.fromOffset(34, 0), Size = UDim2.new(1, -40, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, FontFace = Theme.FONT_BODY_HEAVY })
-		row.Visible = false
+		local iconName, amount, badgeText, badgeColor = rewardLook(item)
+		local tile = Theme.panel(grid, C.card, { LayoutOrder = index })
+		Theme.stroke(tile, 3)
+		local art = Instance.new("Frame")
+		art.BackgroundTransparency = 1
+		art.AnchorPoint = Vector2.new(0.5, 0)
+		art.Position = UDim2.new(0.5, 0, 0, 8)
+		art.Size = UDim2.fromOffset(56, 56)
+		art.Parent = tile
+		Icons.draw(art, iconName)
+		Theme.label(tile, amount, 20, { FontFace = Theme.FONT_HEAVY, Position = UDim2.fromOffset(0, 64), Size = UDim2.new(1, 0, 0, 24) })
+		if badgeText and badgeColor then
+			rarityBadge(tile, badgeText, badgeColor)
+		else
+			Theme.label(tile, item.text, 10, { Position = UDim2.new(0, 4, 1, -28), Size = UDim2.new(1, -8, 0, 22), TextWrapped = true, TextColor3 = C.muted })
+		end
+		tile.Visible = false
 		task.delay(0.15 + index * 0.12, function()
-			if row.Parent then
-				row.Visible = true
-				Theme.pop(row, 0.8)
+			if tile.Parent then
+				tile.Visible = true
+				Theme.pop(tile, 0.7)
+				AudioManager.play("pickup")
 			end
 		end)
 	end
 	if #given == 0 then
-		Theme.label(card, "Nothing new this time.", 14, { Position = UDim2.fromOffset(16, 66), Size = UDim2.new(1, -32, 0, 30), TextColor3 = C.muted })
+		Theme.label(card, "Nothing new this time.", 14, { Position = UDim2.fromOffset(16, 120), Size = UDim2.new(1, -32, 0, 30), TextColor3 = C.muted })
 	end
-	local ok = Theme.button(card, "Nice!", C.green, {
+	local ok = Theme.button(card, "Collect", C.green, {
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -12),
-		Size = UDim2.fromOffset(140, 36),
+		Position = UDim2.new(0.5, 0, 1, -14),
+		Size = UDim2.fromOffset(160, 42),
 	})
 	ok.Activated:Connect(function()
 		card:Destroy()
 	end)
 	Theme.openWindow(card)
-	task.delay(8, function()
+	task.delay(10, function()
 		if card.Parent then
 			card:Destroy()
 		end
@@ -491,6 +547,14 @@ local function onEvent(kind: string, id: string, a: any, b: any)
 			AudioManager.sting("boss_defeat")
 			ExplorationController:ShowRewards(`{def.displayName} defeated!`, if b == "first" then "First victory: special rewards" else "Repeat victory", a or {}, def.colors.glow)
 		end
+	elseif kind == "defeat" then
+		-- Агрессивный Меллоу побеждён высасыванием (HostileService): короткая строка наград.
+		local parts = {}
+		for _, item in a or {} do
+			table.insert(parts, item.text)
+		end
+		local species = Species[id]
+		HudController:Toast("sale", `{if species then species.displayName else "Foe"} drained! {table.concat(parts, " · ")}`)
 	elseif kind == "denied" then
 		HudController:Toast("warning", tostring(a))
 		AudioManager.play("ui_error")
@@ -542,6 +606,76 @@ function ExplorationController.Start(_self)
 	end)
 	refreshAllChests()
 	refreshRites()
+end
+
+-- ===== Маршрут (Атлас → «Show way»): маркер с расстоянием над целью =====
+
+local waypoint: BillboardGui? = nil
+local waypointAnchor: Part? = nil
+
+function ExplorationController.ClearWaypoint(_self)
+	if waypoint then
+		waypoint:Destroy()
+		waypoint = nil
+	end
+	if waypointAnchor then
+		waypointAnchor:Destroy()
+		waypointAnchor = nil
+	end
+end
+
+function ExplorationController.SetWaypoint(self, at: Vector3, label: string, color: Color3?)
+	self:ClearWaypoint()
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain }
+	local hit = workspace:Raycast(Vector3.new(at.X, 250, at.Z), Vector3.new(0, -500, 0), params)
+	local anchor = Instance.new("Part")
+	anchor.Name = "Waypoint"
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.CanTouch = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.one
+	anchor.Position = Vector3.new(at.X, (if hit then hit.Position.Y else at.Y) + 8, at.Z)
+	anchor.Parent = workspace
+	waypointAnchor = anchor
+	local board = Instance.new("BillboardGui")
+	board.Size = UDim2.fromOffset(170, 58)
+	board.AlwaysOnTop = true
+	board.LightInfluence = 0
+	board.Adornee = anchor
+	local pin = Instance.new("Frame")
+	pin.AnchorPoint = Vector2.new(0.5, 1)
+	pin.Position = UDim2.fromScale(0.5, 1)
+	pin.Size = UDim2.fromOffset(20, 20)
+	pin.Rotation = 45
+	pin.BackgroundColor3 = color or C.red
+	pin.BorderSizePixel = 0
+	Theme.corner(pin, 4)
+	Theme.stroke(pin, 2.5)
+	pin.Parent = board
+	local tag = Theme.panel(board, C.panel, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(170, 30) })
+	local text = Theme.label(tag, label, 13, { FontFace = Theme.FONT_BODY_HEAVY, Size = UDim2.fromScale(1, 1) })
+	board.Parent = gui
+	waypoint = board
+	task.spawn(function()
+		while waypoint == board do
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root then
+				local distance = (root.Position - anchor.Position) * Vector3.new(1, 0, 1)
+				text.Text = `{label} · {math.floor(distance.Magnitude)} m`
+				if distance.Magnitude < 25 then
+					ExplorationController:ClearWaypoint()
+					HudController:Toast("info", `You reached {label}`)
+					break
+				end
+			end
+			task.wait(0.25)
+		end
+	end)
 end
 
 -- Сводка для Атласа (AtlasController).

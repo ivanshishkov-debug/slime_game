@@ -32,7 +32,9 @@ local Remotes: { [string]: RemoteKind } = table.freeze({
 	-- Исследование и бои (PROMPT 03)
 	ExploreEvent = "Event", -- (kind: "chest"|"secret"|"rite"|"denied", id, payload?) — награды и открытия
 	CombatEvent = "Event", -- (kind: "hit"|"ko"|"boss"|"bossHp"|"bossEnd", ...) — удары по игроку, полоса здоровья босса
-	CombatFx = "Unreliable", -- (kind: "telegraph"|"impact"|"windup"|"daze", ...) — предупреждения атак и эффекты
+	CombatFx = "Unreliable", -- (kind: "telegraph"|"impact"|"windup"|"slam"|"spit"|"puddle"|"pop"|"drain", ...) — предупреждения атак и эффекты
+	Drain = "Event", -- C→S (targetId?: string): зажал атаку — высасывать цель; nil — отпустил (CombatService)
+	DevBoss = "Event", -- C→S (action, bossId, arg?): Boss Lab — только Studio и разработчики (DevBossService)
 })
 
 return Remotes

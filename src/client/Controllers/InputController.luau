@@ -33,6 +33,9 @@ local BINDINGS: { [string]: Binding } = {
 	PrevSlot = { inputs = { Enum.KeyCode.ButtonL1 } },
 	ToggleCursor = { inputs = { Enum.KeyCode.LeftControl } },
 	ToggleAuto = { inputs = { Enum.KeyCode.V, Enum.KeyCode.ButtonY } }, -- автопылесос вкл/выкл (HudController)
+	-- PvE: зажать — пылесос высасывает здоровье ближайшего противника перед тобой (DrainController).
+	-- ЛКМ / RT по противнику в прицеле делает то же самое.
+	Attack = { inputs = { Enum.KeyCode.F, Enum.KeyCode.ButtonX }, touchTitle = "Drain" },
 }
 
 local SLOT_KEYS: { Enum.KeyCode } = {
@@ -71,7 +74,7 @@ local function setHeld(action: string, state: Enum.UserInputState)
 end
 
 -- Тач-кнопки ContextActionService в стиле Jelly Pop: цветной круг, тёмный контур, белый текст с обводкой.
-local TOUCH_ACCENTS = { Bubble = Theme.COLORS.green, Release = Theme.COLORS.purple, Sprint = Theme.COLORS.yellow }
+local TOUCH_ACCENTS = { Bubble = Theme.COLORS.green, Release = Theme.COLORS.purple, Sprint = Theme.COLORS.yellow, Drain = Color3.fromHex("FF5C8A") }
 local function styleTouchButton(actionName: string, title: string)
 	local button = ContextActionService:GetButton(actionName)
 	if button == nil then
@@ -142,6 +145,14 @@ function InputController.Start(_self)
 		-- Sink: колесо переключает слоты (зум камеры в режиме прицела не нужен).
 		return Enum.ContextActionResult.Sink
 	end, false, Enum.UserInputType.MouseWheel)
+end
+
+-- Показать или спрятать тач-кнопку действия (Drain — только когда рядом противник).
+function InputController.SetTouchVisible(_self, action: string, visible: boolean)
+	local button = ContextActionService:GetButton(ACTION_PREFIX .. action)
+	if button then
+		button.Visible = visible
+	end
 end
 
 function InputController.IsHeld(_self, action: string): boolean

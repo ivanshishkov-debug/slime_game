@@ -376,8 +376,9 @@ local function surface(x: number, z: number): (number, Enum.Material, boolean)
 		if t > 0.3 and t < 0.55 and noise(x, z, 9, 13.7) > 0.32 then
 			return beach - 1.6, M.Sand, true
 		end
-		local blend = smooth((z - (cove.rect :: { number })[3]) / 14)
-		local h = height * (1 - blend) + beach * blend
+		-- Сшивка с коридором: от его высоты (height × 0.4) к пляжу — без ступени на границе (PROMPT 04: был обрыв ~10 studs).
+		local blend = smooth((z - (cove.rect :: { number })[3]) / 24)
+		local h = height * 0.4 * (1 - blend) + beach * blend
 		return h, M.Sand, h < 0
 	end
 	if inRectList(cove.corridor) then
@@ -437,12 +438,36 @@ local function surface(x: number, z: number): (number, Enum.Material, boolean)
 		end
 		return hb, if noise(x, z, 12, 19.5) > 0.2 then M.Limestone else M.Mud, false
 	end
+	-- Входы в арены (PROMPT 04): коридор плавно спускается к полу арены, в кольце холмов — проём.
+	for _, id in { "matriarch_hollow", "kiln_crown" } do
+		local area = AREAS[id]
+		local corr = area.corridor
+		if corr and inRectList(corr) then
+			local c = corr :: { number }
+			local nearZ = if math.abs(c[3] - area.center.Z) < math.abs(c[4] - area.center.Z) then c[3] else c[4]
+			local farZ = if nearZ == c[3] then c[4] else c[3]
+			local s = smooth((z - farZ) / (nearZ - farZ))
+			return height * (1 - s) + ((area.floor or 2) + 0.5) * s, if id == "kiln_crown" then M.Slate else M.Limestone, false
+		end
+	end
 	-- Арены с ровным полом (Lantern Hollow, Kiln Crown): ровно, по краю — кольцо холмов.
 	for _, id in { "matriarch_hollow", "kiln_crown" } do
 		local area = AREAS[id]
 		if inRectList(area.rect) then
 			local floor = area.floor or 2
 			local rim = smooth(1 - inside / 22) ^ 2 * 20
+			local corr = area.corridor
+			if corr then
+				local c = corr :: { number }
+				local cx = (c[1] + c[2]) / 2
+				local halfWidth = (c[2] - c[1]) / 2
+				local mouthZ = if math.abs(c[3] - area.center.Z) < math.abs(c[4] - area.center.Z) then c[3] else c[4]
+				local fromMouth = math.abs(z - mouthZ)
+				if fromMouth < 30 then
+					local gap = smooth((math.abs(x - cx) - halfWidth - 3) / 10)
+					rim *= gap + (1 - gap) * smooth((fromMouth - 22) / 8)
+				end
+			end
 			local h = floor + rim
 			if id == "kiln_crown" then
 				local d = math.sqrt((x - area.center.X) ^ 2 + (z - area.center.Z) ^ 2)
@@ -708,6 +733,24 @@ end
 
 local function wall(position: Vector3, size: Vector3)
 	part({ Name = "BoundaryWall", Size = size, Position = position, Transparency = 1, CanQuery = false }, world)
+end
+
+-- Стена вдоль X на линии z от x1 до x2 с проёмами под коридоры участков (PROMPT 04: стены закрывали
+-- проходы в Sunset Cove и Kiln Crown — до Kilnmother нельзя было дойти пешком).
+local function wallAlongX(z: number, x1: number, x2: number, gaps: { { number } })
+	table.sort(gaps, function(a, b)
+		return a[1] < b[1]
+	end)
+	local from = x1
+	for _, gap in gaps do
+		if gap[1] > from then
+			wall(Vector3.new((from + gap[1]) / 2, 100, z), Vector3.new(gap[1] - from, 200, 2))
+		end
+		from = math.max(from, gap[2])
+	end
+	if x2 > from then
+		wall(Vector3.new((from + x2) / 2, 100, z), Vector3.new(x2 - from, 200, 2))
+	end
 end
 
 -- ===== Модели природы (Creator Store, пак «Nature stylized Pack», SlimeWorld/04_ASSETS/ASSET_REGISTRY.md) =====
@@ -1303,7 +1346,8 @@ end
 local function buildMeadow()
 	-- Невидимые стены по краю; на севере — проём к ущелью.
 	local span = WORLD_HALF * 2
-	wall(Vector3.new(0, 100, WORLD_HALF + 1), Vector3.new(span, 200, 2))
+	local cove = AREAS.sunset_cove.corridor :: { number }
+	wallAlongX(WORLD_HALF + 1, -WORLD_HALF, WORLD_HALF, { { cove[1] - 1, cove[2] + 1 } })
 	wall(Vector3.new(-WORLD_HALF - 1, 100, 0), Vector3.new(2, 200, span))
 	local side = (WORLD_HALF - GATE_HALF) / 2
 	-- Восточная стена — с проходом к ущелью Ember Reach.
@@ -1567,7 +1611,8 @@ local function buildEmber()
 	local width = EMBER_MAX.X - EMBER_MIN.X
 	local depth = EMBER_MAX.Z - EMBER_MIN.Z
 	wall(Vector3.new(center.X, 100, EMBER_MIN.Z - 1), Vector3.new(width, 200, 2))
-	wall(Vector3.new(center.X, 100, EMBER_MAX.Z + 1), Vector3.new(width, 200, 2))
+	local kiln = AREAS.kiln_crown.corridor :: { number }
+	wallAlongX(EMBER_MAX.Z + 1, EMBER_MIN.X, EMBER_MAX.X, { { kiln[1] - 1, kiln[2] + 1 } })
 	wall(Vector3.new(EMBER_MAX.X + 1, 100, 0), Vector3.new(2, 200, depth))
 	for _, z in { -GATE_HALF - 1, GATE_HALF + 1 } do
 		wall(Vector3.new(EMBER_GATE_X, 100, z), Vector3.new(40, 200, 2)) -- стенки ущелья

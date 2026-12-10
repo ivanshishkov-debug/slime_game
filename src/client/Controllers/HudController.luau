@@ -22,6 +22,7 @@ local Variants = require(Config:WaitForChild("Variants"))
 local Net = require(Shared:WaitForChild("Net"))
 
 local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
+local Icons = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Icons"))
 local Sfx = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("Sfx"))
 local DataController = require(script.Parent.DataController)
 local WandController = require(script.Parent.WandController)
@@ -354,21 +355,13 @@ local function build()
 	sparksPad.PaddingRight = UDim.new(0, 22)
 	sparksPad.Parent = sparks
 
+	-- Иконка Sparks — из дизайн-системы Figma (Icons.spark).
 	local coin = Instance.new("Frame")
 	coin.Name = "Coin"
-	coin.BackgroundColor3 = C.yellow
-	coin.BorderSizePixel = 0
-	coin.Size = UDim2.fromOffset(36, 36)
+	coin.BackgroundTransparency = 1
+	coin.Size = UDim2.fromOffset(38, 38)
 	coin.LayoutOrder = 1
-	local coinRound = Instance.new("UICorner")
-	coinRound.CornerRadius = UDim.new(0.5, 0)
-	coinRound.Parent = coin
-	local coinShade = Instance.new("UIGradient")
-	coinShade.Rotation = 90
-	coinShade.Color = ColorSequence.new(Color3.fromHex("FFF1B8"), Color3.fromHex("F2A91A"))
-	coinShade.Parent = coin
-	Theme.stroke(coin, 3)
-	Theme.outlinedLabel(coin, "S", 20, { TextColor3 = Color3.fromHex("FFF6D6") })
+	Icons.draw(coin, "spark")
 	coin.Parent = sparks
 	sparksLabel = Theme.label(sparks, "0", 28, {
 		FontFace = Theme.FONT_HEAVY,

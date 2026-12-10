@@ -1,13 +1,16 @@
 --!strict
 --[[
-	HostileService — агрессивные Меллоу (Config/Hostiles, вид gnashling).
-	Появление: раз в CHECK_INTERVAL для каждой зоны, если диких Gnashling меньше cap и выпал chance:
-	  точка на Terrain (не вода) в ZoneVolume своей зоны, на расстоянии MIN..MAX от игрока в этой зоне и
-	  не ближе MIN ни к одному игроку — не появляются перед носом и внутри объектов (луч только по Terrain).
-	Поведение (через CreatureAI:SetBehaviorOverride): бродит → видит игрока ближе chase → гонится частыми прыжками →
-	  в LUNGE_RANGE замирает на WINDUP (атрибут Windup: клиент трясёт его и подсвечивает) → бросок →
-	  задел игрока — CombatService:HitPlayer → отдых COOLDOWN.
-	Оглушение: попадание выстрелом (CombatService-цель) → атрибут Dazed на DAZE секунд: сидит, его можно втянуть.
+	HostileService — агрессивные Меллоу (Config/Hostiles): Gnashling, Thudmaw, Zipling, Gloopert.
+	Появление: раз в CHECK_INTERVAL для каждой зоны, если агрессивных меньше cap и выпал chance; вид — по mix зоны.
+	  Точка на Terrain (не вода) в ZoneVolume зоны, MIN..MAX от игрока, не ближе MIN ни к одному игроку.
+	Здоровье: атрибуты Hp / MaxHp на модели. Высасывание (CombatService-цель hostile_<id>) снимает его;
+	  без высасывания REGEN_AFTER секунд — восстанавливается. На нуле — «лопается»: Sparks и материал всем,
+	  кто высасывал последние 6 с; в Mellowdex отмечается «встречен».
+	Поведение (CreatureAI:SetBehaviorOverride, тик 5 Гц) + атаки на Heartbeat:
+	  lunge (Gnashling) — погоня → замах (атрибут Windup) → бросок;
+	  slam  (Thudmaw)   — медленная погоня → замах + метка приземления → высокий прыжок → удар по площади;
+	  dart  (Zipling)   — мечется зигзагом, кусает вплотную; когда его высасывают — удирает рывками;
+	  spit  (Gloopert)  — держит дистанцию → замах → плевок по дуге в метку → урон и замедление.
 	Исчезает, если DESPAWN_AFTER секунд рядом нет игроков.
 ]]
 
@@ -25,8 +28,22 @@ local CreatureService = require(script.Parent.CreatureService)
 local CreatureAI = require(script.Parent.CreatureAI)
 local CombatService = require(script.Parent.CombatService)
 local DataService = require(script.Parent.DataService)
+local RewardService = require(script.Parent.RewardService)
+local MapService = require(script.Parent.MapService)
 
-type Brain = { mode: string, untilAt: number, nearAt: number, target: Player?, zone: string }
+type Brain = {
+	mode: string,
+	untilAt: number,
+	nearAt: number,
+	target: Player?,
+	zone: string,
+	def: Hostiles.HostileDef,
+	hp: number,
+	lastDrainAt: number,
+	nextDartAt: number,
+	aim: Vector3?, -- точка удара (slam/spit)
+	contributors: { [Player]: number },
+}
 
 local HostileService = {
 	Name = "HostileService",
@@ -36,6 +53,7 @@ local random = Random.new()
 local brains: { [string]: Brain } = {}
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Include
+local GRAVITY = workspace.Gravity
 
 local function rootOf(player: Player): BasePart?
 	local character = player.Character
@@ -51,7 +69,6 @@ local function zoneAt(position: Vector3): string?
 				local localPos = volume.CFrame:PointToObjectSpace(position)
 				local half = volume.Size / 2
 				if math.abs(localPos.X) <= half.X and math.abs(localPos.Z) <= half.Z then
-					-- Рядом с ранчо и хабом не появляются (ExcludeRadius у луга).
 					local exclude = volume:GetAttribute("ExcludeRadius")
 					if type(exclude) ~= "number" or Vector3.new(position.X, 0, position.Z).Magnitude > exclude + 40 then
 						return zoneId
@@ -71,6 +88,11 @@ local function farFromEveryone(point: Vector3): boolean
 		end
 	end
 	return true
+end
+
+local function groundHit(point: Vector3): RaycastResult?
+	rayParams.FilterDescendantsInstances = { workspace.Terrain }
+	return workspace:Raycast(Vector3.new(point.X, point.Y + 80, point.Z), Vector3.new(0, -220, 0), rayParams)
 end
 
 local function findSpawnPoint(zoneId: string): Vector3?
@@ -100,71 +122,35 @@ end
 
 local function wildCount(zoneId: string): number
 	local n = 0
-	for _, creature in CreatureService:All() do
-		if creature.species.hostile and creature.state == "Wild" and creature.zoneId == zoneId then
+	for _, brain in brains do
+		if brain.zone == zoneId then
 			n += 1
 		end
 	end
 	return n
 end
 
+local function pickSpecies(zoneId: string): string
+	local mix = (Hostiles.ZONES[zoneId] or Hostiles.ZONES.mossmeadow).mix
+	local total = 0
+	for _, weight in mix do
+		total += weight
+	end
+	local roll = random:NextNumber() * total
+	for id, weight in mix do
+		roll -= weight
+		if roll <= 0 then
+			return id
+		end
+	end
+	return "gnashling"
+end
+
 local function tint(model: Model, color: Color3)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") and (d.Name == "Shell" or d.Name == "Jelly") then
-			d.Color = d.Color:Lerp(color, 0.45)
+			d.Color = d.Color:Lerp(color, 0.3)
 		end
-	end
-end
-
-local function setDazed(creature: any, player: Player)
-	local data = DataService:Get(player)
-	local seconds = Hostiles.DAZE * (if data and data.upgrades.kiln_nozzle then 1.5 else 1)
-	local brain = brains[creature.id]
-	if brain then
-		brain.mode = "dazed"
-		brain.untilAt = os.clock() + seconds
-	end
-	creature.model:SetAttribute("Windup", false)
-	creature.model:SetAttribute("Dazed", true)
-	creature.root.AssemblyLinearVelocity = Vector3.new(0, 10, 0)
-	Net.fireAllClients("CombatFx", "daze", creature.root.Position, seconds)
-end
-
-local function register(creature: any, zoneId: string): Brain
-	local cfg = Hostiles.ZONES[zoneId] or Hostiles.ZONES.mossmeadow
-	creature.model:SetAttribute("Aggressive", true)
-	tint(creature.model, cfg.tint)
-	local brain: Brain = { mode = "roam", untilAt = 0, nearAt = os.clock(), target = nil, zone = zoneId }
-	brains[creature.id] = brain
-	local id = creature.id
-	CombatService:AddTarget(`hostile_{id}`, {
-		radius = 2.8,
-		position = function()
-			local c = CreatureService:Get(id)
-			return if c and c.state == "Wild" then c.root.Position else nil
-		end,
-		onHit = function(player)
-			local c = CreatureService:Get(id)
-			if c then
-				setDazed(c, player)
-			end
-		end,
-	})
-	return brain
-end
-
-local function spawnOne(zoneId: string)
-	local point = findSpawnPoint(zoneId)
-	if point == nil then
-		return
-	end
-	local creature = CreatureService:Spawn(Hostiles.SPECIES, CFrame.new(point + Vector3.new(0, 3, 0)), {
-		zoneId = zoneId,
-		hunger = random:NextNumber(0, 40),
-		wanderRadius = 30,
-	})
-	if creature then
-		register(creature, zoneId)
 	end
 end
 
@@ -184,21 +170,143 @@ local function nearestPlayer(position: Vector3): (Player?, number)
 	return best, bestDistance
 end
 
+local function playersWithin(center: Vector3, radius: number): { Player }
+	local list = {}
+	for _, player in Players:GetPlayers() do
+		local root = rootOf(player)
+		if root and (Vector3.new(root.Position.X, 0, root.Position.Z) - Vector3.new(center.X, 0, center.Z)).Magnitude <= radius and math.abs(root.Position.Y - center.Y) < 9 then
+			table.insert(list, player)
+		end
+	end
+	return list
+end
+
 local function grounded(creature: any): boolean
 	return math.abs(creature.root.AssemblyLinearVelocity.Y) < 2
 end
 
--- Поведение агрессивного (true — обычное поведение CreatureAI пропускается).
+local function telegraphNear(at: Vector3, shape: string, a: any, b: any, duration: number, color: Color3)
+	for _, player in Players:GetPlayers() do
+		local root = rootOf(player)
+		if root and (root.Position - at).Magnitude < 120 then
+			Net.fireClient("CombatFx", player, "tele", shape, a, b, duration, color)
+		end
+	end
+end
+
+-- ===== Победа =====
+
+local function defeat(creature: any, brain: Brain)
+	local position = creature.root.Position
+	local def = brain.def
+	Net.fireAllClients("CombatFx", "pop", position, creature.species.color, def.id)
+	local now = os.clock()
+	for player, at in brain.contributors do
+		if player.Parent and now - at < 6 then
+			local grants = { { kind = "sparks", amount = random:NextInteger(def.sparks[1], def.sparks[2]) } }
+			if def.material and random:NextNumber() < def.material.chance then
+				table.insert(grants, { kind = "material", id = def.material.id, amount = 1 })
+			end
+			local given = RewardService:Grant(player, grants :: any)
+			Net.fireClient("ExploreEvent", player, "defeat", def.id, given)
+			DataService:Update(player, { "mellowdex", def.id }, function(old: any)
+				local entry = if old then table.clone(old) else {}
+				entry.seen = true
+				entry.defeated = (entry.defeated or 0) + 1
+				return entry
+			end)
+		end
+	end
+	CreatureService:Despawn(creature.id)
+end
+
+local function register(creature: any, zoneId: string): Brain
+	local cfg = Hostiles.ZONES[zoneId] or Hostiles.ZONES.mossmeadow
+	local def = Hostiles.SPECIES[creature.speciesId] or Hostiles.SPECIES.gnashling
+	creature.model:SetAttribute("Aggressive", true)
+	creature.model:SetAttribute("Hp", def.hp)
+	creature.model:SetAttribute("MaxHp", def.hp)
+	tint(creature.model, cfg.tint)
+	local brain: Brain = {
+		mode = "roam",
+		untilAt = 0,
+		nearAt = os.clock(),
+		target = nil,
+		zone = zoneId,
+		def = def,
+		hp = def.hp,
+		lastDrainAt = 0,
+		nextDartAt = 0,
+		aim = nil,
+		contributors = {},
+	}
+	brains[creature.id] = brain
+	local id = creature.id
+	local size = creature.root.Size.Magnitude
+	CombatService:AddTarget(`hostile_{id}`, {
+		model = creature.model,
+		radius = math.max(size * 0.35, 2),
+		position = function()
+			local c = CreatureService:Get(id)
+			return if c and c.state == "Wild" then c.root.Position else nil
+		end,
+		drain = function(player, amount)
+			local c = CreatureService:Get(id)
+			local b = brains[id]
+			if c == nil or b == nil or b.hp <= 0 then
+				return
+			end
+			b.hp = math.max(b.hp - amount, 0)
+			b.lastDrainAt = os.clock()
+			b.contributors[player] = os.clock()
+			c.model:SetAttribute("Hp", math.ceil(b.hp))
+			if b.hp <= 0 then
+				CombatService:RemoveTarget(`hostile_{id}`)
+				defeat(c, b)
+			end
+		end,
+	})
+	return brain
+end
+
+local function spawnSpecies(speciesId: string, point: Vector3, zoneId: string, wander: number): any
+	local creature = CreatureService:Spawn(speciesId, CFrame.new(point + Vector3.new(0, 3, 0)), {
+		zoneId = zoneId,
+		hunger = random:NextNumber(0, 40),
+		wanderRadius = wander,
+	})
+	if creature then
+		register(creature, zoneId)
+	end
+	return creature
+end
+
+-- ===== Поведение (тик ИИ) =====
+
+local function faceTo(creature: any, toward: Vector3)
+	local flat = Vector3.new(toward.X, 0, toward.Z)
+	if flat.Magnitude > 1e-3 then
+		creature.align.CFrame = CFrame.lookAt(Vector3.zero, flat)
+	end
+end
+
+local function startWindup(creature: any, brain: Brain, now: number, aim: Vector3?)
+	brain.mode = "windup"
+	brain.untilAt = now + brain.def.windup
+	brain.aim = aim
+	creature.model:SetAttribute("Windup", true)
+	Net.fireAllClients("CombatFx", "windup", creature.root.Position, brain.def.id)
+end
+
 local function behave(creature: any, now: number): boolean
 	if not creature.species.hostile or creature.state ~= "Wild" then
 		return false
 	end
 	local brain = brains[creature.id]
 	if brain == nil then
-		-- Выпущенный из бака Gnashling снова дикий и злой.
 		brain = register(creature, zoneAt(creature.root.Position) or "mossmeadow")
 	end
-	local cfg = Hostiles.ZONES[brain.zone] or Hostiles.ZONES.mossmeadow
+	local def = brain.def
 	local player, distance = nearestPlayer(creature.root.Position)
 	if distance < Hostiles.DESPAWN_DISTANCE then
 		brain.nearAt = now
@@ -206,16 +314,14 @@ local function behave(creature: any, now: number): boolean
 		CreatureService:Despawn(creature.id)
 		return true
 	end
+	-- Восстановление без высасывания.
+	if brain.hp < def.hp and now - brain.lastDrainAt > Hostiles.REGEN_AFTER then
+		brain.hp = math.min(brain.hp + Hostiles.REGEN_PER_SECOND * 0.2, def.hp)
+		creature.model:SetAttribute("Hp", math.ceil(brain.hp))
+	end
 
-	if brain.mode == "dazed" then
-		if now >= brain.untilAt then
-			creature.model:SetAttribute("Dazed", false)
-			brain.mode = "cooldown"
-			brain.untilAt = now + 1
-		end
-		return true
-	elseif brain.mode == "windup" or brain.mode == "lunge" then
-		return true -- ведёт Heartbeat ниже
+	if brain.mode == "windup" or brain.mode == "attack" then
+		return true -- ведёт Heartbeat
 	elseif brain.mode == "cooldown" then
 		if now < brain.untilAt then
 			return true
@@ -223,32 +329,103 @@ local function behave(creature: any, now: number): boolean
 		brain.mode = "chase"
 	end
 
-	if player == nil or distance > cfg.chase * (if brain.mode == "chase" then 1.6 else 1) then
+	local drained = now - brain.lastDrainAt < 0.4
+	-- Zipling: когда его высасывают — удирает рывками (зигзагом от игрока).
+	if def.style == "dart" and drained and player then
+		if now >= brain.nextDartAt and grounded(creature) then
+			local root = rootOf(player) :: BasePart
+			local away = (creature.root.Position - root.Position) * Vector3.new(1, 0, 1)
+			away = if away.Magnitude > 1e-3 then away.Unit else Vector3.xAxis
+			local side = Vector3.new(-away.Z, 0, away.X) * (if random:NextNumber() < 0.5 then -1 else 1)
+			local dir = (away * 0.75 + side * 0.65).Unit
+			creature.root.AssemblyLinearVelocity = dir * (def.fleeSpeed or 30) + Vector3.new(0, 14, 0)
+			brain.nextDartAt = now + (def.dartEvery or 0.7)
+		end
+		return true
+	end
+
+	if player == nil or distance > def.chase * (if brain.mode == "chase" then 1.6 else 1) then
 		brain.mode = "roam"
 		creature.reaction = nil
+		-- Zipling и в покое носится.
+		if def.style == "dart" and now >= creature.nextHopAt and grounded(creature) then
+			local angle = random:NextNumber(0, math.pi * 2)
+			CreatureAI:Hop(creature, Vector3.new(math.cos(angle), 0, math.sin(angle)), 1.8)
+			creature.nextHopAt = now + creature.species.hop.interval * 0.6
+			return true
+		end
 		return false
 	end
 	brain.mode = "chase"
 	brain.target = player
-	creature.reaction = "approach" -- злое «лицо» в Logic/Mood
+	creature.reaction = "approach"
 	local root = rootOf(player) :: BasePart
 	local toPlayer = root.Position - creature.root.Position
-	if distance <= Hostiles.LUNGE_RANGE and grounded(creature) then
-		brain.mode = "windup"
-		brain.untilAt = now + Hostiles.WINDUP
-		creature.align.CFrame = CFrame.lookAt(Vector3.zero, Vector3.new(toPlayer.X, 0, toPlayer.Z))
-		creature.model:SetAttribute("Windup", true)
-		Net.fireAllClients("CombatFx", "windup", creature.root.Position)
+
+	if def.style == "spit" then
+		-- Держит дистанцию: близко — отходит, далеко — подходит, в окне — плюётся.
+		if distance < (def.keepAway or 12) then
+			if now >= creature.nextHopAt and grounded(creature) then
+				CreatureAI:Hop(creature, -toPlayer, def.hopFactor * 1.3)
+				creature.nextHopAt = now + creature.species.hop.interval * def.hopEvery
+			end
+			return true
+		elseif distance <= def.range and grounded(creature) then
+			faceTo(creature, toPlayer)
+			startWindup(creature, brain, now, root.Position)
+			return true
+		end
+	elseif distance <= def.range and grounded(creature) then
+		faceTo(creature, toPlayer)
+		startWindup(creature, brain, now, if def.style == "slam" then root.Position else nil)
+		if def.style == "slam" and brain.aim then
+			local spot = brain.aim :: Vector3
+			local ground = Vector3.new(spot.X, MapService:GroundAt(spot.X, spot.Z), spot.Z)
+			brain.aim = ground
+			telegraphNear(ground, "circle", ground, def.slamRadius or 10, def.windup + 0.9, Color3.fromHex("FF7A3A"))
+		end
 		return true
 	end
 	if now >= creature.nextHopAt and grounded(creature) then
-		CreatureAI:Hop(creature, toPlayer, 1.35)
-		creature.nextHopAt = now + creature.species.hop.interval * 0.55
+		local dir = toPlayer
+		if def.style == "dart" then
+			local flat = Vector3.new(toPlayer.X, 0, toPlayer.Z).Unit
+			dir = flat + Vector3.new(-flat.Z, 0, flat.X) * random:NextNumber(-0.9, 0.9)
+		end
+		CreatureAI:Hop(creature, dir, def.hopFactor)
+		creature.nextHopAt = now + creature.species.hop.interval * def.hopEvery
 	end
 	return true
 end
 
--- Подготовка и бросок — каждый кадр (точнее, чем тик ИИ 5 Гц).
+-- ===== Атаки (каждый кадр) =====
+
+local function finishAttack(brain: Brain, now: number, factor: number?)
+	brain.mode = "cooldown"
+	brain.untilAt = now + brain.def.cooldown * (factor or 1)
+end
+
+local function spit(creature: any, brain: Brain, now: number)
+	local def = brain.def
+	local target = brain.aim
+	if target == nil then
+		finishAttack(brain, now)
+		return
+	end
+	local spot = Vector3.new(target.X, MapService:GroundAt(target.X, target.Z), target.Z)
+	local flight = def.spitSpeed or 0.9
+	telegraphNear(spot, "circle", spot, def.hitRadius, flight, Color3.fromHex("9BE36A"))
+	Net.fireAllClients("CombatFx", "spit", creature.root.Position + Vector3.new(0, 1.5, 0), spot, flight)
+	task.delay(flight, function()
+		Net.fireAllClients("CombatFx", "puddle", spot, def.hitRadius, def.puddleSlow or 3)
+		for _, player in playersWithin(spot, def.hitRadius) do
+			CombatService:HitPlayer(player, spot, def.damage, def.knockback, def.id, nil)
+			CombatService:SlowPlayer(player, def.puddleSlow or 3)
+		end
+	end)
+	finishAttack(brain, now)
+end
+
 local function updateAttacks()
 	local now = os.clock()
 	for id, brain in brains do
@@ -258,30 +435,56 @@ local function updateAttacks()
 			CombatService:RemoveTarget(`hostile_{id}`)
 			continue
 		end
+		local def = brain.def
 		if brain.mode == "windup" and now >= brain.untilAt then
 			creature.model:SetAttribute("Windup", false)
+			if def.style == "spit" then
+				spit(creature, brain, now)
+				continue
+			end
 			local target = brain.target
 			local root = target and rootOf(target)
-			if root then
+			if def.style == "slam" and brain.aim then
+				-- Баллистика: долететь до метки за ~0.9 с.
+				local aim = brain.aim :: Vector3
+				local flat = (aim - creature.root.Position) * Vector3.new(1, 0, 1)
+				local flightTime = 0.9
+				creature.root.AssemblyLinearVelocity = flat / flightTime + Vector3.new(0, GRAVITY * flightTime / 2, 0)
+				brain.mode = "attack"
+				brain.untilAt = now + flightTime
+			elseif root then
 				local flat = (root.Position - creature.root.Position) * Vector3.new(1, 0, 1)
 				flat = if flat.Magnitude > 1e-3 then flat.Unit else Vector3.zero
-				creature.root.AssemblyLinearVelocity = flat * Hostiles.LUNGE_SPEED + Vector3.new(0, 16, 0)
+				local speed = if def.style == "dart" then 38 else 46
+				creature.root.AssemblyLinearVelocity = flat * speed + Vector3.new(0, 16, 0)
+				brain.mode = "attack"
+				brain.untilAt = now + 0.8
+			else
+				finishAttack(brain, now, 0.5)
 			end
-			brain.mode = "lunge"
-			brain.untilAt = now + 0.8
-		elseif brain.mode == "lunge" then
-			for _, player in Players:GetPlayers() do
-				local root = rootOf(player)
-				if root and (root.Position - creature.root.Position).Magnitude <= Hostiles.HIT_RADIUS then
-					CombatService:HitPlayer(player, creature.root.Position, Hostiles.KNOCKBACK, "gnashling", nil)
-					brain.mode = "cooldown"
-					brain.untilAt = now + Hostiles.COOLDOWN
-					break
+		elseif brain.mode == "attack" then
+			if def.style == "slam" then
+				if now >= brain.untilAt then
+					local aim = brain.aim or creature.root.Position
+					Net.fireAllClients("CombatFx", "slam", aim, def.slamRadius or 10, Color3.fromHex("FF7A3A"))
+					for _, player in playersWithin(aim, def.slamRadius or 10) do
+						CombatService:HitPlayer(player, aim, def.damage, def.knockback, def.id, nil)
+					end
+					brain.aim = nil
+					finishAttack(brain, now)
 				end
-			end
-			if brain.mode == "lunge" and now >= brain.untilAt then
-				brain.mode = "cooldown"
-				brain.untilAt = now + Hostiles.COOLDOWN * 0.6
+			else
+				for _, player in Players:GetPlayers() do
+					local root = rootOf(player)
+					if root and (root.Position - creature.root.Position).Magnitude <= def.hitRadius then
+						CombatService:HitPlayer(player, creature.root.Position, def.damage, def.knockback, def.id, nil)
+						finishAttack(brain, now)
+						break
+					end
+				end
+				if brain.mode == "attack" and now >= brain.untilAt then
+					finishAttack(brain, now, 0.6)
+				end
 			end
 		end
 	end
@@ -303,7 +506,10 @@ function HostileService.Start(_self)
 		while true do
 			for zoneId, cfg in Hostiles.ZONES do
 				if wildCount(zoneId) < cfg.cap and random:NextNumber() < cfg.chance then
-					spawnOne(zoneId)
+					local point = findSpawnPoint(zoneId)
+					if point then
+						spawnSpecies(pickSpecies(zoneId), point, zoneId, 30)
+					end
 				end
 			end
 			task.wait(Hostiles.CHECK_INTERVAL)
@@ -311,41 +517,33 @@ function HostileService.Start(_self)
 	end)
 end
 
--- Призыв босса (BossService): Gnashling у точки, на земле.
-function HostileService.SpawnAt(_self, position: Vector3, zoneId: string): boolean
-	rayParams.FilterDescendantsInstances = { workspace.Terrain }
-	local hit = workspace:Raycast(position + Vector3.new(0, 80, 0), Vector3.new(0, -200, 0), rayParams)
+-- Призыв босса (BossService) и Boss Lab: агрессивный у точки, на земле.
+function HostileService.SpawnAt(_self, position: Vector3, zoneId: string, speciesId: string?): boolean
+	local hit = groundHit(position)
 	if hit == nil then
 		return false
 	end
-	local creature = CreatureService:Spawn(Hostiles.SPECIES, CFrame.new(hit.Position + Vector3.new(0, 3, 0)), { zoneId = zoneId, wanderRadius = 20 })
+	local creature = spawnSpecies(speciesId or pickSpecies(zoneId), hit.Position, zoneId, 20)
 	if creature == nil then
 		return false
 	end
-	register(creature, zoneId)
 	Net.fireAllClients("FxEvent", "release", hit.Position, Color3.fromHex("FF6A4A"))
 	return true
 end
 
--- dev-команда «hostile <zone>»: появиться рядом (без проверок дальности).
-function HostileService.SpawnNear(_self, player: Player): boolean
+-- dev: «hostile [вид]» — в 20 studs перед игроком.
+function HostileService.SpawnNear(_self, player: Player, speciesId: string?): boolean
 	local root = rootOf(player)
 	if root == nil then
 		return false
 	end
 	local zoneId = zoneAt(root.Position) or "mossmeadow"
-	local point = root.Position + root.CFrame.LookVector * 20
-	rayParams.FilterDescendantsInstances = { workspace.Terrain }
-	local hit = workspace:Raycast(point + Vector3.new(0, 60, 0), Vector3.new(0, -140, 0), rayParams)
+	local hit = groundHit(root.Position + root.CFrame.LookVector * 20)
 	if hit == nil then
 		return false
 	end
-	local creature = CreatureService:Spawn(Hostiles.SPECIES, CFrame.new(hit.Position + Vector3.new(0, 3, 0)), { zoneId = zoneId, wanderRadius = 30 })
-	if creature == nil then
-		return false
-	end
-	register(creature, zoneId)
-	return true
+	local id = if speciesId and Hostiles.SPECIES[speciesId] then speciesId else pickSpecies(zoneId)
+	return spawnSpecies(id, hit.Position, zoneId, 30) ~= nil
 end
 
 return HostileService

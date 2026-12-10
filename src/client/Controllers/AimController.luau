@@ -91,8 +91,8 @@ local function catchable(instance: Instance): boolean
 	if instance:GetAttribute("State") == "Penned" then
 		return false
 	end
-	-- Агрессивный Gnashling — только оглушённым (сначала выстрел).
-	if instance:GetAttribute("Aggressive") == true and instance:GetAttribute("Dazed") ~= true then
+	-- Агрессивных не ловят — их высасывают (DrainController, PROMPT 04).
+	if instance:GetAttribute("Aggressive") == true then
 		return false
 	end
 	local variant = instance:GetAttribute("Variant")
@@ -178,7 +178,7 @@ local function setTarget(newTarget: Instance?)
 	highlight.OutlineColor = if ok then Color3.new(1, 1, 1) else COLOR_STRONG
 	highlight.FillTransparency = if ok then 0.75 else 0.6
 	if newTarget and not ok then
-		strongLabel.Text = if newTarget:GetAttribute("Aggressive") == true then "Stun it first! Shoot it (RMB)" else `Too strong! Needs {neededVacuum(newTarget)}`
+		strongLabel.Text = if newTarget:GetAttribute("Aggressive") == true then "Hold to drain it!" else `Too strong! Needs {neededVacuum(newTarget)}`
 		strongTag.Adornee = if newTarget:IsA("Model") then newTarget.PrimaryPart else newTarget :: any
 		strongTag.Parent = player:FindFirstChildOfClass("PlayerGui")
 	else

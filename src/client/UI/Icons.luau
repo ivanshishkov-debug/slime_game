@@ -300,6 +300,128 @@ DEFS.storm = with(cloud(P.steelDark, -0.14), {
 	s(P.red, 0.8, 0.78, 0.09, 0.09, 0.15, { rot = 45 }),
 })
 
+-- ===== Игровые предметы (PROMPT 04, по Figma «Icons — game assets») =====
+local G = {
+	spark = Color3.fromHex("FFC93C"),
+	ember = Color3.fromHex("FF8A3D"),
+	rock = Color3.fromHex("7E7698"),
+	crystal = Color3.fromHex("8FD3FF"),
+	brass = Color3.fromHex("D9A35E"),
+	slag = Color3.fromHex("4A3A40"),
+	shell = Color3.fromHex("6A5A9E"),
+	pearl = Color3.fromHex("E6D4FF"),
+	amber = Color3.fromHex("FFD58A"),
+	bone = Color3.fromHex("F4E8CF"),
+	teal = Color3.fromHex("5BD6B8"),
+}
+
+-- Sparks (валюта): четырёхлучевая звезда.
+DEFS.spark = {
+	s(G.spark, 0.5, 0.5, 0.22, 0.92, 0.5),
+	s(G.spark, 0.5, 0.5, 0.92, 0.22, 0.5),
+	s(G.spark, 0.5, 0.5, 0.42, 0.42, 0.18, { rot = 45, shine = true }),
+	s(Color3.fromHex("FFF6C8"), 0.5, 0.5, 0.16, 0.16, 0.2, { rot = 45, flat = true }),
+	s(WHITE, 0.8, 0.2, 0.08, 0.08, 0.5, { flat = true }),
+}
+
+-- Vigor (здоровье игрока): сердце с крестиком.
+DEFS.vigor = {
+	s(P.pinkDark, 0.5, 0.58, 0.46, 0.46, 0.14, { rot = 45 }),
+	s(P.pink, 0.35, 0.4, 0.4, 0.4, 0.5, { shine = true }),
+	s(P.pink, 0.65, 0.4, 0.4, 0.4, 0.5),
+	s(P.pink, 0.5, 0.56, 0.38, 0.38, 0.12, { rot = 45, flat = true }),
+	s(WHITE, 0.5, 0.5, 0.26, 0.08, 0.5, { flat = true }),
+	s(WHITE, 0.5, 0.5, 0.08, 0.26, 0.5, { flat = true }),
+}
+
+-- Drain (атака): розовый вихрь затягивания.
+DEFS.drain = {
+	s(Color3.fromHex("FF5C8A"), 0.5, 0.5, 0.82, 0.82, 0.5, { ring = 4 }),
+	s(Color3.fromHex("FF8FB0"), 0.5, 0.5, 0.5, 0.5, 0.5, { ring = 4 }),
+	s(Color3.fromHex("FF5C8A"), 0.5, 0.5, 0.2, 0.2, 0.5, { shine = true }),
+}
+
+-- Сундук: крышка, корпус, обручи, замок.
+DEFS.chest = {
+	s(P.wood, 0.5, 0.38, 0.84, 0.36, 0.45, { shine = true }),
+	s(P.wood, 0.5, 0.68, 0.84, 0.44, 0.1),
+	s(P.tan, 0.27, 0.55, 0.09, 0.66, 0.2, { flat = true }),
+	s(P.tan, 0.73, 0.55, 0.09, 0.66, 0.2, { flat = true }),
+	s(P.yellow, 0.5, 0.56, 0.2, 0.24, 0.25),
+	s(INK, 0.5, 0.56, 0.05, 0.08, 0.5, { flat = true }),
+}
+
+-- Капсула скина: бело-розовая пилюля под наклоном.
+DEFS.capsule = {
+	s(P.paper, 0.5, 0.52, 0.44, 0.82, 0.5, { rot = -35 }),
+	s(Color3.fromHex("FF4FA3"), 0.39, 0.36, 0.44, 0.46, 0.5, { rot = -35, shine = true }),
+	s(INK, 0.47, 0.47, 0.5, 0.06, 0.5, { rot = -35, flat = true }),
+	s(Color3.fromHex("FFE27A"), 0.82, 0.2, 0.14, 0.14, 0.15, { rot = 45 }),
+}
+
+-- Реликвия: золотой амулет с бирюзовым камнем.
+DEFS.relic = {
+	s(P.gold, 0.5, 0.17, 0.3, 0.18, 0.5, { ring = 3 }),
+	s(P.yellow, 0.5, 0.6, 0.56, 0.56, 0.16, { rot = 45, shine = true }),
+	s(G.teal, 0.5, 0.6, 0.3, 0.3, 0.5),
+	s(WHITE, 0.45, 0.55, 0.08, 0.06, 0.5, { flat = true }),
+}
+
+-- Материалы (Config/Materials.icon).
+DEFS.ore = {
+	s(G.crystal, 0.44, 0.4, 0.16, 0.48, 0.3, { rot = -12, shine = true }),
+	s(G.crystal, 0.64, 0.45, 0.14, 0.36, 0.3, { rot = 22 }),
+	s(G.crystal, 0.27, 0.55, 0.12, 0.26, 0.3, { rot = -28 }),
+	s(G.rock, 0.5, 0.74, 0.84, 0.34, 0.42, { shine = true }),
+	s(WHITE, 0.82, 0.2, 0.07, 0.07, 0.5, { flat = true }),
+}
+DEFS.gear = {
+	s(G.brass, 0.5, 0.5, 0.92, 0.2, 0.2),
+	s(G.brass, 0.5, 0.5, 0.2, 0.92, 0.2),
+	s(G.brass, 0.5, 0.5, 0.92, 0.2, 0.2, { rot = 45 }),
+	s(G.brass, 0.5, 0.5, 0.92, 0.2, 0.2, { rot = -45 }),
+	s(G.brass, 0.5, 0.5, 0.72, 0.72, 0.5, { shine = true }),
+	s(Color3.fromHex("6B4A2A"), 0.5, 0.5, 0.28, 0.28, 0.5),
+}
+DEFS.thistle = {
+	s(P.purple, 0.38, 0.2, 0.1, 0.3, 0.5, { rot = -25 }),
+	s(P.purple, 0.62, 0.2, 0.1, 0.3, 0.5, { rot = 25 }),
+	s(P.purple, 0.5, 0.16, 0.1, 0.34, 0.5),
+	s(P.greenDark, 0.5, 0.64, 0.46, 0.46, 0.14, { rot = 45 }),
+	s(P.green, 0.36, 0.46, 0.38, 0.38, 0.5, { shine = true }),
+	s(P.green, 0.64, 0.46, 0.38, 0.38, 0.5),
+	s(P.green, 0.5, 0.62, 0.36, 0.36, 0.12, { rot = 45, flat = true }),
+}
+DEFS.pearl = {
+	s(G.shell, 0.5, 0.76, 0.88, 0.34, 0.5),
+	s(G.pearl, 0.5, 0.46, 0.52, 0.52, 0.5, { shine = true }),
+	s(WHITE, 0.58, 0.56, 0.07, 0.07, 0.5, { flat = true, t = 0.3 }),
+}
+DEFS.core = {
+	s(G.ember, 0.5, 0.5, 0.96, 0.96, 0.5, { flat = true, t = 0.7 }),
+	s(G.slag, 0.5, 0.52, 0.78, 0.74, 0.34, { rot = 8, shine = true }),
+	s(G.ember, 0.4, 0.42, 0.26, 0.05, 0.5, { rot = 40, flat = true }),
+	s(G.ember, 0.62, 0.48, 0.24, 0.05, 0.5, { rot = -20, flat = true }),
+	s(G.ember, 0.5, 0.66, 0.05, 0.22, 0.5, { rot = 15, flat = true }),
+	s(Color3.fromHex("FFF1A8"), 0.5, 0.52, 0.16, 0.16, 0.5, { flat = true }),
+}
+DEFS.lantern = {
+	s(G.amber, 0.5, 0.5, 0.96, 0.96, 0.5, { flat = true, t = 0.65 }),
+	s(G.amber, 0.5, 0.52, 0.44, 0.62, 0.2, { rot = 45, shine = true }),
+	s(Color3.fromHex("D9902E"), 0.5, 0.52, 0.03, 0.56, 0.5, { flat = true, t = 0.4 }),
+	s(WHITE, 0.84, 0.18, 0.07, 0.07, 0.5, { flat = true }),
+}
+DEFS.flame = {
+	s(G.ember, 0.5, 0.3, 0.3, 0.3, 0.2, { rot = 45 }),
+	s(G.ember, 0.5, 0.46, 0.44, 0.44, 0.5, { shine = true }),
+	s(Color3.fromHex("FFF4A8"), 0.5, 0.52, 0.2, 0.2, 0.5, { flat = true }),
+	s(Color3.fromHex("B85A36"), 0.5, 0.78, 0.8, 0.3, 0.45),
+}
+DEFS.fang = {
+	s(G.bone, 0.52, 0.5, 0.32, 0.86, 0.5, { rot = 22, shine = true }),
+	s(P.tan, 0.38, 0.2, 0.36, 0.14, 0.5, { rot = 22 }),
+}
+
 Icons.NAMES = {}
 for name in DEFS do
 	table.insert(Icons.NAMES, name)

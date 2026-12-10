@@ -23,6 +23,9 @@ local BLUSH = Color3.fromHex("FF8FB1")
 
 local SIZES: { [string]: number } = {
 	gnashling = 3.2,
+	thudmaw = 6,
+	zipling = 2.2,
+	gloopert = 3.4,
 	mossbun = 3,
 	fizzpip = 2.5,
 	puddlepuff = 2.8,
@@ -517,6 +520,55 @@ local function build(speciesId: string): Model
 			local tx = i * 0.065
 			piece(model, body, "Tooth", Vector3.new(0.045, 0.06, 0.03) * size, CFrame.new(tx * size, (my + 0.015) * size, surfaceZ(size, tx, my) + 0.03 * size) * CFrame.Angles(0, 0, math.rad(45)), bone)
 		end
+	elseif speciesId == "thudmaw" then
+		-- Тяжеловес: каменные пластины на спине, тяжёлый лоб, маленькие сердитые глаза, широкая пасть с клыками снизу.
+		local stone = Color3.fromHex("8C7A6A")
+		for i = 0, 4 do
+			local t = (i - 2) / 2
+			piece(model, body, "Plate", Vector3.new(0.42 - math.abs(t) * 0.1, 0.1, 0.22) * size, CFrame.new(0, top - math.abs(t) * 0.05 * size, t * 0.3 * size) * CFrame.Angles(math.rad(-18 + t * 22), 0, 0), stone, Enum.Material.Slate)
+		end
+		piece(model, body, "Brow", Vector3.new(0.56, 0.12, 0.16) * size, CFrame.new(0, 0.16 * size, surfaceZ(size, 0, 0.16) + 0.04 * size) * CFrame.Angles(math.rad(-12), 0, 0), stone, Enum.Material.Slate)
+		for _, side in { -1, 1 } do
+			local x, y = side * 0.15, 0.06
+			local eye = CFrame.new(x * size, y * size, surfaceZ(size, x, y) + 0.02 * size)
+			orb(model, body, "AngryEye", Vector3.new(0.09, 0.07, 0.05) * size, eye, Color3.fromHex("FFB347"), Enum.Material.Neon)
+			local fx = side * 0.12
+			piece(model, body, "Tusk", Vector3.new(0.06, 0.13, 0.06) * size, CFrame.new(fx * size, -0.11 * size, surfaceZ(size, fx, -0.14) - 0.01 * size) * CFrame.Angles(0, 0, math.rad(side * -12)), Color3.fromHex("EDE3CF"))
+			piece(model, body, "Foot", Vector3.new(0.22, 0.1, 0.3) * size, CFrame.new(side * 0.24 * size, -SHELL_DROP * size - SHELL_HEIGHT * 0.42 * size, 0.04 * size), stone, Enum.Material.Slate)
+		end
+		piece(model, body, "Mouth", Vector3.new(0.4, 0.07, 0.04) * size, CFrame.new(0, -0.16 * size, surfaceZ(size, 0, -0.16) + 0.01 * size), Color3.fromHex("2A1418"))
+	elseif speciesId == "zipling" then
+		-- Шустрик: обтекаемое тело, длинные откинутые уши-антенны, большие хитрые глаза, «полосы скорости».
+		for _, side in { -1, 1 } do
+			piece(model, body, "Ear", Vector3.new(0.08, 0.5, 0.12) * size, CFrame.new(side * 0.16 * size, top + 0.12 * size, 0.12 * size) * CFrame.Angles(math.rad(55), 0, math.rad(side * -18)), Color3.fromHex("F5E66A"))
+			orb(model, body, "EarTip", Vector3.new(0.12, 0.12, 0.12) * size, CFrame.new(side * 0.22 * size, top + 0.28 * size, 0.36 * size), Color3.fromHex("FF8A3D"), Enum.Material.Neon)
+			local x, y = side * 0.16, 0.06
+			local eye = CFrame.new(x * size, y * size, surfaceZ(size, x, y) + 0.03 * size)
+			orb(model, body, "Eye", Vector3.new(0.17, 0.2, 0.06) * size, eye, Color3.new(1, 1, 1))
+			orb(model, body, "Pupil", Vector3.new(0.08, 0.12, 0.04) * size, eye * CFrame.new(side * 0.02 * size, 0, -0.025 * size), INK)
+			piece(model, body, "Brow", Vector3.new(0.16, 0.035, 0.04) * size, CFrame.new(x * size, (y + 0.15) * size, surfaceZ(size, x, y + 0.15) + 0.03 * size) * CFrame.Angles(0, 0, math.rad(side * 20)), INK)
+		end
+		for i = 1, 3 do
+			piece(model, body, "Streak", Vector3.new(0.05, 0.04, 0.3) * size, CFrame.new((i - 2) * 0.12 * size, -0.05 * size + i * 0.04 * size, 0.42 * size), Color3.fromHex("FFF7C2"), Enum.Material.Neon, 0.3)
+		end
+		piece(model, body, "Smirk", Vector3.new(0.18, 0.04, 0.03) * size, CFrame.new(0.03 * size, -0.12 * size, surfaceZ(size, 0, -0.12) + 0.01 * size) * CFrame.Angles(0, 0, math.rad(-10)), Color3.fromHex("2A1418"))
+	elseif speciesId == "gloopert" then
+		-- Плевун: полупрозрачное зелёное желе, вытянутый «носик-трубка», капли жижи, прищуренные глаза.
+		shell.Transparency = 0.15
+		local goo = Color3.fromHex("A6F06A")
+		piece(model, body, "Spout", Vector3.new(0.16, 0.16, 0.22) * size, CFrame.new(0, -0.06 * size, surfaceZ(size, 0, -0.06) - 0.08 * size), goo:Lerp(Color3.new(0, 0, 0), 0.25), Enum.Material.SmoothPlastic)
+		orb(model, body, "SpoutHole", Vector3.new(0.1, 0.1, 0.04) * size, CFrame.new(0, -0.06 * size, surfaceZ(size, 0, -0.06) - 0.19 * size), Color3.fromHex("2A3A14"))
+		for _, side in { -1, 1 } do
+			local x, y = side * 0.17, 0.12
+			local eye = CFrame.new(x * size, y * size, surfaceZ(size, x, y) + 0.03 * size)
+			orb(model, body, "AngryEye", Vector3.new(0.15, 0.08, 0.05) * size, eye, Color3.fromHex("F7FFE0"), Enum.Material.Neon)
+			orb(model, body, "Pupil", Vector3.new(0.05, 0.05, 0.03) * size, eye * CFrame.new(0, 0, -0.025 * size), INK)
+		end
+		for i = 1, 4 do
+			local a = i / 4 * math.pi * 2
+			orb(model, body, "Drip", Vector3.new(0.1, 0.16, 0.1) * size, CFrame.new(math.cos(a) * 0.4 * size, -0.2 * size, math.sin(a) * 0.36 * size), goo, Enum.Material.Glass, 0.25)
+		end
+		orb(model, body, "GooCore", Vector3.new(0.36, 0.36, 0.36) * size, CFrame.new(0, -0.08 * size, 0.04 * size), Color3.fromHex("E1FF7A"), Enum.Material.Neon, 0.5)
 	end
 
 	return model

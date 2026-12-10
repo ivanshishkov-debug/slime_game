@@ -6,7 +6,9 @@
 	  • Полоса босса сверху: имя, титул, здоровье, отметка щита; реплики фаз — баннером.
 	  • Предупреждения атак (CombatFx "tele") — локальные метки на земле: круг (slam), кольцо (ring), капли (rain),
 	    полоса (charge). Метка заполняется к моменту удара — видно, когда отойти или прыгнуть.
-	  • Gnashling: перед броском (атрибут Windup) — красная подсветка и звук; оглушённый (Dazed) — кружатся звёздочки.
+	  • Агрессивные: перед атакой (атрибут Windup) — красная подсветка и звук; плевки Gloopert летят по дуге, лужа.
+	  • Здоровье игрока (атрибуты Vigor / VigorMax) — полоса над слотами, видна после удара; «slow» — замедление.
+	  • Чужие лучи высасывания (CombatFx "drain"); победа над противником — «pop».
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -18,6 +20,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared:WaitForChild("Net"))
 local Tags = require(Shared:WaitForChild("Tags"))
+local Bosses = require(Shared:WaitForChild("Config"):WaitForChild("Bosses"))
 
 local UI = script.Parent.Parent:WaitForChild("UI")
 local Theme = require(UI:WaitForChild("Theme"))
@@ -27,6 +30,8 @@ local MovementController = require(script.Parent.MovementController)
 local HudController = require(script.Parent.HudController)
 
 local C = Theme.COLORS
+local DRAIN_PINK = Color3.fromHex("FF5C8A")
+local GOO = Color3.fromHex("9BE36A")
 
 local CombatController = {
 	Name = "CombatController",
@@ -180,48 +185,141 @@ end
 
 -- ===== Полоса босса =====
 
+-- ===== Полоса босса (крупная: имя, титул, фазы, здоровье с «догоняющей» подложкой, щит) =====
+
+local barLag: Frame
+local barPhase: TextLabel
+local barValue: TextLabel
+
 local function buildBar()
 	bar = Theme.panel(gui, C.panel, {
 		Name = "BossBar",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 62),
-		Size = UDim2.fromOffset(460, 66),
+		Size = UDim2.fromOffset(560, 84),
 		Visible = false,
 	})
-	barName = Theme.label(bar, "", 18, { FontFace = Theme.FONT_HEAVY, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(0.6, 0, 0, 22), TextXAlignment = Enum.TextXAlignment.Left })
-	barTitle = Theme.label(bar, "", 12, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 9), Size = UDim2.new(0.4, 0, 0, 18), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.muted })
-	local track = Theme.panel(bar, C.panelDark, { Position = UDim2.fromOffset(14, 34), Size = UDim2.new(1, -28, 0, 20) })
+	local stripe = Instance.new("Frame")
+	stripe.Name = "Stripe"
+	stripe.BackgroundColor3 = C.red
+	stripe.BorderSizePixel = 0
+	stripe.Size = UDim2.new(1, -24, 0, 6)
+	stripe.Position = UDim2.fromOffset(12, 6)
+	Theme.corner(stripe, 3)
+	stripe.Parent = bar
+	barName = Theme.label(bar, "", 22, { FontFace = Theme.FONT_HEAVY, Position = UDim2.fromOffset(16, 14), Size = UDim2.new(0.6, 0, 0, 26), TextXAlignment = Enum.TextXAlignment.Left })
+	barTitle = Theme.label(bar, "", 12, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 14), Size = UDim2.new(0.4, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.muted })
+	barPhase = Theme.label(bar, "", 12, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 28), Size = UDim2.new(0.4, 0, 0, 14), TextXAlignment = Enum.TextXAlignment.Right, FontFace = Theme.FONT_BODY_HEAVY, TextColor3 = Theme.deep(C.red) })
+	local track = Theme.panel(bar, C.ink, { Name = "Track", Position = UDim2.fromOffset(16, 46), Size = UDim2.new(1, -32, 0, 26) })
+	barLag = Instance.new("Frame")
+	barLag.Name = "Lag"
+	barLag.BorderSizePixel = 0
+	barLag.BackgroundColor3 = Color3.fromHex("FFE3A0")
+	barLag.Position = UDim2.fromOffset(3, 3)
+	barLag.Size = UDim2.new(1, -6, 1, -6)
+	Theme.corner(barLag, 8)
+	barLag.Parent = track
 	barFill = Instance.new("Frame")
+	barFill.Name = "Fill"
 	barFill.BorderSizePixel = 0
 	barFill.BackgroundColor3 = C.red
-	barFill.Size = UDim2.fromScale(1, 1)
-	Theme.corner(barFill, 6)
+	barFill.Position = UDim2.fromOffset(3, 3)
+	barFill.Size = UDim2.new(1, -6, 1, -6)
+	barFill.ZIndex = 2
+	Theme.corner(barFill, 8)
 	barFill.Parent = track
-	barShield = Theme.label(track, "SHIELDED · HIT THE CORES", 12, { FontFace = Theme.FONT_BODY_HEAVY, ZIndex = 4, Visible = false, TextColor3 = C.white })
+	local shine = Instance.new("Frame")
+	shine.BackgroundColor3 = C.white
+	shine.BackgroundTransparency = 0.65
+	shine.BorderSizePixel = 0
+	shine.Position = UDim2.fromOffset(4, 2)
+	shine.Size = UDim2.new(1, -8, 0.35, 0)
+	shine.ZIndex = 3
+	Theme.corner(shine, 4)
+	shine.Parent = barFill
+	barValue = Theme.label(track, "", 13, { FontFace = Theme.FONT_HEAVY, ZIndex = 5, TextColor3 = C.white })
+	local valueOutline = Instance.new("UIStroke")
+	valueOutline.Color = C.ink
+	valueOutline.Thickness = 1.5
+	valueOutline.Parent = barValue
+	barShield = Theme.label(track, "SHIELDED · DRAIN THE CORES", 13, { FontFace = Theme.FONT_HEAVY, ZIndex = 6, Visible = false, TextColor3 = C.white })
 	local outline = Instance.new("UIStroke")
 	outline.Color = C.ink
 	outline.Thickness = 1.5
 	outline.Parent = barShield
 end
 
+-- ===== Здоровье игрока (Vigor) =====
+
+local vigorPanel: Frame
+local vigorFill: Frame
+local vigorText: TextLabel
+local vigorShownUntil = 0
+
+local function buildVigor()
+	vigorPanel = Theme.panel(gui, C.panel, {
+		Name = "Vigor",
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -112),
+		Size = UDim2.fromOffset(260, 34),
+		Visible = false,
+	})
+	local heart = Instance.new("Frame")
+	heart.Name = "Heart"
+	heart.AnchorPoint = Vector2.new(0, 0.5)
+	heart.Position = UDim2.new(0, 10, 0.5, 0)
+	heart.Size = UDim2.fromOffset(18, 18)
+	heart.Rotation = 45
+	heart.BackgroundColor3 = DRAIN_PINK
+	heart.BorderSizePixel = 0
+	Theme.corner(heart, 5)
+	Theme.stroke(heart, 2)
+	heart.Parent = vigorPanel
+	local track = Theme.panel(vigorPanel, C.panelDark, { Position = UDim2.fromOffset(38, 8), Size = UDim2.new(1, -86, 0, 18) })
+	vigorFill = Instance.new("Frame")
+	vigorFill.BorderSizePixel = 0
+	vigorFill.BackgroundColor3 = C.green
+	vigorFill.Size = UDim2.fromScale(1, 1)
+	Theme.corner(vigorFill, 6)
+	vigorFill.Parent = track
+	vigorText = Theme.label(vigorPanel, "100", 14, { FontFace = Theme.FONT_HEAVY, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(40, 20), TextXAlignment = Enum.TextXAlignment.Right })
+end
+
+local function updateVigor()
+	local value = player:GetAttribute("Vigor")
+	local maxValue = player:GetAttribute("VigorMax")
+	if type(value) ~= "number" or type(maxValue) ~= "number" then
+		vigorPanel.Visible = false
+		return
+	end
+	local fraction = math.clamp(value / maxValue, 0, 1)
+	vigorPanel.Visible = value < maxValue or os.clock() < vigorShownUntil
+	vigorFill.Size = UDim2.fromScale(fraction, 1)
+	vigorFill.BackgroundColor3 = if fraction > 0.5 then C.green elseif fraction > 0.25 then C.yellow else C.red
+	vigorText.Text = tostring(value)
+end
+
 local function onCombatEvent(kind: string, ...: any)
 	local args = { ... }
 	if kind == "hit" then
-		local velocity, daze = args[1] :: Vector3, args[2] :: number
+		local velocity, slow = args[1] :: Vector3, args[2] :: number
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root then
 			root.AssemblyLinearVelocity = velocity
 		end
-		MovementController:Slow(daze, 0.45)
+		MovementController:Slow(slow, 0.5)
 		shake(0.6, 0.35)
 		AudioManager.play("player_hit")
 		flash.BackgroundTransparency = 0.55
 		TweenService:Create(flash, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
-		local count, limit = args[4], args[5]
-		if type(count) == "number" and type(limit) == "number" and count == limit - 1 then
-			HudController:Toast("warning", "One more hit and you're out! Back off for a moment.")
+		vigorShownUntil = os.clock() + 3
+		local left, maxValue = args[4], args[5]
+		if type(left) == "number" and type(maxValue) == "number" and left <= maxValue * 0.3 then
+			HudController:Toast("warning", "Low vigor! Back off for a moment to recover.")
 		end
+	elseif kind == "slow" then
+		MovementController:Slow(args[1] :: number, 0.5)
 	elseif kind == "ko" then
 		flash.BackgroundColor3 = C.ink
 		flash.BackgroundTransparency = 0
@@ -234,7 +332,10 @@ local function onCombatEvent(kind: string, ...: any)
 		activeBoss = args[1]
 		barName.Text = args[2]
 		barTitle.Text = args[3]
-		barFill.Size = UDim2.fromScale(1, 1)
+		barFill.Size = UDim2.new(1, -6, 1, -6)
+		barLag.Size = barFill.Size
+		barValue.Text = ""
+		barPhase.Text = ""
 		bar.Visible = true
 		Theme.pop(bar, 0.85)
 		AudioManager.sting("boss_intro")
@@ -244,10 +345,19 @@ local function onCombatEvent(kind: string, ...: any)
 		if args[1] == activeBoss or activeBoss == nil then
 			activeBoss = args[1]
 			bar.Visible = true
-			local hp, maxHp, shielded = args[2] :: number, args[3] :: number, args[5] == true
-			TweenService:Create(barFill, TweenInfo.new(0.25), { Size = UDim2.fromScale(math.clamp(hp / math.max(maxHp, 1), 0, 1), 1) }):Play()
+			local hp, maxHp, phase, shielded = args[2] :: number, args[3] :: number, args[4], args[5] == true
+			local fraction = math.clamp(hp / math.max(maxHp, 1), 0, 1)
+			local size = UDim2.new(fraction, -6 * fraction, 1, -6)
+			barFill.Size = size
+			TweenService:Create(barLag, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0.25), { Size = size }):Play()
 			barFill.BackgroundColor3 = if shielded then C.blue else C.red
 			barShield.Visible = shielded
+			barValue.Visible = not shielded
+			barValue.Text = `{math.ceil(hp)} / {math.ceil(maxHp)}`
+			local def = Bosses.byId[activeBoss :: string]
+			if def and type(phase) == "number" then
+				barPhase.Text = `PHASE {phase} / {#def.phases}`
+			end
 		end
 	elseif kind == "bossLine" then
 		HudController:Toast("info", tostring(args[2]))
@@ -261,6 +371,98 @@ local function onCombatEvent(kind: string, ...: any)
 			end
 		end
 	end
+end
+
+-- ===== Эффекты врагов =====
+
+-- Плевок Gloopert: капля жижи летит по дуге за flight секунд.
+local function spitGlob(from: Vector3, to: Vector3, flight: number)
+	local glob = Instance.new("Part")
+	glob.Anchored = true
+	glob.CanCollide = false
+	glob.CanQuery = false
+	glob.CanTouch = false
+	glob.Shape = Enum.PartType.Ball
+	glob.Material = Enum.Material.Glass
+	glob.Transparency = 0.15
+	glob.Color = GOO
+	glob.Size = Vector3.one * 1.6
+	glob.Parent = fxFolder
+	AudioManager.play("goo_spit", glob)
+	local started = os.clock()
+	local connection: RBXScriptConnection
+	connection = RunService.RenderStepped:Connect(function()
+		local t = math.clamp((os.clock() - started) / flight, 0, 1)
+		local pos = from:Lerp(to, t) + Vector3.new(0, math.sin(t * math.pi) * 9, 0)
+		glob.Position = pos
+		if t >= 1 then
+			connection:Disconnect()
+			glob:Destroy()
+		end
+	end)
+end
+
+local function puddle(spot: Vector3, radius: number, seconds: number)
+	local pool = disc(spot, radius, GOO, 0.35)
+	pool.Material = Enum.Material.Glass
+	AudioManager.play("goo_splat", pool)
+	puff(spot, GOO, 10, 1.4)
+	TweenService:Create(pool, TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 1 }):Play()
+	task.delay(seconds + 0.1, function()
+		pool:Destroy()
+	end)
+end
+
+-- Лучи других игроков (свой рисует VacuumFxController).
+local otherBeams: { [number]: { beam: Beam, a0: Attachment, a1: Attachment } } = {}
+
+local function clearBeam(userId: number)
+	local entry = otherBeams[userId]
+	if entry then
+		entry.beam:Destroy()
+		entry.a0:Destroy()
+		entry.a1:Destroy()
+		otherBeams[userId] = nil
+	end
+end
+
+local function otherDrain(userId: number, targetId: string?)
+	clearBeam(userId)
+	if targetId == nil or userId == player.UserId then
+		return
+	end
+	local other = Players:GetPlayerByUserId(userId)
+	local character = other and other.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local target: Instance? = nil
+	for _, instance in CollectionService:GetTagged("CombatTarget") do
+		if instance:GetAttribute("CombatTarget") == targetId then
+			target = instance
+			break
+		end
+	end
+	local targetPart = target and (if target:IsA("Model") then target.PrimaryPart else target)
+	if root == nil or targetPart == nil or not targetPart:IsA("BasePart") then
+		return
+	end
+	local a0 = Instance.new("Attachment")
+	a0.Position = Vector3.new(0, 1, -2)
+	a0.Parent = root
+	local a1 = Instance.new("Attachment")
+	a1.Parent = targetPart
+	local beam = Instance.new("Beam")
+	beam.Attachment0 = a1
+	beam.Attachment1 = a0
+	beam.Color = ColorSequence.new(DRAIN_PINK)
+	beam.LightEmission = 1
+	beam.Width0 = 1.2
+	beam.Width1 = 0.4
+	beam.FaceCamera = true
+	beam.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	beam.TextureSpeed = 2
+	beam.Transparency = NumberSequence.new(0.2, 0.5)
+	beam.Parent = root
+	otherBeams[userId] = { beam = beam, a0 = a0, a1 = a1 }
 end
 
 local function onFx(kind: string, ...: any)
@@ -288,9 +490,6 @@ local function onFx(kind: string, ...: any)
 		end
 	elseif kind == "drop" then
 		puff(args[1], args[3], 12, 2)
-	elseif kind == "impact" then
-		puff(args[1], C.white, 8, 1.2)
-		AudioManager.play("boss_hit")
 	elseif kind == "shatter" then
 		puff(args[1], args[2], 20, 1.5)
 		AudioManager.play("chest_rare")
@@ -299,19 +498,28 @@ local function onFx(kind: string, ...: any)
 		shake(0.7, 0.8)
 	elseif kind == "windup" then
 		AudioManager.play("gnash_windup")
+	elseif kind == "pop" then
+		-- Противник побеждён: облачко его цвета, искры, хлопок.
+		puff(args[1], args[2], 26, 2.2)
+		puff(args[1], DRAIN_PINK, 12, 1.2)
+		AudioManager.play("enemy_pop")
+	elseif kind == "spit" then
+		spitGlob(args[1], args[2], args[3])
+	elseif kind == "puddle" then
+		puddle(args[1], args[2], args[3])
+	elseif kind == "drain" then
+		otherDrain(args[1], args[2])
 	end
 end
 
--- ===== Gnashling =====
+-- ===== Замах агрессивных: красная подсветка =====
 
 local highlights: { [Model]: Highlight } = {}
-local stars: { [Model]: BillboardGui } = {}
 
 local function updateHostiles()
 	for _, model in CollectionService:GetTagged(Tags.CREATURE) do
 		if model:IsA("Model") and model:GetAttribute("Aggressive") == true then
 			local windup = model:GetAttribute("Windup") == true
-			local dazed = model:GetAttribute("Dazed") == true
 			local h = highlights[model]
 			if windup and h == nil then
 				h = Instance.new("Highlight")
@@ -326,36 +534,6 @@ local function updateHostiles()
 				h:Destroy()
 				highlights[model] = nil
 			end
-			local s = stars[model]
-			if dazed and s == nil then
-				s = Instance.new("BillboardGui")
-				s.Size = UDim2.fromOffset(60, 22)
-				s.StudsOffset = Vector3.new(0, 3, 0)
-				s.LightInfluence = 0
-				s.Adornee = model.PrimaryPart
-				for i = 1, 3 do
-					local star = Instance.new("Frame")
-					star.Name = "Star"
-					star.Size = UDim2.fromOffset(10, 10)
-					star.Rotation = 45
-					star.BackgroundColor3 = C.yellow
-					star.BorderSizePixel = 0
-					star:SetAttribute("Phase", i / 3)
-					Theme.corner(star, 2)
-					star.Parent = s
-				end
-				s.Parent = gui
-				stars[model] = s
-			elseif not dazed and s then
-				s:Destroy()
-				stars[model] = nil
-			end
-		end
-	end
-	for model, s in stars do
-		if model.Parent == nil then
-			s:Destroy()
-			stars[model] = nil
 		end
 	end
 	for model, h in highlights do
@@ -382,13 +560,22 @@ function CombatController.Start(_self)
 	flash.ZIndex = 50
 	flash.Parent = gui
 	buildBar()
+	buildVigor()
 	gui.Parent = player:WaitForChild("PlayerGui")
-	fxFolder = Instance.new("Folder")
-	fxFolder.Name = "CombatFx"
-	fxFolder.Parent = workspace
+	local existing = workspace:FindFirstChild("CombatFx")
+	if existing and existing:IsA("Folder") then
+		fxFolder = existing
+	else
+		fxFolder = Instance.new("Folder")
+		fxFolder.Name = "CombatFx"
+		fxFolder.Parent = workspace
+	end
 
 	Net.onClientEvent("CombatEvent", onCombatEvent)
 	Net.onClientEvent("CombatFx", onFx)
+	Players.PlayerRemoving:Connect(function(other)
+		clearBeam(other.UserId)
+	end)
 
 	local accumulator = 0
 	RunService.RenderStepped:Connect(function(dt)
@@ -400,19 +587,11 @@ function CombatController.Start(_self)
 		else
 			shakePower = 0
 		end
-		-- Звёздочки оглушения кружатся.
-		for _, s in stars do
-			for _, star in s:GetChildren() do
-				if star:IsA("Frame") then
-					local phase = (star:GetAttribute("Phase") :: number) + now * 1.2
-					star.Position = UDim2.new(0.5 + math.cos(phase * math.pi * 2) * 0.4, -5, 0.5 + math.sin(phase * math.pi * 2) * 0.25, -5)
-				end
-			end
-		end
 		accumulator += dt
 		if accumulator >= 0.15 then
 			accumulator = 0
 			updateHostiles()
+			updateVigor()
 		end
 	end)
 end

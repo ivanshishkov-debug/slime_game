@@ -1,35 +1,53 @@
-# BOSSES (PROMPT 03)
+# BOSSES (PROMPT 04)
 
-Код: `shared/Config/Bosses.luau`, `server/Services/BossService.luau`, `server/Services/CombatService.luau`, клиент `CombatController.luau`.
-Дизайн оригинальный: процедурные модели из примитивов, без чужих персонажей.
+Код: `shared/Config/Bosses.luau`, `server/Services/BossService.luau`, `server/Services/CombatService.luau`, `server/Services/DevBossService.luau` (Boss Lab), клиент `CombatController.luau`, `DevBossController.luau`.
+Дизайн оригинальный: процедурные модели из примитивов.
 
-## Как идёт бой
-- **Урон:** игрок выстреливает предметом (ПКМ) или существом в босса. Предмет наносит 2, существо 4, с Kiln Nozzle урон ×1.5. Попадание считает CombatService по траектории выпущенного объекта, на сервере. Во время боя у арены каждые 7 с появляется еда-«патроны».
-- **Атаки с предупреждением** (на земле рисуется метка; для каждой атаки ≥ 0.9 с, проверяется тестом):
-  - slam — круг заполняется к удару, нужно отойти;
-  - ring — волна, её нужно перепрыгнуть;
-  - rain — несколько кругов-капель;
-  - charge — полоса рывка, нужно отойти вбок.
-- **По игроку:** отбрасывание и замедление. Третий удар за 12 с — «нокаут»: экран темнеет, игрока переносит к входу арены, 4 с неуязвимости. Без смерти и без потери вещей. Thistle Guard ослабляет отбрасывание и даёт +1 удар запаса.
-- **Фазы:** по доле HP. У Матриарха щит из 3 светящихся ядер: по 2 попадания в каждое, пока щит стоит, урона нет.
-- **Сброс:** если на арене (радиус × `LEASH`) нет игроков дольше `DISENGAGE` секунд, босс засыпает с полным HP.
-- **HP растёт с числом игроков** (`Loot.scaledHp`).
+## Бой
+- Урон — удержание атаки ([[PVE_DRAIN]]): 10 HP/с с 22 studs при прямой видимости. Еды-«патронов» и выстрелов больше нет.
+- Атаки с меткой на земле (≥ 0.9 с, тест):
+  - slam — круг, удар 30;
+  - ring — волна, перепрыгнуть, удар 22;
+  - rain — капли, удар 18;
+  - charge — полоса, уйти вбок, удар 32.
+- Удары отнимают Vigor, ни один не убивает с полного здоровья. При 0 — KO: перенос ко входу арены и 4 с неуязвимости.
+- Фазы по доле HP. Щит — 3 ядра по 40 HP: пока стоит хоть одно, босс неуязвим («Shielded! Drain the glowing cores first.»).
+- Нет игроков на арене дольше `DISENGAGE` — босс засыпает с полным HP. HP растёт с числом игроков.
 
-## Стражи
+## Стражи: где и как дойти
+| Id | Имя | HP | Где | Как дойти обычной игрой | Условие |
+|---|---|---|---|---|---|
+| thistlehide | Old Thistlehide (мини) | 220 | Mossmeadow, Bramble Hollow (запад) | от хаба на запад в лес, кольцо терновника | войти в кольцо |
+| mirebell | Mirebell (мини) | 300 | Gloomwood, Whisperbog | врата Gloomwood (1500 Sparks, 3 вида, Aether), на запад за завесу лиан | подойти |
+| matriarch | The Lantern Matriarch | 620 | Gloomwood, Lantern Hollow (юг, за Elder Roots) | через Gloomwood на юг | победить Mirebell → алтарь |
+| slagback | Slagback (мини) | 360 | Ember Reach, Obsidian Shelf | врата Ember (gate_gloomwood + 4 вида + Nova), на юг под обсидиановую арку | подойти |
+| kilnmother | Kilnmother | 820 | Ember Reach, Kiln Crown (северный проход) | на север по коридору x 588–604 | Kiln Key от Slagback → 3 Kiln Seals → ворота → алтарь |
 
-| Id | Имя | Тип | Где | HP | Атаки | Первая награда |
+В Атласе у каждого стража есть строка «как дойти» и кнопка **Show way**: над ареной ставится маркер с расстоянием, он исчезает в 25 studs от цели.
+
+**Исправлено (PROMPT 04):**
+- невидимые граничные стены Ember (z = 161) и Mossmeadow (z = 401) перекрывали коридоры к Kiln Crown и Sunset Cove — **до Kilnmother нельзя было дойти пешком**;
+- ступени рельефа на входах в арены и в бухту сглажены, в кольце холмов арены есть проём.
+
+Аудит путей (`pathaudit`, PathfindingService от спавна, врата условно открыты): все 10 участков — **Success**.
+
+## Награды
+Первая победа — реликвия, скин и материалы. Повторная — Sparks и шанс на материал, откат 20–30 мин. Запись `exploration.bosses[id]` делается до выдачи.
+
+## Boss Lab — тест в Studio
+- Доступ только в Studio или владельцу места (`game.CreatorId`) / `DEV_USER_IDS` (пусто). Сервер ставит атрибут `Developer`, а запросы `DevBoss` от остальных отбрасывает. Обычный игрок кнопку не видит.
+- В игре: кнопка **LAB** справа. Строка на каждого босса: Go · Start · Attack (по кругу) · 50% · 10% · Kill · Reset · Rewards. Сверху: Unlock (врата, Mirebell, Kiln Key, Kiln Seals), Heal и спавн 4 агрессивных видов.
+- Dev-команды (`workspace:SetAttribute("DevCommand", …)` или `DevAutorun`):
+  - `lab <action> <boss> [arg]`;
+  - `labcheck` — прогон всех боссов;
+  - `pvecheck [вид]`;
+  - `pathaudit`.
+
+### Результат `labcheck` (2026-12-10)
+| Босс | Атаки | Min Vigor | 50 % | Победа | Награда | Повтор |
 |---|---|---|---|---|---|---|
-| thistlehide | Old Thistlehide | мини | Bramble Hollow | 36 | charge, quills (slam) | Thistle Crown, скин Bramble Knight, Thistle Heart, 300 |
-| mirebell | Mirebell | мини | Whisperbog | 60 | spit (rain), belly (ring), призыв Gnashling | Mire Pearl, Ancient Gear, 450 |
-| matriarch | The Lantern Matriarch | босс | Lantern Hollow | 140 | lanterns, pulse, hush + щит ядер | Matriarch's Veil, скин Lanternlight, Matriarch Glass, 1200 |
-| slagback | Slagback | мини | Obsidian Shelf | 80 | charge, quake, slag | **Kiln Key**, Slag Core, Ancient Gear, 600 |
-| kilnmother | Kilnmother | босс | Kiln Crown | 200 | magma, shock, press, roll | скин Kilnforged, Kiln Ember, 3 Ancient Gear, 2000 |
-
-Мини-боссы просыпаются, когда игрок подходит. Большие боссы — через алтарь: Матриарх только после победы над Mirebell, Kilnmother только после Kiln Seals.
-
-**Повторные бои** дают Sparks и шанс на материал, с откатом 20–30 мин на игрока. Реликвии и скины выдаются только за первую победу. Запись `exploration.bosses[id] = {wins, last}` делается **до** выдачи награды.
-
-## Связи
-- Победа над Mirebell открывает Матриарха.
-- Kiln Key от Slagback нужен для Kiln Seals, а они открывают Kilnmother.
-- Материалы с боссов идут в Gear-улучшения (`ECONOMY` → Upgrades).
+| thistlehide | charge, quills ✓ | 68 | 110/220 | wins 0→1 | +700 | ✓ |
+| mirebell | belly, spit ✓ | 60 | 150/300 | 0→1 | +450 | ✓ |
+| matriarch | hush, lanterns, pulse ✓ | 30 | 310/620 | 0→1 | +1800 | ✓ |
+| slagback | charge, quake, slag ✓ | 68 | 180/360 | 0→1 | +600 | ✓ |
+| kilnmother | magma, press, roll, shock ✓ | 20 | 410/820 | 0→1 | +2900 | ✓ |

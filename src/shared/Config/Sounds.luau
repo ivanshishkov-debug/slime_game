@@ -107,6 +107,11 @@ local Sounds: { [string]: SoundDef } = {
 	player_hit = { id = rbx(9047207931), volume = 0.5, pitch = { 0.7, 0.8 }, group = "SFX" }, -- APM Outrunning - Hit (ниже)
 	gnash_windup = { id = rbx(1845713466), volume = 0.45, pitch = { 1.2, 1.35 }, group = "SFX", rolloff = 70 }, -- APM Nervous Ghosts F
 	geyser = { id = rbx(12222095), volume = 0.5, pitch = { 0.9, 1 }, group = "SFX" }, -- Roblox Rocket whoosh 01
+	-- PvE-высасывание (PROMPT 04)
+	drain_start = { id = rbx(1841185923), volume = 0.45, pitch = { 1.1, 1.2 }, group = "SFX" }, -- APM Slurp and Slap
+	enemy_pop = { id = rbx(94467136212002), volume = 0.55, pitch = { 0.95, 1.1 }, group = "SFX" }, -- APM Boom Power Up
+	goo_spit = { id = rbx(12222152), volume = 0.5, pitch = { 1.2, 1.4 }, group = "SFX" }, -- Roblox splat.wav
+	goo_splat = { id = rbx(12222152), volume = 0.55, pitch = { 0.8, 0.9 }, group = "SFX" }, -- Roblox splat.wav (ниже)
 }
 
 -- ===== Музыка: плейлисты по контексту (случайный трек, без повтора подряд, плавный переход) =====

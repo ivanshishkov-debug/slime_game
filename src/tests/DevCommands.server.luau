@@ -29,6 +29,9 @@ local DayNightService = require(Services.DayNightService) :: any
 local WeatherService = require(Services.WeatherService) :: any
 local BossService = require(Services.BossService) :: any
 local HostileService = require(Services.HostileService) :: any
+local DevBossService = require(Services.DevBossService) :: any
+local CombatService = require(Services.CombatService) :: any
+local BossesConfig = require(ReplicatedStorage.Shared.Config.Bosses)
 local MapService = require(Services.MapService) :: any
 local WorldAreas = require(ReplicatedStorage.Shared.Config.WorldAreas)
 local MaterialsConfig = require(ReplicatedStorage.Shared.Config.Materials)
@@ -89,9 +92,184 @@ local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 		local id, amount = string.match(arg or "", "^(%S+)%s+(%d+)$")
 		return id ~= nil and BossService:Damage(id, player, tonumber(amount))
 	end,
-	-- hostile — Gnashling в 20 studs перед игроком.
-	hostile = function(player)
-		return HostileService:SpawnNear(player)
+	-- pathaudit — путь пешком от спавна до каждой арены/участка (врата условно открыты, только Terrain под целью).
+	pathaudit = function()
+		task.spawn(function()
+			local PFS = game:GetService("PathfindingService")
+			local gates = {}
+			for _, tag in { "Gate", "RiteGate" } do
+				for _, g in CollectionService:GetTagged(tag) do
+					if g:IsA("BasePart") and g.CanCollide then
+						g.CanCollide = false
+						table.insert(gates, g)
+					end
+				end
+			end
+			local spawn = workspace:FindFirstChildWhichIsA("SpawnLocation", true) :: SpawnLocation
+			local start = spawn.Position + Vector3.new(0, 3, 0)
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Include
+			params.FilterDescendantsInstances = { workspace.Terrain }
+			params.IgnoreWater = true
+			local out = {}
+			for _, id in { "bramble_hollow", "whisperbog", "matriarch_hollow", "obsidian_shelf", "kiln_crown", "sunset_cove", "windy_bluffs", "mossy_grotto", "root_den", "lava_tube" } do
+				local area: any = WorldAreas.byId[id]
+				local c = area.center
+				local hit = workspace:Raycast(Vector3.new(c.X, 250, c.Z), Vector3.new(0, -500, 0), params)
+				local goal = if area.cave then area.cave.hall - Vector3.new(0, area.cave.hallRadius * 0.45 - 2, 0) else (if hit then hit.Position else c) + Vector3.new(0, 2, 0)
+				local path = PFS:CreatePath({ AgentRadius = 2, AgentHeight = 5, AgentCanJump = true, WaypointSpacing = 12 })
+				local ok = pcall(function()
+					path:ComputeAsync(start, goal)
+				end)
+				table.insert(out, `{id}={if ok then path.Status.Name else "err"}`)
+			end
+			for _, g in gates do
+				g.CanCollide = true
+			end
+			print(`[PathAudit] {table.concat(out, " ")}`)
+		end)
+		return true
+	end,
+	-- pvecheck — каждый агрессивный вид: удар по игроку (Vigor), затем удержание Drain до победы (время, награда).
+	pvecheck = function(player, arg)
+		task.spawn(function()
+			local HostilesConfig = require(ReplicatedStorage.Shared.Config.Hostiles) :: any
+			local ids = {}
+			for id in HostilesConfig.SPECIES do
+				table.insert(ids, id)
+			end
+			table.sort(ids)
+			if arg and arg ~= "" then
+				ids = { arg }
+			end
+			for _, speciesId in ids do
+				local character = player.Character
+				if character == nil then
+					break
+				end
+				character:PivotTo(CFrame.new(160, MapService:GroundAt(160, 160) + 5, 160))
+				CombatService:Heal(player)
+				task.wait(0.5)
+				HostileService:SpawnNear(player, speciesId)
+				task.wait(0.3)
+				local root = rootOf(player) :: BasePart
+				local best: Model? = nil
+				for _, model in CollectionService:GetTagged("CombatTarget") do
+					if model:IsA("Model") and model:GetAttribute("Aggressive") and (best == nil or (model:GetPivot().Position - root.Position).Magnitude < ((best :: Model):GetPivot().Position - root.Position).Magnitude) then
+						best = model
+					end
+				end
+				if best == nil then
+					print(`[PvECheck] {speciesId}: no target spawned`)
+					continue
+				end
+				local target = best :: Model
+				local targetId = target:GetAttribute("CombatTarget") :: string
+				local t0 = os.clock()
+				while os.clock() - t0 < 20 and (player:GetAttribute("Vigor") or 100) >= 100 do
+					task.wait(0.2)
+				end
+				local hitAfter = os.clock() - t0
+				local vigor = player:GetAttribute("Vigor")
+				local data = DataService:Get(player)
+				local sparksBefore = data and data.sparks or 0
+				local hp0 = target:GetAttribute("Hp")
+				local started = os.clock()
+				while target.Parent ~= nil and (target:GetAttribute("Hp") or 0) > 0 and os.clock() - started < 25 do
+					-- держим атаку: подходим на 10 studs (как игрок) и повторяем запрос раз в 0.5 с
+					local at = target:GetPivot().Position
+					local r = rootOf(player)
+					if r and (r.Position - at).Magnitude > 14 then
+						(player.Character :: Model):PivotTo(CFrame.lookAt(at + (r.Position - at).Unit * 10 + Vector3.new(0, 2, 0), at))
+					end
+					CombatService:StartDrain(player, targetId)
+					task.wait(0.5)
+				end
+				CombatService:StartDrain(player, nil)
+				local took = os.clock() - started
+				data = DataService:Get(player)
+				print(`[PvECheck] {speciesId}: hit after {string.format("%.1f", hitAfter)}s vigor 100->{vigor} | hp {hp0} drained in {string.format("%.1f", took)}s defeated={target.Parent == nil or (target:GetAttribute("Hp") or 0) <= 0} sparks +{(data and data.sparks or 0) - sparksBefore}`)
+				task.wait(1)
+			end
+			CombatService:Heal(player)
+			print("[PvECheck] done")
+		end)
+		return true
+	end,
+	-- lab <action> <boss> [arg] — то же, что окно Boss Lab (DevBossService).
+	lab = function(player, arg)
+		local action, bossId, extra = string.match(arg or "", "^(%S+)%s*(%S*)%s*(%S*)$")
+		if action == nil then
+			return false
+		end
+		local value: any = if extra ~= "" then (tonumber(extra) or extra) else nil
+		DevBossService:Run(player, action, bossId or "", value)
+		return true
+	end,
+	-- labcheck — прогон всех боссов: вход → бой → все атаки → 50% → победа → награда → сброс → повторный бой.
+	labcheck = function(player)
+		task.spawn(function()
+			DevBossService:Run(player, "unlock", "", nil)
+			for _, def in BossesConfig.list do
+				local id = def.id
+				local notes = {}
+				DevBossService:Run(player, "reset", id, nil)
+				DevBossService:Run(player, "rewards", id, nil)
+				DevBossService:Run(player, "go", id, nil)
+				task.wait(1)
+				local vigorBefore = player:GetAttribute("Vigor")
+				local woke = BossService:Wake(id)
+				local area = WorldAreas.byId[def.area]
+				if area and player.Character then
+					local at = area.center + Vector3.new(8, 0, 8)
+					local body = player.Character :: Model
+					body:PivotTo(CFrame.new(at.X, MapService:GroundAt(at.X, at.Z) + 4, at.Z))
+				end
+				table.insert(notes, `wake={woke}`)
+				task.wait(0.5)
+				local attacks = {}
+				for name in def.attacks do
+					table.insert(attacks, name)
+				end
+				table.sort(attacks)
+				local low = 100
+				for _, name in attacks do
+					local done = BossService:ForceAttack(id, name)
+					table.insert(notes, `{name}={done ~= nil}`)
+					local waitUntil = os.clock() + 2.5
+					while os.clock() < waitUntil do
+						low = math.min(low, player:GetAttribute("Vigor") or 100)
+						task.wait(0.1)
+					end
+				end
+				table.insert(notes, `lowestVigor={low}`)
+				table.insert(notes, `vigor {vigorBefore}->{player:GetAttribute("Vigor")}`)
+				BossService:SetHpFraction(id, 0.5)
+				local state, hp, maxHp = BossService:State(id)
+				table.insert(notes, `half={state}:{math.floor(hp or 0)}/{maxHp}`)
+				local data = DataService:Get(player)
+				local winsBefore = data and data.exploration.bosses[id] and data.exploration.bosses[id].wins or 0
+				local sparksBefore = data and data.sparks or 0
+				BossService:Damage(id, player, 1e6)
+				task.wait(1.5)
+				state = BossService:State(id)
+				data = DataService:Get(player)
+				local winsAfter = data and data.exploration.bosses[id] and data.exploration.bosses[id].wins or 0
+				table.insert(notes, `after={state} wins {winsBefore}->{winsAfter} sparks +{(data and data.sparks or 0) - sparksBefore}`)
+				BossService:Reset(id)
+				local again = BossService:Wake(id)
+				table.insert(notes, `refight={again}`)
+				BossService:Reset(id)
+				CombatService:Heal(player)
+				print(`[LabCheck] {id}: {table.concat(notes, " ")}`)
+			end
+			print("[LabCheck] done")
+		end)
+		return true
+	end,
+	-- hostile [gnashling|thudmaw|zipling|gloopert] — агрессивный в 20 studs перед игроком.
+	hostile = function(player, arg)
+		return HostileService:SpawnNear(player, if arg ~= "" then arg else nil)
 	end,
 	-- mats — по 10 каждого материала.
 	mats = function(player)
@@ -258,7 +436,7 @@ workspace:GetAttributeChangedSignal("DevCommand"):Connect(function()
 	local name, arg = string.match(raw, "^(%S+)%s*(.*)$")
 	local command = name and COMMANDS[name]
 	local player = Players:GetPlayers()[1]
-	local worldOnly = name == "time" or name == "weather" -- не нужен игрок (работает и в режиме Run)
+	local worldOnly = name == "time" or name == "weather" or name == "pathaudit" -- не нужен игрок (работает и в режиме Run)
 	if command == nil or (player == nil and not worldOnly) then
 		warn(`[Dev] unknown command or no player: {raw}`)
 		return
