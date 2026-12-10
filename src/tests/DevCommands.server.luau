@@ -204,6 +204,32 @@ local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 		end)
 		return true
 	end,
+	-- bossaudit — через 5 с перечислить все модели в радиусе 60 от каждого босса (поиск дублей).
+	bossaudit = function()
+		task.delay(5, function()
+			for _, boss in workspace:GetDescendants() do
+				if boss:IsA("Model") and boss:GetAttribute("BossId") then
+					local at = boss:GetPivot().Position
+					local near = {}
+					for _, m in workspace:GetDescendants() do
+						if m:IsA("Model") and m ~= boss and not m:IsDescendantOf(boss) and m.Parent and m.Parent.Name ~= "Decor" then
+							local ok, pivot = pcall(m.GetPivot, m)
+							if ok and (pivot.Position - at).Magnitude < 60 then
+								table.insert(near, m:GetFullName())
+							end
+						end
+					end
+					print(`[Dev] bossaudit {boss:GetAttribute("BossId")} {boss:GetFullName()} near: {table.concat(near, ", ")}`)
+				end
+			end
+		end)
+		return true
+	end,
+	-- devcam x y z tx ty tz — обзорная камера клиента (DevCameraController), devcam off — выключить.
+	devcam = function(_player, arg)
+		workspace:SetAttribute("DevCamera", arg or "off")
+		return true
+	end,
 	-- shopui <tab> — открыть окно Market на вкладке (проверка UI без мыши); shopui — закрыть.
 	shopui = function(player, arg)
 		player:SetAttribute("DevOpenShop", arg or "")
@@ -470,6 +496,11 @@ task.spawn(function()
 	end
 	task.wait(3)
 	for line in string.gmatch(script, "[^;]+") do
+		local pause = tonumber(string.match(line, "^%s*wait%s+([%d%.]+)%s*$"))
+		if pause then
+			task.wait(pause) -- «wait N» в автозапуске — пауза между командами
+			continue
+		end
 		workspace:SetAttribute("DevCommand", line)
 		task.wait(1.5)
 	end

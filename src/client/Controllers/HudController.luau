@@ -19,6 +19,7 @@ local Config = Shared:WaitForChild("Config")
 local Species = require(Config:WaitForChild("Species"))
 local Items = require(Config:WaitForChild("Items"))
 local Variants = require(Config:WaitForChild("Variants"))
+local Gameplay = require(Config:WaitForChild("Gameplay"))
 local Net = require(Shared:WaitForChild("Net"))
 
 local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
@@ -160,11 +161,95 @@ local function fillSlot(button: TextButton, slot: any)
 	})
 end
 
+local bagButton: TextButton? = nil
+local lastBagKey = ""
+
+-- Кнопка сумки для слаймов слева от пузырей: выбранный (или первый) слайм, счётчик n/24, клавиша Q.
+local function renderBag(data: any, active: number)
+	local bag = data.slimeBag or {}
+	local B = Gameplay.Wand.BAG_OFFSET
+	if bagButton == nil then
+		local button = Instance.new("TextButton")
+		button.Name = "SlimeBag"
+		button.Text = ""
+		button.AutoButtonColor = false
+		button.BackgroundColor3 = C.slot
+		button.Size = UDim2.fromOffset(SLOT_SIZE, SLOT_SIZE)
+		button.LayoutOrder = 0
+		Theme.corner(button, 18)
+		Theme.stroke(button, 3).Name = "Stroke"
+		local content = Instance.new("Frame")
+		content.Name = "Content"
+		content.BackgroundTransparency = 1
+		content.Size = UDim2.fromScale(1, 1)
+		content.Parent = button
+		local key = Instance.new("Frame")
+		key.Name = "Number"
+		key.BackgroundColor3 = C.purple
+		key.BorderSizePixel = 0
+		key.AnchorPoint = Vector2.new(0.5, 0.5)
+		key.Position = UDim2.fromOffset(6, 6)
+		key.Size = UDim2.fromOffset(22, 22)
+		key.ZIndex = 5
+		local round = Instance.new("UICorner")
+		round.CornerRadius = UDim.new(0.5, 0)
+		round.Parent = key
+		Theme.label(key, "Q", 14, { TextColor3 = C.white, FontFace = Theme.FONT_HEAVY, ZIndex = 6 })
+		key.Parent = button
+		local count = Theme.panel(button, C.purple, {
+			Name = "BagCount",
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, 8, 0, -8),
+			Size = UDim2.fromOffset(40, 22),
+			ZIndex = 8,
+		})
+		local countRound = count:FindFirstChildOfClass("UICorner") :: UICorner
+		countRound.CornerRadius = UDim.new(0.5, 0)
+		Theme.outlinedLabel(count, "0", 13, { Name = "Text", ZIndex = 9 })
+		button.Activated:Connect(function()
+			local current = WandController:GetActiveSlot()
+			WandController:SetActiveSlot(if current > B then current + 1 else B + 1)
+		end)
+		button.Parent = slotRow
+		bagButton = button
+	end
+	local button = bagButton :: TextButton
+	local isActive = active > B and #bag > 0
+	local shown = if isActive then bag[active - B] else bag[1]
+	local key = `{#bag}|{if shown then slotKey(shown) else ""}`
+	if key ~= lastBagKey then
+		lastBagKey = key
+		if shown then
+			fillSlot(button, shown)
+		else
+			local content = button:FindFirstChild("Content") :: Frame
+			content:ClearAllChildren()
+			Theme.label(content, "Slime\nBag", 13, {
+				Size = UDim2.fromScale(1, 1),
+				TextColor3 = C.muted,
+				FontFace = Theme.FONT_BODY_HEAVY,
+			})
+		end
+		local count = button:FindFirstChild("BagCount") :: Frame
+		local text = count:FindFirstChildWhichIsA("TextLabel", true) :: TextLabel
+		text.Text = `{#bag}/{Gameplay.Wand.BAG_CAPACITY}`
+	end
+	local stroke = button:FindFirstChild("Stroke") :: UIStroke
+	stroke.Thickness = if isActive then 4 else 3
+	stroke.Color = if isActive then C.purple else C.ink
+	button.BackgroundColor3 = if isActive then C.slotActive else C.slot
+	local size = if isActive then SLOT_SIZE + 10 else SLOT_SIZE
+	if button.Size.X.Offset ~= size then
+		TweenService:Create(button, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(size, size) }):Play()
+	end
+end
+
 local function renderSlots()
 	local data = DataController:Get()
 	if data == nil then
 		return
 	end
+	renderBag(data, WandController:GetActiveSlot())
 	for index = #slotButtons + 1, data.wandCapacity do
 		local button = Instance.new("TextButton")
 		button.Text = ""
@@ -684,7 +769,7 @@ local function build()
 	slotRow.Name = "Slots"
 	slotRow.AnchorPoint = Vector2.new(0.5, 1)
 	slotRow.Position = UDim2.new(0.5, 0, 1, -14)
-	slotRow.Size = UDim2.fromOffset((SLOT_SIZE + SLOT_GAP) * 8 + 10, SLOT_SIZE + 12)
+	slotRow.Size = UDim2.fromOffset((SLOT_SIZE + SLOT_GAP) * 9 + 10, SLOT_SIZE + 12)
 	slotRow.BackgroundTransparency = 1
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
@@ -701,7 +786,7 @@ local function build()
 			Name = "Help",
 			AnchorPoint = Vector2.new(1, 1),
 			Position = UDim2.new(1, -12, 1, -148),
-			Size = UDim2.fromOffset(214, 150),
+			Size = UDim2.fromOffset(234, 166),
 		})
 		Theme.padding(help, 10)
 		Theme.label(help, "Controls", 16, {
@@ -709,7 +794,7 @@ local function build()
 			Size = UDim2.new(1, 0, 0, 20),
 			TextXAlignment = Enum.TextXAlignment.Left,
 		})
-		Theme.label(help, "Hold LMB — catch\nRMB — release / throw\n1–8, wheel — slot · Tab — bag\nShift — sprint · E — use\nCtrl — free cursor · M — menu\nSpace in air — glide", 13, {
+		Theme.label(help, "Hold LMB — catch · F — attack\nRMB / G — release / throw\n1–8 — food slots · Q — slime bag\nTab — inventory · Shift — sprint\nCtrl — free cursor · M — menu\nE — use · Space in air — glide", 13, {
 			Position = UDim2.fromOffset(0, 22),
 			Size = UDim2.new(1, 0, 1, -22),
 			TextColor3 = C.muted,
@@ -878,6 +963,7 @@ function HudController.Start(_self)
 		lastSparks = amount
 	end)
 	DataController:Observe("bubbles", renderSlots)
+	DataController:Observe("slimeBag", renderSlots)
 	DataController:Observe("wandCapacity", renderSlots)
 	for _, key in { "stats", "ranch" } do
 		DataController:Observe(key, renderObjective)

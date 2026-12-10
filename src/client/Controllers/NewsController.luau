@@ -45,7 +45,7 @@ local HELP = {
 	{ title = "Habitats", text = "Every Mellow lives in its own place: Moonpool, Lantern Glade, Lava Fields, Volcano Slopes... The Mellowdex shows where. Mythic Mellows hide in hard-to-reach spots." },
 	{ title = "Moods", text = "Icons above Mellows show how they feel: ! scared, ? curious, ... hungry, heart happy, z Z asleep. Most Mellows sleep at night." },
 	{ title = "Skins", text = "Skins change how your vacuum looks and fit every model. Open Skin Capsules in the Shop, compare them in the Skin Collection." },
-	{ title = "Controls", text = "PC: LMB catch, RMB release, 1-8 slots, Shift sprint, E use, Ctrl free cursor, M menu. Gamepad: RT catch, LT release, Start menu." },
+	{ title = "Controls", text = "PC: LMB catch, RMB/G release, 1-8 food slots, Q slime bag, F attack, Shift sprint, E use, Ctrl free cursor, M menu. Gamepad: RT catch, LT release, Start menu." },
 }
 
 local NewsController = {

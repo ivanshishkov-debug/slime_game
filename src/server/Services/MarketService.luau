@@ -43,7 +43,7 @@ function MarketService.PriceOf(_self, itemId: string): number?
 	if def == nil or def.basePrice == nil then
 		return nil
 	end
-	return Market.price(def.basePrice, demand[itemId] or M.DEMAND_START, Market.dailyMod(today(), itemId))
+	return Market.price(def.basePrice * Gameplay.Economy.SELL_MULT, demand[itemId] or M.DEMAND_START, Market.dailyMod(today(), itemId))
 end
 
 local function prices(): { [string]: number }

@@ -109,6 +109,12 @@ local function store(player: Player, newBubbles: { any })
 	syncAttribute(player)
 end
 
+local function storeBag(player: Player, newBag: { any })
+	DataService:Update(player, { "slimeBag" }, function()
+		return newBag
+	end)
+end
+
 local function onCapture(player: Player, targetId: string)
 	local data = DataService:Get(player)
 	local root = getRoot(player)
@@ -149,14 +155,18 @@ local function onCapture(player: Player, targetId: string)
 			end
 			return
 		end
-		local newBubbles = Bubbles.withInserted(data.bubbles, data.wandCapacity, {
+		-- Слаймы — в сумку (PROMPT 05c), пузыри остаются для еды и ресурсов.
+		local newBag = Bubbles.bagInserted(data.slimeBag or {}, W.BAG_CAPACITY, {
 			kind = "creature",
 			speciesId = creature.speciesId,
 			hunger = math.floor(creature.hunger),
 			variant = creature.variant,
-		}, W.STACK_MAX)
-		if newBubbles == nil then
-			notifyFull(player)
+		})
+		if newBag == nil then
+			if now - (lastTooStrong[player] or -math.huge) > 2 then
+				lastTooStrong[player] = now
+				notify(player, "warning", `Slime bag full ({W.BAG_CAPACITY}) — release Mellows into a corral or the wild`)
+			end
 			return
 		end
 		lastCapture[player] = now
@@ -164,7 +174,7 @@ local function onCapture(player: Player, targetId: string)
 		local variant = creature.variant
 		Net.fireAllClients("FxEvent", "suck", player.UserId, creature.id, creature.root.Position)
 		CreatureService:Despawn(creature.id)
-		store(player, newBubbles)
+		storeBag(player, newBag)
 
 		local entry = data.mellowdex[speciesId]
 		local isNew = entry == nil or not entry.caught
@@ -230,12 +240,28 @@ end
 local function onRelease(player: Player, slot: number, aimDirection: Vector3)
 	local data = DataService:Get(player)
 	local root = getRoot(player)
-	if data == nil or root == nil or slot > data.wandCapacity then
+	if data == nil or root == nil then
 		return
 	end
-	local newBubbles, taken = Bubbles.withTaken(data.bubbles, slot)
+	local fromBag = slot > W.BAG_OFFSET
+	if not fromBag and slot > data.wandCapacity then
+		return
+	end
+	local newBubbles: { any }?, taken
+	if fromBag then
+		newBubbles, taken = Bubbles.bagTaken(data.slimeBag or {}, slot - W.BAG_OFFSET)
+	else
+		newBubbles, taken = Bubbles.withTaken(data.bubbles, slot)
+	end
 	if newBubbles == nil or taken == nil then
 		return
+	end
+	local function commit()
+		if fromBag then
+			storeBag(player, newBubbles :: any)
+		else
+			store(player, newBubbles :: any)
+		end
 	end
 
 	local direction = if aimDirection.Magnitude > 1e-3 then aimDirection.Unit else root.CFrame.LookVector
@@ -260,7 +286,7 @@ local function onRelease(player: Player, slot: number, aimDirection: Vector3)
 		CaptureService.Released:Fire(player, "creature", creature.root, creature.id)
 		creature.lastHopAt = os.clock() + 1 -- дать приземлиться до первого прыжка
 		Net.fireAllClients("FxEvent", "release", position, creature.species.color)
-		store(player, newBubbles)
+		commit()
 		CaptureService.CreatureReleased:Fire(player, creature)
 	else
 		local item = ItemService:Spawn(taken.itemId, CFrame.new(position), {
@@ -273,7 +299,7 @@ local function onRelease(player: Player, slot: number, aimDirection: Vector3)
 		end
 		item.part:SetAttribute("NoAutoUntil", workspace:GetServerTimeNow() + NO_AUTO_SECONDS)
 		CaptureService.Released:Fire(player, "item", item.part, item.uid)
-		store(player, newBubbles)
+		commit()
 		Net.fireAllClients("FxEvent", "release", position, item.part.Color)
 	end
 end
@@ -283,7 +309,7 @@ local function isTargetId(value: unknown): boolean
 end
 
 local function isSlot(value: unknown): boolean
-	return Guard.integer(value, 1, MAX_SLOTS)
+	return Guard.integer(value, 1, MAX_SLOTS) or Guard.integer(value, W.BAG_OFFSET + 1, W.BAG_OFFSET + W.BAG_CAPACITY)
 end
 
 local function isAim(value: unknown): boolean

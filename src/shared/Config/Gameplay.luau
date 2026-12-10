@@ -24,6 +24,9 @@ return table.freeze({
 		RANGE_TOLERANCE = 4, -- запас на сетевую задержку при серверной проверке дальности
 		RANGE_UPGRADE_MULTIPLIER = 1.25,
 		STACK_MAX = 20,
+		-- Сумка для слаймов (PROMPT 05c): пойманные Меллоу идут сюда, слоты-пузыри — для еды и ресурсов.
+		BAG_CAPACITY = 24,
+		BAG_OFFSET = 100, -- номер «слота» сумки в WandRelease: BAG_OFFSET + индекс в сумке
 		CAPTURE_COOLDOWN = 0.2, -- меньше CAPTURE_HOLD, чтобы сетевой разброс не отклонял честные захваты
 		RELEASE_SPAWN_DISTANCE = 3,
 		RELEASE_PROTECTION = 1, -- сек, пока выпущенный предмет нельзя перехватить
@@ -95,5 +98,6 @@ return table.freeze({
 
 	Economy = table.freeze({
 		STARTING_SPARKS = 0,
+		SELL_MULT = 1.3, -- PROMPT 05c: продажа ресурсов со слаймов +30% (MarketService.PriceOf)
 	}),
 })

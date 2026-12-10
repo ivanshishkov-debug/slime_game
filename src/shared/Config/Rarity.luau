@@ -1,6 +1,6 @@
 --!strict
 -- Редкости — общие для существ и косметики (скинов пылесосов).
---   spawnWeight — относительный вес появления дикого вида этой редкости (SpawnService);
+--   spawnWeight — относительный вес (PROMPT 05c: редкие чаще — Common 30, Rare 19, Epic 11, Legendary 5.5, Mythic 2.2) появления дикого вида этой редкости (SpawnService);
 --   capsuleWeight — вес выпадения скина этой редкости из капсулы (Logic/Capsule);
 --   color / glow — цвета обозначения в UI; showcase — показывать большое окно поимки.
 
@@ -16,12 +16,12 @@ export type RarityDef = {
 }
 
 local defs: { [string]: RarityDef } = {
-	Common = { id = "Common", order = 1, displayName = "Common", color = Color3.fromHex("B8C2CC"), glow = Color3.fromHex("E9EEF2"), spawnWeight = 40, capsuleWeight = 46, showcase = false },
+	Common = { id = "Common", order = 1, displayName = "Common", color = Color3.fromHex("B8C2CC"), glow = Color3.fromHex("E9EEF2"), spawnWeight = 30, capsuleWeight = 46, showcase = false },
 	Uncommon = { id = "Uncommon", order = 2, displayName = "Uncommon", color = Color3.fromHex("6CD46C"), glow = Color3.fromHex("B8F5B0"), spawnWeight = 24, capsuleWeight = 27, showcase = false },
-	Rare = { id = "Rare", order = 3, displayName = "Rare", color = Color3.fromHex("4FA8FF"), glow = Color3.fromHex("A9D6FF"), spawnWeight = 14, capsuleWeight = 15, showcase = true },
-	Epic = { id = "Epic", order = 4, displayName = "Epic", color = Color3.fromHex("B46BFF"), glow = Color3.fromHex("DDB8FF"), spawnWeight = 7, capsuleWeight = 8, showcase = true },
-	Legendary = { id = "Legendary", order = 5, displayName = "Legendary", color = Color3.fromHex("FFB13D"), glow = Color3.fromHex("FFE0A1"), spawnWeight = 3, capsuleWeight = 3.2, showcase = true },
-	Mythic = { id = "Mythic", order = 6, displayName = "Mythic", color = Color3.fromHex("FF4FA3"), glow = Color3.fromHex("FFC2E2"), spawnWeight = 1, capsuleWeight = 0.8, showcase = true },
+	Rare = { id = "Rare", order = 3, displayName = "Rare", color = Color3.fromHex("4FA8FF"), glow = Color3.fromHex("A9D6FF"), spawnWeight = 19, capsuleWeight = 15, showcase = true },
+	Epic = { id = "Epic", order = 4, displayName = "Epic", color = Color3.fromHex("B46BFF"), glow = Color3.fromHex("DDB8FF"), spawnWeight = 11, capsuleWeight = 8, showcase = true },
+	Legendary = { id = "Legendary", order = 5, displayName = "Legendary", color = Color3.fromHex("FFB13D"), glow = Color3.fromHex("FFE0A1"), spawnWeight = 5.5, capsuleWeight = 3.2, showcase = true },
+	Mythic = { id = "Mythic", order = 6, displayName = "Mythic", color = Color3.fromHex("FF4FA3"), glow = Color3.fromHex("FFC2E2"), spawnWeight = 2.2, capsuleWeight = 0.8, showcase = true },
 }
 
 local ORDER = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic" }

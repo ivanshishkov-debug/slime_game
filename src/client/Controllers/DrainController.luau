@@ -15,6 +15,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -88,13 +89,13 @@ local function clearSight(from: Vector3, target: Instance, to: Vector3): boolean
 end
 
 -- Лучшая цель: в радиусе, перед камерой, видна. minDot — ширина конуса.
-local function pickTarget(minDot: number): Instance?
+local function pickTarget(minDot: number, aim: Vector3?): Instance?
 	local root = rootPart()
 	if root == nil then
 		return nil
 	end
 	local origin = root.Position + Vector3.new(0, 1.5, 0)
-	local look = camera.CFrame.LookVector
+	local look = aim or camera.CFrame.LookVector
 	local best, bestScore = nil, -math.huge
 	for _, instance in CollectionService:GetTagged(TAG) do
 		local part = partOf(instance)
@@ -289,7 +290,12 @@ local function update(dt: number)
 			else
 				-- ЛКМ: только если прицел на противнике (агрессивный в прицеле или цель почти по центру).
 				local aimed = AimController:GetTarget()
-				if aimed and aimed:GetAttribute("CombatTarget") ~= nil then
+				if UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter and UserInputService.MouseEnabled then
+					-- Свободный курсор: цель — противник под мышью (луч из камеры), конус чуть шире прицела.
+					local mouse = UserInputService:GetMouseLocation()
+					local ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
+					target = pickTarget(0.93, ray.Direction)
+				elseif aimed and aimed:GetAttribute("CombatTarget") ~= nil then
 					target = aimed
 				else
 					target = pickTarget(CROSSHAIR_DOT)

@@ -10,7 +10,7 @@ local Settings = require(game:GetService("ReplicatedStorage").Shared.Config.Sett
 
 local Migrations = {}
 
-Migrations.CURRENT_VERSION = 4
+Migrations.CURRENT_VERSION = 5
 
 Migrations.STEPS = {
 	-- v1 → v2: пылесосы вместо улучшений палочки. Купленная вместимость превращается в модели того же уровня.
@@ -54,6 +54,19 @@ Migrations.STEPS = {
 		if type(data.settings) == "table" and data.settings.autoVacuum == nil then
 			data.settings.autoVacuum = false
 		end
+	end,
+	-- v4 → v5: сумка для слаймов — пойманные Меллоу переезжают из пузырей в slimeBag.
+	[4] = function(data)
+		local bag = data.slimeBag or {}
+		if type(data.bubbles) == "table" then
+			for index, slot in data.bubbles do
+				if type(slot) == "table" and slot.kind == "creature" then
+					table.insert(bag, { kind = "creature", speciesId = slot.speciesId, hunger = slot.hunger or 0, variant = slot.variant })
+					data.bubbles[index] = { kind = "empty" }
+				end
+			end
+		end
+		data.slimeBag = bag
 	end,
 } :: { [number]: Step }
 

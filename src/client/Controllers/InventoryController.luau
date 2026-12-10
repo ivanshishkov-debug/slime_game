@@ -15,6 +15,7 @@ local Config = Shared:WaitForChild("Config")
 local Species = require(Config:WaitForChild("Species"))
 local Items = require(Config:WaitForChild("Items"))
 local Variants = require(Config:WaitForChild("Variants"))
+local Gameplay = require(Config:WaitForChild("Gameplay"))
 local CreatureModels = require(Shared:WaitForChild("Visual"):WaitForChild("CreatureModels"))
 
 local UI = script.Parent.Parent:WaitForChild("UI")
@@ -106,6 +107,22 @@ local function render()
 	layout.Parent = grid
 	local activeSlot = WandController:GetActiveSlot()
 	local shown, used = 0, 0
+	-- Сумка для слаймов (клик — выбрать слайма; его выпустит ПКМ / G).
+	local B = Gameplay.Wand.BAG_OFFSET
+	for index, entry in data.slimeBag or {} do
+		local def = Species[(entry :: any).speciesId]
+		if def and (category == "All" or category == "Mellows") then
+			shown += 1
+			local e = entry :: any
+			local variant = e.variant and Variants.get(e.variant)
+			entryCard(B + index, if variant then `{variant.displayName} {def.displayName}` else def.displayName, 1, def.rarity, `Slime bag {index}/{Gameplay.Wand.BAG_CAPACITY} · hunger {e.hunger}. {def.description or ""}`, function(holder)
+				Preview3D.thumbnail(holder, CreatureModels.get(def.id), { Size = UDim2.fromScale(1, 1) })
+			end, B + index == activeSlot, function()
+				WandController:SetActiveSlot(B + index)
+				render()
+			end)
+		end
+	end
 	for slot, entry in data.bubbles do
 		if entry.kind ~= "empty" then
 			used += 1
@@ -212,7 +229,7 @@ end
 
 function InventoryController.Start(_self)
 	build()
-	for _, key in { "bubbles", "ranch" } do
+	for _, key in { "bubbles", "ranch", "slimeBag" } do
 		DataController:Observe(key, function()
 			render()
 		end)

@@ -17,6 +17,7 @@ local template: Types.PlayerData = {
 	schemaVersion = Migrations.CURRENT_VERSION,
 	sparks = Gameplay.Economy.STARTING_SPARKS,
 	bubbles = bubbles,
+	slimeBag = {},
 	wandCapacity = Gameplay.Wand.BASE_CAPACITY,
 	vacuums = { owned = { breeze = true }, equipped = "breeze" },
 	skins = { owned = { graphite = true }, equipped = "graphite", opened = 0 },

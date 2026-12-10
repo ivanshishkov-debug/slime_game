@@ -47,4 +47,15 @@ return function(t)
 	t.check("encode", encoded == "c:mossbun;i:sunberry:20;i:rootbulb:1;", encoded)
 	local decoded = Bubbles.decode(encoded) :: any
 	t.check("decode roundtrip", #decoded == 4 and decoded[1].speciesId == "mossbun" and decoded[2].count == 20 and decoded[4].kind == "empty")
+
+	-- Сумка для слаймов
+	local bag = Bubbles.bagInserted({}, 2, { kind = "creature", speciesId = "mossbun", hunger = 3 }) :: any
+	t.check("bag insert", bag ~= nil and #bag == 1 and bag[1].speciesId == "mossbun")
+	bag = Bubbles.bagInserted(bag, 2, { kind = "creature", speciesId = "zipling", hunger = 0, variant = "shimmer" }) :: any
+	t.check("bag full is nil", Bubbles.bagInserted(bag, 2, { kind = "creature", speciesId = "mossbun", hunger = 0 }) == nil)
+	t.check("bag rejects items", Bubbles.bagInserted({}, 5, { kind = "item", itemId = "sunberry" }) == nil)
+	local rest, taken = Bubbles.bagTaken(bag, 1)
+	t.check("bag take shifts", rest ~= nil and #rest == 1 and (rest :: any)[1].speciesId == "zipling" and taken ~= nil and (taken :: any).speciesId == "mossbun")
+	t.check("bag take keeps input", #bag == 2)
+	t.check("bag take out of range", Bubbles.bagTaken(bag, 5) == nil)
 end

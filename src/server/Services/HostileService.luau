@@ -80,6 +80,26 @@ local function zoneAt(position: Vector3): string?
 	return nil
 end
 
+-- Арены боссов: обычные агрессивные здесь не появляются (их принимали за «второго босса»).
+-- Призыв самого босса идёт через SpawnAt и эту проверку не проходит.
+local Bosses = require(Shared.Config.Bosses)
+local WorldAreas = require(Shared.Config.WorldAreas)
+local ARENAS: { { center: Vector3, radius: number } } = {}
+for _, def in Bosses.list do
+	local area = WorldAreas.byId[def.area]
+	if area then
+		table.insert(ARENAS, { center = Vector3.new(area.center.X, 0, area.center.Z), radius = def.arenaRadius * 1.6 })
+	end
+end
+local function inArena(point: Vector3): boolean
+	for _, arena in ARENAS do
+		if (Vector3.new(point.X, 0, point.Z) - arena.center).Magnitude < arena.radius then
+			return true
+		end
+	end
+	return false
+end
+
 local function farFromEveryone(point: Vector3): boolean
 	for _, player in Players:GetPlayers() do
 		local root = rootOf(player)
@@ -113,7 +133,7 @@ local function findSpawnPoint(zoneId: string): Vector3?
 		local distance = random:NextNumber(Hostiles.MIN_SPAWN_DISTANCE + 5, Hostiles.MAX_SPAWN_DISTANCE)
 		local probe = anchor + Vector3.new(math.cos(angle) * distance, 0, math.sin(angle) * distance)
 		local hit = workspace:Raycast(Vector3.new(probe.X, 220, probe.Z), Vector3.new(0, -320, 0), rayParams)
-		if hit and hit.Material ~= Enum.Material.Water and hit.Normal.Y > 0.7 and zoneAt(hit.Position) == zoneId and farFromEveryone(hit.Position) then
+		if hit and hit.Material ~= Enum.Material.Water and hit.Normal.Y > 0.7 and zoneAt(hit.Position) == zoneId and farFromEveryone(hit.Position) and not inArena(hit.Position) then
 			return hit.Position
 		end
 	end
@@ -518,6 +538,17 @@ function HostileService.Start(_self)
 end
 
 -- Призыв босса (BossService) и Boss Lab: агрессивный у точки, на земле.
+-- Убрать обычных агрессивных из круга (босс проснулся — на арене только он и его призыв).
+function HostileService.ClearArea(_self, center: Vector3, radius: number)
+	for id in brains do
+		local creature = CreatureService:Get(id)
+		local part = creature and creature.model and creature.model.PrimaryPart
+		if part and (Vector3.new(part.Position.X - center.X, 0, part.Position.Z - center.Z)).Magnitude < radius then
+			CreatureService:Despawn(id)
+		end
+	end
+end
+
 function HostileService.SpawnAt(_self, position: Vector3, zoneId: string, speciesId: string?): boolean
 	local hit = groundHit(position)
 	if hit == nil then

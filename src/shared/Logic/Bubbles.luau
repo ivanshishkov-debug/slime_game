@@ -67,6 +67,29 @@ function Bubbles.withTaken(bubbles: { Slot }, slotIndex: number): ({ Slot }?, Ta
 	return result, { kind = "item", itemId = slot.itemId }
 end
 
+-- ===== Сумка для слаймов (плотный список существ) =====
+
+-- Кладёт существо в сумку; nil, если сумка полна.
+function Bubbles.bagInserted(bag: { Slot }, capacity: number, entry: Taken): { Slot }?
+	if entry.kind ~= "creature" or #bag >= capacity then
+		return nil
+	end
+	local result = copy(bag)
+	table.insert(result, { kind = "creature", speciesId = entry.speciesId, hunger = entry.hunger, variant = entry.variant } :: any)
+	return result
+end
+
+-- Забирает существо с номером index; остальные сдвигаются.
+function Bubbles.bagTaken(bag: { Slot }, index: number): ({ Slot }?, Taken?)
+	local slot = bag[index] :: any
+	if slot == nil or slot.kind ~= "creature" then
+		return nil, nil
+	end
+	local result = copy(bag)
+	table.remove(result, index)
+	return result, { kind = "creature", speciesId = slot.speciesId, hunger = slot.hunger, variant = slot.variant }
+end
+
 -- Компактная строка для атрибута персонажа (пузыри видят другие игроки): "c:mossbun;i:sunberry:3;;"
 function Bubbles.encode(bubbles: { Slot }): string
 	local parts = table.create(#bubbles)

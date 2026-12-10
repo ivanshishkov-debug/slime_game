@@ -51,9 +51,26 @@ local function capacity(): number
 	return if data then data.wandCapacity else W.BASE_CAPACITY
 end
 
+local BAG = W.BAG_OFFSET
+
+local function bagSize(): number
+	local data = DataController:Get()
+	return if data and data.slimeBag then #data.slimeBag else 0
+end
+
+-- Слоты 1..capacity — пузыри (еда, ресурсы); BAG+i — i-й слайм в сумке.
 local function setActiveSlot(slot: number)
-	local count = capacity()
-	local wrapped = ((slot - 1) % count) + 1
+	local wrapped
+	if slot > BAG then
+		local n = bagSize()
+		if n == 0 then
+			return
+		end
+		wrapped = BAG + ((slot - BAG - 1) % n) + 1
+	else
+		local count = capacity()
+		wrapped = ((slot - 1) % count) + 1
+	end
 	if wrapped ~= activeSlot then
 		activeSlot = wrapped
 		WandController.ActiveSlotChanged:Fire(activeSlot)
@@ -100,6 +117,9 @@ local function fits(target: Instance): boolean
 	local entry = entryFor(target)
 	if data == nil or entry == nil then
 		return false
+	end
+	if entry.kind == "creature" then
+		return #(data.slimeBag or {}) < W.BAG_CAPACITY
 	end
 	return Bubbles.withInserted(data.bubbles, data.wandCapacity, entry, W.STACK_MAX) ~= nil
 end
@@ -266,9 +286,24 @@ function WandController.Start(_self)
 				setActiveSlot(slot)
 			end
 		elseif action == "NextSlot" then
-			setActiveSlot(activeSlot + 1)
+			setActiveSlot(if activeSlot > BAG then 1 else activeSlot + 1)
 		elseif action == "PrevSlot" then
-			setActiveSlot(activeSlot - 1)
+			setActiveSlot(if activeSlot > BAG then capacity() else activeSlot - 1)
+		elseif action == "BagSlot" then
+			setActiveSlot(if activeSlot > BAG then activeSlot + 1 else BAG + 1)
+		end
+	end)
+	-- Сумка изменилась (выпустили последнего / поймали): активный слайм остаётся в пределах сумки.
+	DataController:Observe("slimeBag", function(bag)
+		if activeSlot > BAG then
+			local n = if type(bag) == "table" then #bag else 0
+			if n == 0 then
+				setActiveSlot(1)
+			elseif activeSlot - BAG > n then
+				setActiveSlot(BAG + n)
+			else
+				WandController.ActiveSlotChanged:Fire(activeSlot)
+			end
 		end
 	end)
 

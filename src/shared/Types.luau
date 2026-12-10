@@ -105,6 +105,7 @@ export type PlayerData = {
 	schemaVersion: number,
 	sparks: number,
 	bubbles: { BubbleSlot },
+	slimeBag: { BubbleSlot }, -- сумка для слаймов: только { kind = "creature" }, без пустых
 	wandCapacity: number,
 	vacuums: { owned: { [string]: boolean }, equipped: string }, -- модели пылесосов (Config/Vacuums)
 	skins: { owned: { [string]: boolean }, equipped: string, opened: number }, -- косметика (Config/VacuumSkins), сохраняется при перерождении

@@ -320,6 +320,7 @@ local function wake(fight: Fight)
 	fight.maxHp = Loot.scaledHp(fight.def.hp, fight.def.hpPerExtraPlayer, math.max(#present, 1))
 	fight.hp = fight.maxHp
 	fight.state = "fighting"
+	HostileService:ClearArea(fight.center, fight.def.arenaRadius * 1.6)
 	fight.damage = {}
 	fight.attackCursor = 0
 	fight.lastPresence = os.clock()

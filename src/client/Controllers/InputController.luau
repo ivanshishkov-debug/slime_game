@@ -27,7 +27,10 @@ type Binding = {
 
 local BINDINGS: { [string]: Binding } = {
 	Capture = { inputs = { Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2 }, touchTitle = "Bubble" },
-	Release = { inputs = { Enum.UserInputType.MouseButton2, Enum.KeyCode.ButtonL2 }, touchTitle = "Release" },
+	-- G — выпустить без ПКМ (при свободном курсоре ПКМ вращает камеру).
+	Release = { inputs = { Enum.UserInputType.MouseButton2, Enum.KeyCode.G, Enum.KeyCode.ButtonL2 }, touchTitle = "Release" },
+	-- Q — сумка для слаймов: выбрать слайма (повторно — следующий) (WandController).
+	BagSlot = { inputs = { Enum.KeyCode.Q, Enum.KeyCode.DPadUp } },
 	Sprint = { inputs = { Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3 }, touchTitle = "Sprint" },
 	NextSlot = { inputs = { Enum.KeyCode.ButtonR1 } },
 	PrevSlot = { inputs = { Enum.KeyCode.ButtonL1 } },
@@ -109,10 +112,9 @@ function InputController.Start(_self)
 	for action, binding in BINDINGS do
 		local actionName = ACTION_PREFIX .. action
 		ContextActionService:BindAction(actionName, function(_, state, input)
-			-- Кнопки мыши — действия только в режиме прицела (курсор зафиксирован).
-			-- При свободном курсоре они остаются камере и UI; отпускание всё равно завершает начатое действие.
-			local isMouseButton = input.UserInputType == Enum.UserInputType.MouseButton1
-				or input.UserInputType == Enum.UserInputType.MouseButton2
+			-- ПКМ при свободном курсоре остаётся камере (поворот). ЛКМ работает всегда: клики по окнам
+			-- забирает сам интерфейс, а клик в мир — всасывание/атака по цели под мышью (DrainController).
+			local isMouseButton = input.UserInputType == Enum.UserInputType.MouseButton2
 			if isMouseButton and UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
 				if state ~= Enum.UserInputState.Begin then
 					setHeld(action, state)

@@ -13,6 +13,7 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local W = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Gameplay")).Wand
 local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
 local DataController = require(script.Parent.DataController)
 local AimController = require(script.Parent.AimController)
@@ -103,15 +104,18 @@ local function compute(): (string, number?)
 	end
 	local target = AimController:GetTarget()
 	if target and AimController:IsCatchable() then
-		if target:GetAttribute("SpeciesId") ~= nil and bubblesFull(data) then
-			return "Bubbles full — release or sell first", nil
+		if target:GetAttribute("SpeciesId") ~= nil and #(data.slimeBag or {}) >= W.BAG_CAPACITY then
+			return "Slime bag full — release Mellows first", nil
+		elseif target:GetAttribute("ItemId") ~= nil and bubblesFull(data) then
+			return "Bubbles full — use or sell first", nil
 		end
 		if data.stats.caught < CATCH_HINT_UNTIL then
 			return `Hold {keys.capture} to catch`, nil
 		end
 		return "", nil
 	end
-	local active = data.bubbles[WandController:GetActiveSlot()]
+	local activeSlot = WandController:GetActiveSlot()
+	local active = if activeSlot > W.BAG_OFFSET then (data.slimeBag or {})[activeSlot - W.BAG_OFFSET] else data.bubbles[activeSlot]
 	if active and active.kind == "creature" and nearCorral() then
 		return `{keys.release} — release into corral`, nil
 	end

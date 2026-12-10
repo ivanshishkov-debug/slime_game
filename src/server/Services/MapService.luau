@@ -25,6 +25,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Tags = require(ReplicatedStorage.Shared.Tags)
 local Zones = require(ReplicatedStorage.Shared.Config.Zones)
+local Bosses = require(ReplicatedStorage.Shared.Config.Bosses)
 local WorldAreas = require(ReplicatedStorage.Shared.Config.WorldAreas)
 
 export type PlotLayout = {
@@ -929,7 +930,11 @@ local GLOOM_HUE = 0.75
 -- Лиственное дерево: ствол-цилиндр, крона из 3–5 эллипсоидов с текстурой листвы.
 -- Деревья не кучкуются: между стволами не меньше ~11 studs (с поправкой на размер).
 local treeSpots: { Vector3 } = {}
+local inBossArena: (Vector3) -> boolean
 local function roomForTree(position: Vector3, scale: number): boolean
+	if inBossArena(position) then
+		return false
+	end
 	local minDistance = 11 * scale
 	for _, spot in treeSpots do
 		if (Vector3.new(spot.X - position.X, 0, spot.Z - position.Z)).Magnitude < minDistance then
@@ -1025,13 +1030,30 @@ local function cloud(position: Vector3)
 	end
 end
 
+-- Арены боссов (PROMPT 05c): без деревьев, кустов и брёвен — босс прятался в кроне.
+local BOSS_ARENAS: { { center: Vector3, radius: number } } = {}
+for _, def in Bosses.list do
+	local area = WorldAreas.byId[def.area]
+	if area then
+		table.insert(BOSS_ARENAS, { center = Vector3.new(area.center.X, 0, area.center.Z), radius = def.arenaRadius + 8 })
+	end
+end
+function inBossArena(point: Vector3): boolean
+	for _, arena in BOSS_ARENAS do
+		if (Vector3.new(point.X, 0, point.Z) - arena.center).Magnitude < arena.radius then
+			return true
+		end
+	end
+	return false
+end
+
 -- Случайные точки в прямоугольнике; skip(point) → true, чтобы пропустить.
 local function scatter(minX: number, maxX: number, minZ: number, maxZ: number, count: number, fn: (Vector3) -> (), skip: ((Vector3) -> boolean)?)
 	local placed, attempts = 0, 0
 	while placed < count and attempts < count * 6 do
 		attempts += 1
 		local point = Vector3.new(random:NextNumber(minX, maxX), 0, random:NextNumber(minZ, maxZ))
-		if skip == nil or not skip(point) then
+		if (skip == nil or not skip(point)) and not inBossArena(point) then
 			fn(point)
 			placed += 1
 		end
@@ -2601,6 +2623,11 @@ function MapService.Init(_self)
 	buildEmberHabitats()
 	buildExpansion()
 	buildSky()
+	-- Арены боссов — NoSpawn: дикие слаймы не забредают в бой (PROMPT 05c).
+	for _, arena in BOSS_ARENAS do
+		local block = part({ Name = "NoSpawnArena", Size = Vector3.new(arena.radius * 2, 120, arena.radius * 2), Position = arena.center + Vector3.new(0, 40, 0), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false }, world)
+		CollectionService:AddTag(block, Tags.NO_SPAWN)
+	end
 	world.Parent = workspace
 	pcall(function()
 		workspace.FallenPartsDestroyHeight = FALL_HEIGHT

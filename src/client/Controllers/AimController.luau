@@ -245,6 +245,11 @@ local function update(dt: number)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	-- Курсор — до раннего выхода: в главном меню (MenuOpen) он должен освободиться.
+	-- Раньше выход был выше, мышь оставалась зажатой в центре экрана, и в меню нажималась только Play (по центру).
+	local locked = cursorLocked() and player:GetAttribute("MenuOpen") ~= true
+	UserInputService.MouseBehavior = if locked then Enum.MouseBehavior.LockCenter else Enum.MouseBehavior.Default
+	UserInputService.MouseIconEnabled = not locked
 	if character == nil or humanoid == nil or root == nil or humanoid.Health <= 0 or player:GetAttribute("MenuOpen") == true then
 		setTarget(nil)
 		return
@@ -253,9 +258,6 @@ local function update(dt: number)
 	local shoulder = mode ~= "Touch" and next(unlockReasons) == nil
 	humanoid.CameraOffset = if shoulder then W.SHOULDER_OFFSET else Vector3.zero
 	humanoid.AutoRotate = not shoulder or humanoid.Sit
-	local locked = cursorLocked()
-	UserInputService.MouseBehavior = if locked then Enum.MouseBehavior.LockCenter else Enum.MouseBehavior.Default
-	UserInputService.MouseIconEnabled = not locked
 	if crosshair then
 		crosshair.Visible = shoulder
 	end
