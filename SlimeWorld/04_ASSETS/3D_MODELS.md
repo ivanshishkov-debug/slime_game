@@ -28,7 +28,7 @@ centered pivot at bottom, single mesh, game-ready.
 Скрипты в `art/blender/` запускаются без интерфейса: `blender -b --python <скрипт>`. FBX импортируется через Asset Manager → Import.
 
 **Еда** — `food_models.py` → `food_models.fbx`
-- Импорт кладётся в `ServerStorage.FoodMeshes`. Это часть места, не Rojo.
+- Импорт кладётся в `ServerStorage.FoodMeshes`, затем папка сохраняется в `assets/place/FoodMeshes.rbxm` (Save to File) и коммитится — Rojo синхронизирует её у всех.
 - `server/Assets/ItemModels` собирает еду из частей `<itemId>_<Part>` и красит их по таблице `MESH_LOOKS`.
 
 **Слаймы** — `slime_models.py` → `slime_models.fbx`

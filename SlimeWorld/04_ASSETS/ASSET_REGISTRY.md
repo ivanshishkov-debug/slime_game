@@ -41,3 +41,8 @@
 
 ## Реквизит построек — ВЫБРАНО (2026-12-09): `ServerStorage.PropAssets` (30 моделей)
 Из паков 1–3 и фонтана (park): Windpump, Well, FarmStand, ProduceCart, PumpkinDisplay, AppleCrate, MilkChurns, Doghouse, RockingChair, FlowerArch, Sunflowers, HayBale, Trough, HangingLantern, Beehives, HoneyStand, PottingBench, FarmFence, Crate, MarketStand, Pumpkin, WateringCan, StringLights, StoneBench, Barrels, CratePile, ShopSign, Bucket, Cart, Fountain. Скрипты удалены, все части Anchored. Амбар участка — собран кодом (`MapService.barn`), не из пака. Восстановление: Toolbox (Price: Free) → вставить пак → удалить скрипты → скопировать модели с этими именами в `ServerStorage.PropAssets`.
+
+## Модели из места теперь в репозитории (2026-12-10)
+`ServerStorage.NatureAssets`, `PropAssets` и `FoodMeshes` выгружены в `assets/place/*.rbxm` и подключены в `default.project.json` (ServerStorage, `$ignoreUnknownInstances`). Rojo создаёт их при подключении — у любого, кто сделал `git pull`.
+- Чтобы обновить модели: поправить папку в Studio → ПКМ → Save / Export → Save to File… → перезаписать файл в `assets/place/` → закоммитить. Иначе Rojo при следующем подключении вернёт версию из файла.
+- Проверено: Rojo создаёт копию, идентичную оригиналу (88 / 414 / 45 объектов, MeshId, размеры и текстуры совпали), в Play деревья и реквизит на месте.

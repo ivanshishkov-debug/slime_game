@@ -22,6 +22,19 @@
 				"$path": "ServerPackages"
 			}
 		},
+		"ServerStorage": {
+			"$className": "ServerStorage",
+			"$ignoreUnknownInstances": true,
+			"NatureAssets": {
+				"$path": "assets/place/NatureAssets.rbxm"
+			},
+			"PropAssets": {
+				"$path": "assets/place/PropAssets.rbxm"
+			},
+			"FoodMeshes": {
+				"$path": "assets/place/FoodMeshes.rbxm"
+			}
+		},
 		"Workspace": {
 			"$className": "Workspace",
 			"$ignoreUnknownInstances": true,

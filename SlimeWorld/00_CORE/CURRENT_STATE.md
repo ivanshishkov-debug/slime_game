@@ -20,7 +20,7 @@
   - Frostveil — снежная долина на западе, 7 видов в своих местах обитания;
   - Cloverkin, Lumiwick, Geyserling в старых землях;
   - атласы иконок `UI/ImageAtlas` (меню из Figma AI, предметы SVG);
-  - еда — Blender-меши в `ServerStorage.FoodMeshes`. **Они сохранены в месте, не в Rojo:** после импорта место нужно сохранить.
+  - еда — Blender-меши в `ServerStorage.FoodMeshes`. Хранятся в `assets/place/FoodMeshes.rbxm` и синхронизируются Rojo (как и `NatureAssets`, `PropAssets`), см. [[ASSET_REGISTRY]].
 - PvE (PROMPT 04): удержание атаки вытягивает HP ([[PVE_DRAIN]]), здоровье игрока Vigor, 4 агрессивных вида ([[AGGRESSIVE_CREATURES]]), Boss Lab для Studio ([[BOSSES]]).
 
 ## Окружение
