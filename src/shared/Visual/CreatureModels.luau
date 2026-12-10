@@ -133,6 +133,54 @@ local function face(model: Model, body: BasePart, size: number, eyeY: number?)
 end
 
 
+-- ===== Blender-меши (PROMPT 05b, art/blender/slime_models.py) =====
+-- Каждый меш вписан в куб 1×1×1 (в ассете — 100 единиц, FBX в сантиметрах). Эллипсоид/брусок детали
+-- заменяется на SpecialMesh FileMesh со Scale = размер детали / 100: меш заполняет ту же рамку,
+-- поэтому позиции деталей и мордочки не меняются, а сжатие при прыжках (Scale у Shell) работает как раньше.
+local MESH_UNIT = 100
+local MESH_IDS: { [string]: string } = {
+	body = "rbxassetid://125615928462112", -- тело-желе: плоское дно с «юбкой» капель, мягкая макушка
+	crystal = "rbxassetid://139710595469969",
+	spike = "rbxassetid://120394077183537",
+	horn = "rbxassetid://117482260012307",
+	flame = "rbxassetid://130819496177131",
+	leaf = "rbxassetid://120002287474998",
+	clover = "rbxassetid://95799486596855",
+}
+local MESH_BY_PART: { [string]: string } = {
+	Shell = "body",
+	Jelly = "body",
+	Thorn = "crystal",
+	Crystal = "crystal",
+	Shard = "crystal",
+	Spike = "spike",
+	SideSpike = "spike",
+	Needle = "spike",
+	Horn = "horn",
+	Tusk = "horn",
+	Flame = "flame",
+	TailFlame = "flame",
+	Ear = "leaf",
+	Leaf = "clover",
+}
+local MESH_SKIP: { [string]: { [string]: boolean } } = {
+	hollowhorn = { Horn = true }, -- рог из бусин — оставить шарами
+}
+
+local function applyMeshes(model: Model, speciesId: string)
+	local skip = MESH_SKIP[speciesId]
+	for _, part in model:GetChildren() do
+		local key = part:IsA("BasePart") and MESH_BY_PART[part.Name]
+		if key and not (skip and skip[part.Name]) then
+			local mesh = part:FindFirstChildOfClass("SpecialMesh") or Instance.new("SpecialMesh")
+			mesh.MeshType = Enum.MeshType.FileMesh
+			mesh.MeshId = MESH_IDS[key]
+			mesh.Scale = (part :: BasePart).Size / MESH_UNIT
+			mesh.Parent = part
+		end
+	end
+end
+
 local function build(speciesId: string): Model
 	local def = Species[speciesId]
 	assert(def, `unknown species {speciesId}`)
@@ -702,6 +750,7 @@ local function build(speciesId: string): Model
 		face(model, body, size)
 	end
 
+	applyMeshes(model, speciesId)
 	return model
 end
 

@@ -23,3 +23,27 @@ no texture detail, clean topology, ~1500 triangles, T-pose not needed,
 centered pivot at bottom, single mesh, game-ready.
 ```
 Пример (Mossbun): `round green jelly blob covered in soft moss fur, two leaf-shaped ears, tiny stubby feet, palette #8BD17C #5FA55A #FFF4D6`.
+
+## Blender-меши (PROMPT 05)
+Скрипты в `art/blender/` запускаются без интерфейса: `blender -b --python <скрипт>`. FBX импортируется через Asset Manager → Import.
+
+**Еда** — `food_models.py` → `food_models.fbx`
+- Импорт кладётся в `ServerStorage.FoodMeshes`. Это часть места, не Rojo.
+- `server/Assets/ItemModels` собирает еду из частей `<itemId>_<Part>` и красит их по таблице `MESH_LOOKS`.
+
+**Слаймы** — `slime_models.py` → `slime_models.fbx`
+- Меши: body, crystal, spike, horn, flame, leaf, clover.
+- Каждый меш вписан в куб 1×1×1. В ассете это 100 единиц, потому что FBX в сантиметрах.
+- `shared/Visual/CreatureModels`: в `MESH_IDS` хранятся id ассетов, в `MESH_BY_PART` — какая часть получает какой меш.
+- Части получают SpecialMesh FileMesh со `Scale = размер / 100`. Позиции деталей и мордочки не меняются.
+- Сжатие при прыжках работает как раньше: клиент меняет Scale у Shell.
+
+| Меш | Asset ID | Части |
+|---|---|---|
+| body | 125615928462112 | Shell, Jelly (все виды) |
+| crystal | 139710595469969 | Thorn, Crystal, Shard |
+| spike | 120394077183537 | Spike, SideSpike, Needle |
+| horn | 117482260012307 | Horn, Tusk (кроме Hollowhorn) |
+| flame | 130819496177131 | Flame, TailFlame |
+| leaf | 120002287474998 | Ear |
+| clover | 95799486596855 | Leaf |

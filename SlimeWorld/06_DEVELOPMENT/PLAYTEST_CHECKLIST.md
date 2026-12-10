@@ -406,3 +406,8 @@ Studio → **Test → Clients and Servers → 2 Players → Start**.
 
 **Новые виды старых земель**
 - [ ] Cloverkin на лугу (клевер на макушке), Lumiwick в Lantern Glade Gloomwood (свеча), Geyserling на Cinder Flats Ember Reach (пар).
+
+**Blender-меши слаймов (PROMPT 05b)**
+- [ ] У всех слаймов плоское дно с волной-«юбкой». Глаза и рот не утоплены в тело и не висят в воздухе.
+- [ ] Прыжки (сжатие и растяжение) выглядят как раньше. Варианты Giant и Swift правильного размера.
+- [ ] Детали: шипы Gnashling, кристаллы Thornback и Shardle, рога Yetling, пламя Emberkin и Lumiwick, уши-листья Mossbun.

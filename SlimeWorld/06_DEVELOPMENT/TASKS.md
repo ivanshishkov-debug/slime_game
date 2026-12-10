@@ -88,7 +88,7 @@
 - [x] Frostveil: рельеф, декор, 7 видов, погода, атмосфера, сундуки и секреты
 - [x] Cloverkin, Lumiwick, Geyserling
 - [ ] Плейтест [[PLAYTEST_CHECKLIST]] 7i
-- [ ] Blender-меши слаймов
+- [x] Blender-меши слаймов (тело и детали)
 
 ## Phase 7+ (крупно)
 - См. [[MASTER_PLAN]].
