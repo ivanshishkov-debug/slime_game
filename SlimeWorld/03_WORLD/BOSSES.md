@@ -5,6 +5,7 @@
 
 ## Бой
 - Урон — удержание атаки ([[PVE_DRAIN]]): 10 HP/с с 22 studs при прямой видимости. Еды-«патронов» и выстрелов больше нет.
+- По боссам урон растёт с силой пылесоса (+30 % за уровень). Пылесос слабее рекомендуемого (`minPower`, колонка «пылесос») — урон ×0.3 и подсказка «Your vacuum is too weak!».
 - Атаки с меткой на земле (≥ 0.9 с, тест):
   - slam — круг, удар 30;
   - ring — волна, перепрыгнуть, удар 22;
@@ -15,13 +16,13 @@
 - Нет игроков на арене дольше `DISENGAGE` — босс засыпает с полным HP. HP растёт с числом игроков.
 
 ## Стражи: где и как дойти
-| Id | Имя | HP | Где | Как дойти обычной игрой | Условие |
+| Id | Имя | HP · пылесос | Где | Как дойти обычной игрой | Условие |
 |---|---|---|---|---|---|
-| thistlehide | Old Thistlehide (мини) | 220 | Mossmeadow, Bramble Hollow (запад) | от хаба на запад в лес, кольцо терновника | войти в кольцо |
-| mirebell | Mirebell (мини) | 300 | Gloomwood, Whisperbog | врата Gloomwood (1500 Sparks, 3 вида, Aether), на запад за завесу лиан | подойти |
-| matriarch | The Lantern Matriarch | 620 | Gloomwood, Lantern Hollow (юг, за Elder Roots) | через Gloomwood на юг | победить Mirebell → алтарь |
-| slagback | Slagback (мини) | 360 | Ember Reach, Obsidian Shelf | врата Ember (gate_gloomwood + 4 вида + Nova), на юг под обсидиановую арку | подойти |
-| kilnmother | Kilnmother | 820 | Ember Reach, Kiln Crown (северный проход) | на север по коридору x 588–604 | Kiln Key от Slagback → 3 Kiln Seals → ворота → алтарь |
+| thistlehide | Old Thistlehide (мини) | 480 · Gust | Mossmeadow, Bramble Hollow (запад) | от хаба на запад в лес, кольцо терновника | войти в кольцо |
+| mirebell | Mirebell (мини) | 650 · Aether | Gloomwood, Whisperbog | врата Gloomwood (1500 Sparks, 3 вида, Aether), на запад за завесу лиан | подойти |
+| matriarch | The Lantern Matriarch | 1300 · Nova | Gloomwood, Lantern Hollow (юг, за Elder Roots) | через Gloomwood на юг | победить Mirebell → алтарь |
+| slagback | Slagback (мини) | 950 · Nova | Ember Reach, Obsidian Shelf | врата Ember (gate_gloomwood + 4 вида + Nova), на юг под обсидиановую арку | подойти |
+| kilnmother | Kilnmother | 1700 · Singularity | Ember Reach, Kiln Crown (северный проход) | на север по коридору x 588–604 | Kiln Key от Slagback → 3 Kiln Seals → ворота → алтарь |
 
 В Атласе у каждого стража есть строка «как дойти» и кнопка **Show way**: над ареной ставится маркер с расстоянием, он исчезает в 25 studs от цели.
 

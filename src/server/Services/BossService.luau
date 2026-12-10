@@ -197,8 +197,19 @@ local function buildModel(def: Bosses.BossDef): (Model, BasePart)
 	return model, body
 end
 
+-- Высота пола под телом: максимум по центру и четырём точкам под лапами, чтобы на склоне босс не уходил в холм.
+local function groundUnder(position: Vector3, size: number): number
+	local r = size * 0.32
+	local y = MapService:GroundAt(position.X, position.Z)
+	for _, d in { Vector3.new(r, 0, 0), Vector3.new(-r, 0, 0), Vector3.new(0, 0, r), Vector3.new(0, 0, -r) } do
+		y = math.max(y, MapService:GroundAt(position.X + d.X, position.Z + d.Z))
+	end
+	return y
+end
+
 local function placeModel(fight: Fight, bobY: number, faceTo: Vector3?)
-	local origin = fight.position + Vector3.new(0, fight.def.size * 0.42 + bobY, 0)
+	local floor = groundUnder(fight.position, fight.def.size)
+	local origin = Vector3.new(fight.position.X, floor + fight.def.size * 0.42 + bobY, fight.position.Z)
 	local look = faceTo or (origin + Vector3.new(0, 0, -1))
 	local flat = Vector3.new(look.X - origin.X, 0, look.Z - origin.Z)
 	local frame = if flat.Magnitude > 1e-3 then CFrame.lookAt(origin, origin + flat) else CFrame.new(origin)
@@ -606,7 +617,7 @@ local function update(fight: Fight, dt: number)
 		-- Медленно подползает к ближайшему, не выходя за поводок.
 		if nearest and best > def.size * 0.8 then
 			local dir = (nearest.Position - fight.position) * Vector3.new(1, 0, 1)
-			local step = fight.position + dir.Unit * math.min(dt * 7, dir.Magnitude)
+			local step = fight.position + dir.Unit * math.min(dt * 9.5, dir.Magnitude)
 			if flatDistance(step, fight.center) <= def.arenaRadius * 0.9 then
 				fight.position = Vector3.new(step.X, MapService:GroundAt(step.X, step.Z), step.Z)
 			end
@@ -723,6 +734,7 @@ function BossService.Start(_self)
 		CombatService:AddTarget(`boss_{def.id}`, {
 			model = model,
 			radius = def.size * 0.55,
+			minPower = def.minPower,
 			position = function()
 				return if fight.state == "fighting" then fight.body.Position else nil
 			end,

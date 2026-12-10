@@ -20,6 +20,7 @@ local Shared = ReplicatedStorage.Shared
 local Combat = require(Shared.Config.Combat)
 local Net = require(Shared.Net)
 local Guard = require(Shared.Util.Guard)
+local Vacuums = require(Shared.Config.Vacuums)
 
 local DataService = require(script.Parent.DataService)
 local MapService = require(script.Parent.MapService)
@@ -34,6 +35,8 @@ export type Target = {
 	radius: number,
 	drain: (player: Player, amount: number, at: Vector3) -> (),
 	shielded: (() -> string?)?, -- текст, если урон сейчас не проходит (щит)
+	-- Боссы: урон растёт с силой пылесоса; ниже minPower поток слабый (×weakFactor) и игрок получает подсказку.
+	minPower: number?,
 }
 
 type Drain = { target: string, lastNotice: number }
@@ -177,9 +180,19 @@ function CombatService.StartDrain(_self, player: Player, targetId: string?)
 	onDrain(player, targetId)
 end
 
-local function multiplier(player: Player): number
+local function multiplier(player: Player, target: Target): (number, boolean)
 	local data = DataService:Get(player)
-	return if data and data.upgrades.kiln_nozzle then D.nozzleMultiplier else 1
+	local k = if data and data.upgrades.kiln_nozzle then D.nozzleMultiplier else 1
+	local weak = false
+	if target.minPower and data then
+		local power = Vacuums.get(data.vacuums and data.vacuums.equipped).power
+		k *= 1 + D.bossPowerBonus * (power - 1)
+		if power < target.minPower then
+			k *= D.weakFactor
+			weak = true
+		end
+	end
+	return k, weak
 end
 
 local function step(dt: number)
@@ -203,7 +216,15 @@ local function step(dt: number)
 			end
 			continue
 		end
-		target.drain(player, D.dps * dt * multiplier(player), at)
+		local k, weak = multiplier(player, target)
+		if weak then
+			local now = os.clock()
+			if now - d.lastNotice > 5 then
+				d.lastNotice = now
+				Net.fireClient("CombatEvent", player, "bossLine", d.target, "Your vacuum is too weak! Barely a scratch...")
+			end
+		end
+		target.drain(player, D.dps * dt * k, at)
 	end
 end
 
