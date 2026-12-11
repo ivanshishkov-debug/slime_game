@@ -21,6 +21,7 @@
 local CollectionService = game:GetService("CollectionService")
 local ServerStorage = game:GetService("ServerStorage")
 local Lighting = game:GetService("Lighting")
+local MaterialService = game:GetService("MaterialService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Tags = require(ReplicatedStorage.Shared.Tags)
@@ -697,8 +698,11 @@ local ROCK_DEPTH = 16
 local function buildTerrain()
 	local terrain = workspace.Terrain
 	terrain:Clear()
+	-- Свои мультяшные текстуры (MaterialService, assets/textures/materials.json) уже окрашены, а Roblox умножает
+	-- их на цвет материала — у таких материалов цвет белый, иначе зелёное на зелёном выходит «кислотным».
 	for material, color in TERRAIN_COLORS do
-		terrain:SetMaterialColor(material, color)
+		local custom = MaterialService:GetBaseMaterialOverride(material) ~= ""
+		terrain:SetMaterialColor(material, if custom then Color3.new(1, 1, 1) else color)
 	end
 	terrain.WaterColor = Color3.fromHex("3BA6DC")
 	terrain.WaterTransparency = 0.55

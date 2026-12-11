@@ -7,8 +7,9 @@
 			"studs": 14,
 			"organic": true,
 			"normal": false,
-			"colorId": "",
-			"normalId": ""
+			"colorId": "rbxassetid://76782414736406",
+			"normalId": "",
+			"colorDecal": "rbxassetid://105560967155131"
 		},
 		{
 			"material": "LeafyGrass",
@@ -16,8 +17,9 @@
 			"studs": 14,
 			"organic": true,
 			"normal": false,
-			"colorId": "",
-			"normalId": ""
+			"colorId": "rbxassetid://96180131699160",
+			"normalId": "",
+			"colorDecal": "rbxassetid://130681593131513"
 		},
 		{
 			"material": "Ground",
@@ -25,8 +27,10 @@
 			"studs": 12,
 			"organic": true,
 			"normal": true,
-			"colorId": "",
-			"normalId": ""
+			"colorId": "rbxassetid://129494835010353",
+			"normalId": "rbxassetid://78601252754067",
+			"colorDecal": "rbxassetid://93550162779792",
+			"normalDecal": "rbxassetid://98702746016493"
 		},
 		{
 			"material": "Sand",
@@ -34,8 +38,10 @@
 			"studs": 16,
 			"organic": true,
 			"normal": true,
-			"colorId": "",
-			"normalId": ""
+			"colorId": "rbxassetid://102929015798042",
+			"normalId": "rbxassetid://75383866261594",
+			"colorDecal": "rbxassetid://102677449186783",
+			"normalDecal": "rbxassetid://137606924500839"
 		},
 		{
 			"material": "Rock",
@@ -43,8 +49,10 @@
 			"studs": 18,
 			"organic": true,
 			"normal": true,
-			"colorId": "",
-			"normalId": ""
+			"colorId": "rbxassetid://117097234260428",
+			"normalId": "rbxassetid://78704425436010",
+			"colorDecal": "rbxassetid://86644994961169",
+			"normalDecal": "rbxassetid://88510942295189"
 		},
 		{
 			"material": "Basalt",
@@ -52,8 +60,10 @@
 			"studs": 16,
 			"organic": true,
 			"normal": true,
-			"colorId": "",
-			"normalId": ""
+			"colorId": "rbxassetid://84152669326003",
+			"normalId": "rbxassetid://90944738995542",
+			"colorDecal": "rbxassetid://92569018551698",
+			"normalDecal": "rbxassetid://134798399650721"
 		},
 		{
 			"material": "Slate",
@@ -61,8 +71,10 @@
 			"studs": 20,
 			"organic": false,
 			"normal": true,
-			"colorId": "",
-			"normalId": ""
+			"colorId": "rbxassetid://120685420535101",
+			"normalId": "rbxassetid://79234649435480",
+			"colorDecal": "rbxassetid://127166140659704",
+			"normalDecal": "rbxassetid://94167517958092"
 		},
 		{
 			"material": "Sandstone",
@@ -70,8 +82,10 @@
 			"studs": 20,
 			"organic": false,
 			"normal": true,
-			"colorId": "",
-			"normalId": ""
+			"colorId": "rbxassetid://107139238128595",
+			"normalId": "rbxassetid://100615264108047",
+			"colorDecal": "rbxassetid://84443443639750",
+			"normalDecal": "rbxassetid://76652772150118"
 		},
 		{
 			"material": "Cobblestone",
@@ -79,8 +93,10 @@
 			"studs": 10,
 			"organic": false,
 			"normal": true,
-			"colorId": "",
-			"normalId": ""
+			"colorId": "rbxassetid://97809122565550",
+			"normalId": "rbxassetid://95586439834587",
+			"colorDecal": "rbxassetid://90858149458539",
+			"normalDecal": "rbxassetid://116994782039161"
 		},
 		{
 			"material": "Mud",
@@ -88,8 +104,9 @@
 			"studs": 16,
 			"organic": true,
 			"normal": false,
-			"colorId": "",
-			"normalId": ""
+			"colorId": "rbxassetid://121859797141711",
+			"normalId": "",
+			"colorDecal": "rbxassetid://102135208997723"
 		},
 		{
 			"material": "Salt",
@@ -97,8 +114,9 @@
 			"studs": 16,
 			"organic": true,
 			"normal": false,
-			"colorId": "",
-			"normalId": ""
+			"colorId": "rbxassetid://87575118019345",
+			"normalId": "",
+			"colorDecal": "rbxassetid://103608200458424"
 		},
 		{
 			"material": "Limestone",
@@ -106,8 +124,9 @@
 			"studs": 16,
 			"organic": true,
 			"normal": false,
-			"colorId": "",
-			"normalId": ""
+			"colorId": "rbxassetid://101261507900110",
+			"normalId": "",
+			"colorDecal": "rbxassetid://93353296023556"
 		},
 		{
 			"material": "Snow",
@@ -115,8 +134,10 @@
 			"studs": 20,
 			"organic": true,
 			"normal": true,
-			"colorId": "",
-			"normalId": ""
+			"colorId": "rbxassetid://104287871420070",
+			"normalId": "rbxassetid://73771533962374",
+			"colorDecal": "rbxassetid://116181054063804",
+			"normalDecal": "rbxassetid://116020594276810"
 		},
 		{
 			"material": "Concrete",
@@ -124,8 +145,9 @@
 			"studs": 14,
 			"organic": true,
 			"normal": false,
-			"colorId": "",
-			"normalId": ""
+			"colorId": "rbxassetid://70861045586405",
+			"normalId": "",
+			"colorDecal": "rbxassetid://120562758249988"
 		}
 	]
 }

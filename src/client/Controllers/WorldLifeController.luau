@@ -214,24 +214,34 @@ local function particle(parent: Instance, name: string, props: { [string]: any }
 	return e
 end
 
+-- Цвет пыли по материалу земли (у материалов со своей текстурой цвет рельефа белый — берём отсюда).
+local M = Enum.Material
+local DUST: { [Enum.Material]: string } = {
+	[M.Grass] = "B5DC8A",
+	[M.LeafyGrass] = "B9DE92",
+	[M.Ground] = "D9BC8E",
+	[M.Sand] = "F4E6BC",
+	[M.Rock] = "C4CBD4",
+	[M.Basalt] = "9A8CBC",
+	[M.Slate] = "9C8E88",
+	[M.Sandstone] = "BC8A70",
+	[M.Cobblestone] = "DCCEB2",
+	[M.Mud] = "A68ED2",
+	[M.Salt] = "C2AEE6",
+	[M.Limestone] = "B2A4E6",
+	[M.Concrete] = "9A9290",
+	[M.Snow] = "FFFFFF",
+	[M.CrackedLava] = "6A5A58",
+	[M.Asphalt] = "7A6C68",
+}
 local dustColors: { [Enum.Material]: Color3 } = {}
 local function dustColor(material: Enum.Material): Color3
 	local cached = dustColors[material]
 	if cached then
 		return cached
 	end
-	local color = Color3.fromHex("D9C7A8")
-	local ok, terrainColor = pcall(function()
-		return workspace.Terrain:GetMaterialColor(material)
-	end)
-	if ok and terrainColor then
-		-- Пыль светлее земли; у травы — зеленоватая, но почти белая (травинки не «дымят»).
-		local lift = if material == Enum.Material.Grass or material == Enum.Material.LeafyGrass then 0.6 else 0.35
-		color = terrainColor:Lerp(Color3.new(1, 1, 1), lift)
-	end
-	if material == Enum.Material.Snow then
-		color = Color3.new(1, 1, 1)
-	end
+	local hex = DUST[material]
+	local color = if hex then Color3.fromHex(hex) else Color3.fromHex("D9C7A8")
 	dustColors[material] = color
 	return color
 end

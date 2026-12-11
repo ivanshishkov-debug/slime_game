@@ -8,6 +8,11 @@ PowerShell:
   $env:ROBLOX_API_KEY = "<ключ>"
   python tools/textures/upload.py --user-id <твой UserId>        # или --group-id <id группы>, если игра в группе
 Повторный запуск загружает только то, у чего ещё нет ID (--force — всё заново, например после generate.py).
+
+ВАЖНО: Open Cloud создаёт Decal, а ColorMap/NormalMap нужен ID картинки внутри него
+(иначе «Asset type does not match requested type»). Скрипт пишет ID декалей в colorDecal/normalDecal;
+ID картинок достаёт команда в Command Bar Studio (режим редактирования) — её печатает этот скрипт в конце.
+Вывод «SWMAP decal=rbxassetid://image …» из Output вставить в: python tools/textures/apply_map.py "<строка>"
 """
 
 from __future__ import annotations
@@ -15,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -78,13 +84,24 @@ def main():
             if m.get(field) and not args.force:
                 continue
             path = os.path.join(TEX, f"{m['file']}_{kind}.png")
-            m[field] = upload(key, creator, path, f"SW_{m['file']}_{kind}")
-            print(f"{m['file']}_{kind}: {m[field]}")
+            decal = upload(key, creator, path, f"SW_{m['file']}_{kind}")
+            m[field.replace("Id", "Decal")] = decal
+            m[field] = ""  # ID картинки — после apply_map.py
+            print(f"{m['file']}_{kind}: decal {decal}")
             with open(SPEC, "w", encoding="utf-8", newline="\n") as f:
                 json.dump(spec, f, ensure_ascii=False, indent="\t")
                 f.write("\n")
-    subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "sync_project.py")], check=True)
-    print("Done. In Studio: Rojo → Disconnect → Connect, then Play.")
+    ids = [re.sub(r"\D", "", m[k]) for m in spec["materials"] for k in ("colorDecal", "normalDecal") if m.get(k) and not m.get(k.replace("Decal", "Id"))]
+    if ids:
+        print("\nPaste into Studio Command Bar (edit mode), then run apply_map.py with the SWMAP line from Output:\n")
+        print(
+            "local I=game:GetService('InsertService') local out={} for _,id in {" + ",".join(ids) + "} do "
+            "local ok,m=pcall(function() return I:LoadAsset(id) end) local d=ok and m:FindFirstChildWhichIsA('Decal',true) "
+            "table.insert(out, id..'='..(d and d.Texture or 'ERR')) if ok then m:Destroy() end end print('SWMAP '..table.concat(out,' '))"
+        )
+    else:
+        subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "sync_project.py")], check=True)
+        print("Done. In Studio: Rojo → Disconnect → Connect, then Play.")
 
 
 if __name__ == "__main__":
