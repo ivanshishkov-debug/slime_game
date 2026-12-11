@@ -3,7 +3,7 @@
 	DevCameraController — только Studio: обзорные камеры и отладочные клавиши (для визуальной проверки без Command Bar).
 	  P — следующая обзорная камера (рядом с игроком, участок, загон крупно, хаб, дикий Меллоу, Gloomwood, вид сверху)
 	  O — обычная камера
-	  L — +1000 Sparks · K — все существа голодные · J — 5 Rootbulb перед игроком · N — ночь · M — день
+	  L — +1000 Sparks · K — все существа голодные · J — 5 Rootbulb перед игроком · N — время суток по кругу (рассвет → ночь) · U — день
 	Камеру можно задать и вручную: workspace:SetAttribute("DevCamera", "x y z tx ty tz") (на клиенте), "off" — выключить.
 ]]
 
@@ -21,6 +21,8 @@ local active: CFrame? = nil
 local presetIndex = 0
 local BOSSES = { "thistlehide", "mirebell", "matriarch", "slagback", "kilnmother" }
 local bossIndex = 1
+local TIMES = { 6.1, 9, 16.8, 18.1, 19.1, 22 }
+local timeIndex = 0
 local wide = true -- C на боссе: чередует ближний (первый) и дальний план
 
 local function plotCenter(): Vector3
@@ -133,8 +135,9 @@ function DevCameraController.Start(_self)
 			dev("hungry")
 		elseif key == Enum.KeyCode.J then
 			dev("food rootbulb 5")
-		elseif key == Enum.KeyCode.N then
-			dev("time 22")
+		elseif key == Enum.KeyCode.N then -- время суток по кругу: рассвет, утро, золотой час, закат, сумерки, ночь
+			timeIndex = timeIndex % #TIMES + 1
+			dev(`time {TIMES[timeIndex]}`)
 		elseif key == Enum.KeyCode.U then -- день (M занята главным меню)
 			dev("time 14")
 		-- Боссы: = — следующий босс (и к его арене), минус — к арене (G занята выпуском), T — разбудить, Y — атака (по кругу),

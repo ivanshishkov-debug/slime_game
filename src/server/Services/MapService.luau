@@ -2585,6 +2585,18 @@ local function buildSky()
 	local rays = effect("SunRaysEffect")
 	rays.Intensity = 0.05
 	rays.Spread = 0.6
+	-- Небо: крупное мультяшное солнце и луна, звёзды (их число по времени суток меняет клиент).
+	local sky = effect("Sky")
+	sky.CelestialBodiesShown = true
+	sky.SunAngularSize = 16
+	sky.MoonAngularSize = 10
+	sky.StarCount = 0
+	-- Динамические облака Roblox поверх наших «пухлых» облаков-шаров (цвет и плотность — TimeOfDayController).
+	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
+	clouds.Cover = 0.5
+	clouds.Density = 0.45
+	clouds.Color = Color3.fromHex("FFFFFF")
+	clouds.Parent = workspace.Terrain
 	local depth = effect("DepthOfFieldEffect")
 	depth.FarIntensity = 0.12
 	depth.FocusDistance = 120
