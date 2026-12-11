@@ -148,6 +148,24 @@
 			"colorId": "rbxassetid://70861045586405",
 			"normalId": "",
 			"colorDecal": "rbxassetid://120562758249988"
+		},
+		{
+			"material": "Wood",
+			"file": "wood",
+			"studs": 8,
+			"organic": true,
+			"normal": true,
+			"colorId": "",
+			"normalId": ""
+		},
+		{
+			"material": "WoodPlanks",
+			"file": "woodplanks",
+			"studs": 8,
+			"organic": false,
+			"normal": true,
+			"colorId": "",
+			"normalId": ""
 		}
 	]
 }

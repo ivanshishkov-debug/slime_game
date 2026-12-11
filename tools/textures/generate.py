@@ -270,6 +270,51 @@ def make_concrete(n, rng):
     return over(col, wrap_draw(n, ash, rng, 1600)), None
 
 
+# Дерево для деталей (не рельеф): Roblox умножает текстуру на цвет детали, поэтому тона светлые и почти
+# нейтральные — оттенок задаёт цвет забора/сарая, текстура даёт только мультяшные волокна и доски.
+def grain(n, rng, bands, light, mid, dark):
+    ys, xs = np.mgrid[0:n, 0:n].astype(np.float32) / n
+    warp = fbm(n, rng, (0.2, 0.06), (0.75, 0.25)) * 0.6
+    rings = 0.5 + 0.5 * np.sin((xs * bands + warp * 2.2) * 2 * math.pi)
+    t = posterize(rings * 0.75 + noise(n, 0.03, rng) * 0.25, 4)
+    col = mix(mid[None, None], light[None, None], t)
+    lines = np.clip((0.08 - np.abs(rings - 0.5)) / 0.08, 0, 1) * (noise(n, 0.08, rng) > 0.35)
+    col = mix(col, dark[None, None], lines * 0.55)
+    return col, t
+
+
+def make_wood(n, rng):
+    col, t = grain(n, rng, 7, hexc("FFF6EA"), hexc("EEDDC8"), hexc("BFA68C"))
+    def knot(d, x, y, r):
+        w, h = r.uniform(10, 18) * n / 1024, r.uniform(22, 40) * n / 1024
+        d.ellipse([x - w, y - h, x + w, y + h], fill=(178, 150, 124, 230))
+        d.ellipse([x - w * 0.45, y - h * 0.45, x + w * 0.45, y + h * 0.45], fill=(150, 124, 100, 240))
+    col = over(col, wrap_draw(n, knot, rng, 5))
+    return col, normal_from_height(t, 3)
+
+
+def make_woodplanks(n, rng):
+    rows = 4
+    col, t = grain(n, rng, 10, hexc("FFF4E6"), hexc("EEDCC6"), hexc("C2A990"))
+    col, t = col.transpose(1, 0, 2).copy(), t.T.copy()  # волокна вдоль досок
+    ys, xs = np.mgrid[0:n, 0:n].astype(np.float32)
+    row = (ys // (n / rows)).astype(np.int32)
+    tones = rng.uniform(0.9, 1.04, rows * 3).astype(np.float32)
+    offsets = rng.random(rows).astype(np.float32) * n
+    plank_len = n / 2  # длина доски делит текстуру нацело — без шва на стыке тайлов
+    shifted = np.mod(xs + offsets[row], n)
+    seam_x = np.mod(shifted, plank_len)
+    plank = row * 3 + (shifted // plank_len).astype(np.int32)
+    col = col * tones[plank][..., None]
+    gap_y = np.minimum(np.mod(ys, n / rows), n / rows - np.mod(ys, n / rows))
+    edge = np.minimum(gap_y, np.minimum(seam_x, plank_len - seam_x))
+    gap = np.clip(1 - edge / (n / 170), 0, 1)
+    bevel = np.clip(edge / (n / 60), 0, 1)
+    col = col * (0.82 + 0.18 * bevel)[..., None]
+    col = mix(col, hexc("6E5644")[None, None], gap * 0.85)
+    return col, normal_from_height(np.sqrt(bevel) * 0.8 + t * 0.2, 10)
+
+
 MATERIALS = {
     "grass": make_grass,
     "leafygrass": make_leafygrass,
@@ -285,6 +330,8 @@ MATERIALS = {
     "limestone": make_limestone,
     "snow": make_snow,
     "concrete": make_concrete,
+    "wood": make_wood,
+    "woodplanks": make_woodplanks,
 }
 
 

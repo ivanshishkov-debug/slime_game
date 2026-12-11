@@ -30,6 +30,7 @@ local Loot = require(Shared.Logic.Loot)
 local Net = require(Shared.Net)
 
 local BossModels = require(script.Parent.Parent.Assets.BossModels)
+local CreatureModels = require(ReplicatedStorage.Shared.Visual.CreatureModels)
 
 local DataService = require(script.Parent.DataService)
 local MapService = require(script.Parent.MapService)
@@ -130,6 +131,7 @@ end
 local function buildModel(def: Bosses.BossDef): (Model, BasePart)
 	local meshModel, meshBody = BossModels.build(def)
 	if meshModel and meshBody then
+		CreatureModels.toyMaterials(meshModel)
 		return meshModel, meshBody
 	end
 	local model = Instance.new("Model")
@@ -210,6 +212,7 @@ local function buildModel(def: Bosses.BossDef): (Model, BasePart)
 	light.Shadows = false
 	light.Parent = body
 	model.PrimaryPart = body
+	CreatureModels.toyMaterials(model)
 	return model, body
 end
 
