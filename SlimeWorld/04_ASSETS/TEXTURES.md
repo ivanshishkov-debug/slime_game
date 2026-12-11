@@ -12,3 +12,4 @@
 - Дерево для построек и заборов: `wood`, `woodplanks` — светлые почти нейтральные (Roblox умножает текстуру на цвет детали, оттенок даёт сама деталь). Загружены и подключены.
 - `sync_project.py` собирает раздел `MaterialService` в `default.project.json`: MaterialVariant + подмена `<Material>Name`. Скриптом в игре это сделать нельзя (свойства только для плагинов), локальные `rbxasset://` рельеф не грузит — нужны настоящие ID.
 - После обновления проекта: Studio → Rojo → Disconnect → Connect.
+- 2026-12-11: Rojo 7.7.1 в нашем месте не применил свойства `MaterialService.<Material>Name` — подмену ставит `MapService.applyMaterialOverrides` (`SetBaseMaterialOverride` для каждого `SW_*`). В Edit её можно поставить из Command Bar тем же вызовом и сохранить место.

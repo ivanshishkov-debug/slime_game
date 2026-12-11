@@ -695,13 +695,38 @@ local SUBSOIL: { [Enum.Material]: { Enum.Material } } = {
 local SUBSOIL_DEPTH = 5
 local ROCK_DEPTH = 16
 
+-- Подмена базовых материалов на свои MaterialVariant (SW_*). Rojo свойства <Material>Name не всегда
+-- применяет, поэтому дублируем вызовом; если движок запретит его в игре — останется то, что сохранено в месте.
+local function applyMaterialOverrides()
+	local applied, failed = 0, 0
+	for _, variant in MaterialService:GetChildren() do
+		if variant:IsA("MaterialVariant") and string.sub(variant.Name, 1, 3) == "SW_" then
+			local ok = pcall(function()
+				MaterialService:SetBaseMaterialOverride(variant.BaseMaterial, variant.Name)
+			end)
+			if ok then
+				applied += 1
+			else
+				failed += 1
+			end
+		end
+	end
+	if failed > 0 then
+		warn(`[SlimeWorld][Map] material overrides: {applied} applied, {failed} not allowed at runtime`)
+	end
+end
+
 local function buildTerrain()
 	local terrain = workspace.Terrain
 	terrain:Clear()
+	applyMaterialOverrides()
 	-- Свои мультяшные текстуры (MaterialService, assets/textures/materials.json) уже окрашены, а Roblox умножает
 	-- их на цвет материала — у таких материалов цвет белый, иначе зелёное на зелёном выходит «кислотным».
 	for material, color in TERRAIN_COLORS do
-		local custom = MaterialService:GetBaseMaterialOverride(material) ~= ""
+		-- Без подмены GetBaseMaterialOverride возвращает имя самого материала ("Grass"), а не "" —
+		-- поэтому «своя» только если подмена указывает на существующий MaterialVariant.
+		local override = MaterialService:GetBaseMaterialOverride(material)
+		local custom = override ~= "" and override ~= material.Name and MaterialService:FindFirstChild(override, true) ~= nil
 		terrain:SetMaterialColor(material, if custom then Color3.new(1, 1, 1) else color)
 	end
 	terrain.WaterColor = Color3.fromHex("3BA6DC")
