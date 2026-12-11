@@ -1,0 +1,131 @@
+{
+	"_comment": "Свои текстуры рельефа (картинки — tools/textures/generate.py). colorId/normalId — rbxassetid://… после загрузки: tools/textures/upload.py (Open Cloud) или вручную через Asset Manager. Без colorId материал остаётся встроенным. После правки ID: python tools/textures/sync_project.py",
+	"materials": [
+		{
+			"material": "Grass",
+			"file": "grass",
+			"studs": 14,
+			"organic": true,
+			"normal": false,
+			"colorId": "",
+			"normalId": ""
+		},
+		{
+			"material": "LeafyGrass",
+			"file": "leafygrass",
+			"studs": 14,
+			"organic": true,
+			"normal": false,
+			"colorId": "",
+			"normalId": ""
+		},
+		{
+			"material": "Ground",
+			"file": "ground",
+			"studs": 12,
+			"organic": true,
+			"normal": true,
+			"colorId": "",
+			"normalId": ""
+		},
+		{
+			"material": "Sand",
+			"file": "sand",
+			"studs": 16,
+			"organic": true,
+			"normal": true,
+			"colorId": "",
+			"normalId": ""
+		},
+		{
+			"material": "Rock",
+			"file": "rock",
+			"studs": 18,
+			"organic": true,
+			"normal": true,
+			"colorId": "",
+			"normalId": ""
+		},
+		{
+			"material": "Basalt",
+			"file": "basalt",
+			"studs": 16,
+			"organic": true,
+			"normal": true,
+			"colorId": "",
+			"normalId": ""
+		},
+		{
+			"material": "Slate",
+			"file": "slate",
+			"studs": 20,
+			"organic": false,
+			"normal": true,
+			"colorId": "",
+			"normalId": ""
+		},
+		{
+			"material": "Sandstone",
+			"file": "sandstone",
+			"studs": 20,
+			"organic": false,
+			"normal": true,
+			"colorId": "",
+			"normalId": ""
+		},
+		{
+			"material": "Cobblestone",
+			"file": "cobblestone",
+			"studs": 10,
+			"organic": false,
+			"normal": true,
+			"colorId": "",
+			"normalId": ""
+		},
+		{
+			"material": "Mud",
+			"file": "mud",
+			"studs": 16,
+			"organic": true,
+			"normal": false,
+			"colorId": "",
+			"normalId": ""
+		},
+		{
+			"material": "Salt",
+			"file": "salt",
+			"studs": 16,
+			"organic": true,
+			"normal": false,
+			"colorId": "",
+			"normalId": ""
+		},
+		{
+			"material": "Limestone",
+			"file": "limestone",
+			"studs": 16,
+			"organic": true,
+			"normal": false,
+			"colorId": "",
+			"normalId": ""
+		},
+		{
+			"material": "Snow",
+			"file": "snow",
+			"studs": 20,
+			"organic": true,
+			"normal": true,
+			"colorId": "",
+			"normalId": ""
+		},
+		{
+			"material": "Concrete",
+			"file": "concrete",
+			"studs": 14,
+			"organic": true,
+			"normal": false,
+			"colorId": "",
+			"normalId": ""
+		}
+	]
+}
