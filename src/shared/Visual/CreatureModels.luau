@@ -751,7 +751,39 @@ local function build(speciesId: string): Model
 	end
 
 	applyMeshes(model, speciesId)
+	CreatureModels.toyMaterials(model)
 	return model
+end
+
+-- Материалы рельефа (Grass, Slate, Basalt…) подменены мультяшными текстурами MaterialService (assets/textures):
+-- на мелких деталях существ они дают тёмные пятна. Существа и боссы — «игрушки»: гладкий пластик,
+-- мох и снег — мягкая ткань. Цвет детали не меняется.
+local TOY_MATERIAL: { [Enum.Material]: Enum.Material } = {
+	[Enum.Material.Grass] = Enum.Material.Fabric,
+	[Enum.Material.LeafyGrass] = Enum.Material.Fabric,
+	[Enum.Material.Snow] = Enum.Material.Fabric,
+	[Enum.Material.Sand] = Enum.Material.Fabric,
+	[Enum.Material.Ground] = Enum.Material.Fabric,
+	[Enum.Material.Mud] = Enum.Material.SmoothPlastic,
+	[Enum.Material.Slate] = Enum.Material.SmoothPlastic,
+	[Enum.Material.Basalt] = Enum.Material.SmoothPlastic,
+	[Enum.Material.Rock] = Enum.Material.SmoothPlastic,
+	[Enum.Material.Sandstone] = Enum.Material.SmoothPlastic,
+	[Enum.Material.Cobblestone] = Enum.Material.SmoothPlastic,
+	[Enum.Material.Limestone] = Enum.Material.SmoothPlastic,
+	[Enum.Material.Salt] = Enum.Material.SmoothPlastic,
+	[Enum.Material.Concrete] = Enum.Material.SmoothPlastic,
+}
+
+function CreatureModels.toyMaterials(model: Instance)
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			local toy = TOY_MATERIAL[part.Material]
+			if toy then
+				part.Material = toy
+			end
+		end
+	end
 end
 
 -- Редкие варианты (Config/Variants): shimmer — золотой блеск; giant — крупнее; swift — мельче, с ветерком; rainbow — переливается.

@@ -2,7 +2,7 @@
 --[[
 	DayNightService — мягкая смена дня и ночи (сервер ведёт Lighting.ClockTime, клиенты получают его репликацией).
 	Цикл CYCLE_SECONDS: день (06:00–18:30) занимает DAY_SHARE цикла, ночь — остаток и проходит быстрее.
-	Ночь «светлая»: голубоватый OutdoorAmbient держит мир читаемым, фонари и светящиеся грибы становятся заметны.
+	Как выглядит каждый час (рассвет, закат, синяя ночь) — TimeOfDayController на клиенте.
 	Атрибут workspace.IsNight (bool) — для будущих ночных видов (Glimmerwisp) и UI.
 
 	API:
@@ -10,7 +10,6 @@
 ]]
 
 local Lighting = game:GetService("Lighting")
-local TweenService = game:GetService("TweenService")
 
 local CYCLE_SECONDS = 16 * 60
 local DAY_SHARE = 0.78
@@ -18,9 +17,7 @@ local DAY_START, DAY_END = 6, 18.5
 local TICK = 0.5
 local START_CLOCK = 10
 
-local DAY_AMBIENT = Color3.fromHex("A7ADB8")
-local NIGHT_AMBIENT = Color3.fromHex("7F8DBA")
-local DAY_BRIGHTNESS, NIGHT_BRIGHTNESS = 2.4, 1.1
+-- Яркость, цвет неба и оттенок по времени суток — на клиенте (TimeOfDayController), сервер ведёт только часы.
 
 local DayNightService = {
 	Name = "DayNightService",
@@ -54,10 +51,6 @@ local function applyNight(isNight: boolean)
 	end
 	wasNight = isNight
 	workspace:SetAttribute("IsNight", isNight)
-	TweenService:Create(Lighting, TweenInfo.new(20, Enum.EasingStyle.Sine), {
-		OutdoorAmbient = if isNight then NIGHT_AMBIENT else DAY_AMBIENT,
-		Brightness = if isNight then NIGHT_BRIGHTNESS else DAY_BRIGHTNESS,
-	}):Play()
 end
 
 local function update()

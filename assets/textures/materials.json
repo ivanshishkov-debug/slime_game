@@ -1,0 +1,175 @@
+{
+	"_comment": "Свои текстуры рельефа (картинки — tools/textures/generate.py). colorId/normalId — rbxassetid://… после загрузки: tools/textures/upload.py (Open Cloud) или вручную через Asset Manager. Без colorId материал остаётся встроенным. После правки ID: python tools/textures/sync_project.py",
+	"materials": [
+		{
+			"material": "Grass",
+			"file": "grass",
+			"studs": 14,
+			"organic": true,
+			"normal": false,
+			"colorId": "rbxassetid://76782414736406",
+			"normalId": "",
+			"colorDecal": "rbxassetid://105560967155131"
+		},
+		{
+			"material": "LeafyGrass",
+			"file": "leafygrass",
+			"studs": 14,
+			"organic": true,
+			"normal": false,
+			"colorId": "rbxassetid://96180131699160",
+			"normalId": "",
+			"colorDecal": "rbxassetid://130681593131513"
+		},
+		{
+			"material": "Ground",
+			"file": "ground",
+			"studs": 12,
+			"organic": true,
+			"normal": true,
+			"colorId": "rbxassetid://129494835010353",
+			"normalId": "rbxassetid://78601252754067",
+			"colorDecal": "rbxassetid://93550162779792",
+			"normalDecal": "rbxassetid://98702746016493"
+		},
+		{
+			"material": "Sand",
+			"file": "sand",
+			"studs": 16,
+			"organic": true,
+			"normal": true,
+			"colorId": "rbxassetid://102929015798042",
+			"normalId": "rbxassetid://75383866261594",
+			"colorDecal": "rbxassetid://102677449186783",
+			"normalDecal": "rbxassetid://137606924500839"
+		},
+		{
+			"material": "Rock",
+			"file": "rock",
+			"studs": 18,
+			"organic": true,
+			"normal": true,
+			"colorId": "rbxassetid://117097234260428",
+			"normalId": "rbxassetid://78704425436010",
+			"colorDecal": "rbxassetid://86644994961169",
+			"normalDecal": "rbxassetid://88510942295189"
+		},
+		{
+			"material": "Basalt",
+			"file": "basalt",
+			"studs": 16,
+			"organic": true,
+			"normal": true,
+			"colorId": "rbxassetid://84152669326003",
+			"normalId": "rbxassetid://90944738995542",
+			"colorDecal": "rbxassetid://92569018551698",
+			"normalDecal": "rbxassetid://134798399650721"
+		},
+		{
+			"material": "Slate",
+			"file": "slate",
+			"studs": 20,
+			"organic": false,
+			"normal": true,
+			"colorId": "rbxassetid://120685420535101",
+			"normalId": "rbxassetid://79234649435480",
+			"colorDecal": "rbxassetid://127166140659704",
+			"normalDecal": "rbxassetid://94167517958092"
+		},
+		{
+			"material": "Sandstone",
+			"file": "sandstone",
+			"studs": 20,
+			"organic": false,
+			"normal": true,
+			"colorId": "rbxassetid://107139238128595",
+			"normalId": "rbxassetid://100615264108047",
+			"colorDecal": "rbxassetid://84443443639750",
+			"normalDecal": "rbxassetid://76652772150118"
+		},
+		{
+			"material": "Cobblestone",
+			"file": "cobblestone",
+			"studs": 10,
+			"organic": false,
+			"normal": true,
+			"colorId": "rbxassetid://97809122565550",
+			"normalId": "rbxassetid://95586439834587",
+			"colorDecal": "rbxassetid://90858149458539",
+			"normalDecal": "rbxassetid://116994782039161"
+		},
+		{
+			"material": "Mud",
+			"file": "mud",
+			"studs": 16,
+			"organic": true,
+			"normal": false,
+			"colorId": "rbxassetid://121859797141711",
+			"normalId": "",
+			"colorDecal": "rbxassetid://102135208997723"
+		},
+		{
+			"material": "Salt",
+			"file": "salt",
+			"studs": 16,
+			"organic": true,
+			"normal": false,
+			"colorId": "rbxassetid://87575118019345",
+			"normalId": "",
+			"colorDecal": "rbxassetid://103608200458424"
+		},
+		{
+			"material": "Limestone",
+			"file": "limestone",
+			"studs": 16,
+			"organic": true,
+			"normal": false,
+			"colorId": "rbxassetid://101261507900110",
+			"normalId": "",
+			"colorDecal": "rbxassetid://93353296023556"
+		},
+		{
+			"material": "Snow",
+			"file": "snow",
+			"studs": 20,
+			"organic": true,
+			"normal": true,
+			"colorId": "rbxassetid://104287871420070",
+			"normalId": "rbxassetid://73771533962374",
+			"colorDecal": "rbxassetid://116181054063804",
+			"normalDecal": "rbxassetid://116020594276810"
+		},
+		{
+			"material": "Concrete",
+			"file": "concrete",
+			"studs": 14,
+			"organic": true,
+			"normal": false,
+			"colorId": "rbxassetid://70861045586405",
+			"normalId": "",
+			"colorDecal": "rbxassetid://120562758249988"
+		},
+		{
+			"material": "Wood",
+			"file": "wood",
+			"studs": 8,
+			"organic": true,
+			"normal": true,
+			"colorId": "rbxassetid://83822752522665",
+			"normalId": "rbxassetid://114735138072815",
+			"colorDecal": "rbxassetid://123738297025033",
+			"normalDecal": "rbxassetid://95323477829725"
+		},
+		{
+			"material": "WoodPlanks",
+			"file": "woodplanks",
+			"studs": 8,
+			"organic": false,
+			"normal": true,
+			"colorId": "rbxassetid://113921418830212",
+			"normalId": "rbxassetid://139109571991549",
+			"colorDecal": "rbxassetid://86008032545026",
+			"normalDecal": "rbxassetid://139720999943595"
+		}
+	]
+}

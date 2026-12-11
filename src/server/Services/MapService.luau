@@ -21,6 +21,7 @@
 local CollectionService = game:GetService("CollectionService")
 local ServerStorage = game:GetService("ServerStorage")
 local Lighting = game:GetService("Lighting")
+local MaterialService = game:GetService("MaterialService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Tags = require(ReplicatedStorage.Shared.Tags)
@@ -697,8 +698,11 @@ local ROCK_DEPTH = 16
 local function buildTerrain()
 	local terrain = workspace.Terrain
 	terrain:Clear()
+	-- Свои мультяшные текстуры (MaterialService, assets/textures/materials.json) уже окрашены, а Roblox умножает
+	-- их на цвет материала — у таких материалов цвет белый, иначе зелёное на зелёном выходит «кислотным».
 	for material, color in TERRAIN_COLORS do
-		terrain:SetMaterialColor(material, color)
+		local custom = MaterialService:GetBaseMaterialOverride(material) ~= ""
+		terrain:SetMaterialColor(material, if custom then Color3.new(1, 1, 1) else color)
 	end
 	terrain.WaterColor = Color3.fromHex("3BA6DC")
 	terrain.WaterTransparency = 0.55
@@ -2620,6 +2624,18 @@ local function buildSky()
 	local rays = effect("SunRaysEffect")
 	rays.Intensity = 0.05
 	rays.Spread = 0.6
+	-- Небо: крупное мультяшное солнце и луна, звёзды (их число по времени суток меняет клиент).
+	local sky = effect("Sky")
+	sky.CelestialBodiesShown = true
+	sky.SunAngularSize = 16
+	sky.MoonAngularSize = 10
+	sky.StarCount = 0
+	-- Динамические облака Roblox поверх наших «пухлых» облаков-шаров (цвет и плотность — TimeOfDayController).
+	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
+	clouds.Cover = 0.5
+	clouds.Density = 0.45
+	clouds.Color = Color3.fromHex("FFFFFF")
+	clouds.Parent = workspace.Terrain
 	local depth = effect("DepthOfFieldEffect")
 	depth.FarIntensity = 0.12
 	depth.FocusDistance = 120

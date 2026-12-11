@@ -47,14 +47,14 @@ local LOOKS: { [string]: { [string]: Look } } = {
 			icon = "rain",
 			fx = { rain = 1100 },
 			rain = 0.55,
-			look = { density = 0.12, haze = 1, color = Color3.fromHex("B8C6D6"), tint = Color3.fromHex("E6EEF8"), saturation = -0.15, mix = 0.6 },
+			look = { density = 0.12, haze = 1, color = Color3.fromHex("B8C6D6"), tint = Color3.fromHex("E6EEF8"), saturation = -0.15, mix = 0.6, overcast = 0.75 },
 		},
 		rainbow = { icon = "rainbow", fx = { glitter = 12 }, rainbow = true, look = { saturation = 0.12, tint = Color3.fromHex("FFF6F0"), mix = 0.3 } },
 		breeze = { icon = "petals", fx = { petals = 45 }, wind = 0.15 },
 	},
 	gloomwood = {
 		clear = { icon = "sun" },
-		fog = { icon = "fog", fx = { mist = 18 }, wind = 0.2, look = { density = 0.3, haze = 2.5, color = Color3.fromHex("CFC2EE"), mix = 0.6 } },
+		fog = { icon = "fog", fx = { mist = 18 }, wind = 0.2, look = { density = 0.3, haze = 2.5, color = Color3.fromHex("CFC2EE"), mix = 0.6, overcast = 0.4 } },
 		spores = { icon = "spores", fx = { spores = 90 }, look = { saturation = 0.1, tint = Color3.fromHex("E6FFF2"), mix = 0.3 } },
 	},
 	frostveil = {
@@ -63,7 +63,7 @@ local LOOKS: { [string]: { [string]: Look } } = {
 			icon = "snow",
 			fx = { snow = 220 },
 			wind = 0.2,
-			look = { density = 0.18, haze = 1.2, color = Color3.fromHex("E8F0FA"), tint = Color3.fromHex("EEF4FF"), saturation = -0.08, mix = 0.6 },
+			look = { density = 0.18, haze = 1.2, color = Color3.fromHex("E8F0FA"), tint = Color3.fromHex("EEF4FF"), saturation = -0.08, mix = 0.6, overcast = 0.5 },
 		},
 		aurora = { icon = "aurora", fx = { glitter = 20 }, look = { saturation = 0.15, tint = Color3.fromHex("E8FFF6"), mix = 0.35 } },
 	},
@@ -73,13 +73,13 @@ local LOOKS: { [string]: { [string]: Look } } = {
 			icon = "ash",
 			fx = { ash = 140 },
 			wind = 0.25,
-			look = { density = 0.15, color = Color3.fromHex("B9A49A"), tint = Color3.fromHex("E8DDD6"), saturation = -0.12, mix = 0.6 },
+			look = { density = 0.15, color = Color3.fromHex("B9A49A"), tint = Color3.fromHex("E8DDD6"), saturation = -0.12, mix = 0.6, overcast = 0.5 },
 		},
 		emberstorm = {
 			icon = "storm",
 			fx = { ash = 160, embers = 110 },
 			wind = 0.5,
-			look = { density = 0.25, color = Color3.fromHex("FF9C6B"), tint = Color3.fromHex("FFD2B8"), saturation = 0.05, mix = 0.6 },
+			look = { density = 0.25, color = Color3.fromHex("FF9C6B"), tint = Color3.fromHex("FFD2B8"), saturation = 0.05, mix = 0.6, overcast = 0.35 },
 		},
 	},
 }
@@ -95,6 +95,7 @@ local rainbowFolder: Folder
 local rainbowBeams: { Beam } = {}
 local rainSound: Sound?
 local windSound: Sound?
+local windNow = 0 -- сила ветра погоды (0 — штиль, ~0.5 — буря); качание листвы — WorldLifeController
 local currentRegion = ""
 local currentId = ""
 local chip: Frame
@@ -396,6 +397,7 @@ local function apply(region: string, id: string)
 	end
 	rainSound = loopSound("weather_rain", rainSound, look.rain or 0)
 	windSound = loopSound("weather_wind", windSound, look.wind or 0)
+	windNow = (look.wind or 0) + (look.rain or 0) * 0.5
 	AmbienceController:SetWeatherLook(look.look or {})
 	local wasRainbow = rainbowBeams[1] ~= nil and rainbowBeams[1].Enabled
 	if look.rainbow and not wasRainbow then
@@ -443,6 +445,10 @@ function WeatherController.Start(_self)
 			task.wait(0.5)
 		end
 	end)
+end
+
+function WeatherController.GetWind(_self): number
+	return windNow
 end
 
 function WeatherController.Current(_self): (string, string)

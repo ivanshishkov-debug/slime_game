@@ -5,7 +5,7 @@
 	  • Mossmeadow днём — редкий светлый пух, плывёт по ветру;
 	  • Mossmeadow / Gloomwood ночью — светлячки, медленно мигают;
 	  • Gloomwood — светящиеся споры поднимаются вверх;
-	  • Ember Reach — искры взлетают от земли.
+	  • Ember Reach — искры взлетают от земли, от неё же поднимаются тёплые струйки дыма.
 	Текстуры — встроенные в клиент Roblox (rbxasset://textures/particles/...).
 ]]
 
@@ -129,6 +129,21 @@ local function build()
 		Acceleration = Vector3.new(0.6, 2.2, 0),
 		Drag = 0.3,
 	})
+	-- Ember Reach: тёплые струйки дыма медленно поднимаются от земли (жар).
+	emitter("Smolder", 5, {
+		Texture = "rbxasset://textures/particles/smoke_main.dds",
+		Color = ColorSequence.new(Color3.fromHex("8A6458"), Color3.fromHex("C9A08C")),
+		LightEmission = 0,
+		LightInfluence = 1,
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.5), NumberSequenceKeypoint.new(1, 5) }),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.75), NumberSequenceKeypoint.new(1, 1) }),
+		Lifetime = NumberRange.new(5, 8),
+		Speed = NumberRange.new(0.8, 1.6),
+		SpreadAngle = Vector2.new(15, 15),
+		Acceleration = Vector3.new(0.4, 0.3, 0),
+		RotSpeed = NumberRange.new(-20, 20),
+		Rotation = NumberRange.new(0, 360),
+	})
 end
 
 local function refresh()
@@ -140,6 +155,7 @@ local function refresh()
 		Fireflies = (zone == "meadow" or zone == "gloomwood") and night,
 		Spores = zone == "gloomwood",
 		Embers = zone == "ember",
+		Smolder = zone == "ember",
 		Flakes = zone == "frostveil",
 	}
 	for name, e in emitters do

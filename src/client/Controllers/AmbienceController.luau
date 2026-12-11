@@ -29,12 +29,12 @@ local PROFILES: { [string]: Profile } = {
 		saturation = 0.12,
 	},
 	gloomwood = {
-		color = Color3.fromHex("BBA4E8"),
-		decay = Color3.fromHex("5B3C8F"),
-		density = 0.42,
-		haze = 2,
-		tint = Color3.fromHex("F1E8FF"),
-		saturation = 0.18,
+		color = Color3.fromHex("8F7CC8"), -- тёмная сиреневая дымка: глубина без «молока» поверх всего
+		decay = Color3.fromHex("3E2A66"),
+		density = 0.4,
+		haze = 1.3,
+		tint = Color3.fromHex("ECE4FF"),
+		saturation = 0.06,
 	},
 	frostveil = {
 		color = Color3.fromHex("DCEBFF"),
@@ -72,7 +72,8 @@ local function zoneAt(position: Vector3): string
 end
 
 -- Надбавка погоды (WeatherController:SetLook): плотнее туман, другой оттенок. Складывается с профилем зоны.
-export type WeatherLook = { density: number?, haze: number?, color: Color3?, tint: Color3?, saturation: number?, mix: number? }
+-- overcast 0..1 — пасмурность: приглушает солнце и сгущает облака (читает TimeOfDayController).
+export type WeatherLook = { density: number?, haze: number?, color: Color3?, tint: Color3?, saturation: number?, mix: number?, overcast: number? }
 local weatherLook: WeatherLook = {}
 
 local function apply(zone: string)
@@ -131,6 +132,10 @@ function AmbienceController.SetWeatherLook(_self, look: WeatherLook)
 	if current ~= "" then
 		apply(current)
 	end
+end
+
+function AmbienceController.GetWeatherLook(_self): WeatherLook
+	return weatherLook
 end
 
 function AmbienceController.GetZone(_self): string
