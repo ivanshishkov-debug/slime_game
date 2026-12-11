@@ -117,8 +117,20 @@ return function(t)
 
 	-- ===== Статусы =====
 	local plain = fresh()
-	local status = StoreRules.status(plain, Store.byId.vip, now, false)
+	local unreleased = table.clone(Store.byId.vip)
+	unreleased.robloxId = 0
+	local status = StoreRules.status(plain, unreleased, now, false)
 	t.check("live game without ID: Coming soon", not status.canBuy and status.reason == "Coming soon")
+	status = StoreRules.status(plain, Store.byId.vip, now, false)
+	t.check("live game with real ID: buyable", status.canBuy)
+	local allIds = true
+	for _, item in Store.ITEMS do
+		if item.enabled and item.robloxId <= 0 then
+			allIds = false
+		end
+	end
+	t.check("every enabled item has a Roblox ID", allIds)
+	t.check("pass and product lookups", Store.byPassId[2117209468] == Store.byId.vip and Store.byProductId[3743206168] == Store.byId.sparks_large)
 	status = StoreRules.status(plain, Store.byId.vip, now, true)
 	t.check("Studio sandbox can buy", status.canBuy)
 	plain.store.passes.vip = true

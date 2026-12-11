@@ -523,3 +523,9 @@
 - Иконки товаров 512×512 для Creator Dashboard: `art/store/dashboard/*.png` (`art/export_cells.py`).
 - **Проверено в Studio:** тесты 619/619 (+ WorldWalls, ZoneAccess). С закрытым Gloomwood сервер дважды вернул персонажа к рынку с подсказкой; после `gate gloomwood` пускает в Lantern Hollow.
 - **Не проверено:** пешая прогулка до арены руками (бот застревает на склонах, это не про стены), отклонение ловли/сундука в закрытой зоне глазами (проверено кодом и тестами, не кликом).
+
+## 2026-12-11 — настоящие ID товаров
+- Все 6 gamepasses и 9 developer products вписаны в `Config/Store` (ID из Creator Dashboard, опыт 10782400637). Bag Booster: цена в игре 29 → 10, как в Dashboard. [[ROBLOX_PURCHASE_SETUP]]
+- Тест «у каждого товара есть Roblox ID», «Coming soon» проверяется на копии без ID.
+- **Проверено в Studio:** `store buy sparks_small` открывает настоящее окно Roblox «Pouch of Sparks, 49, This is a test purchase»; закрыл без покупки, Sparks не изменились. VIP: «Already owned» (создатель владеет своими passes). Тесты 622/622.
+- **Не проверено:** настоящая тестовая покупка с кнопкой Buy (нажимать должен ты), покупки в опубликованной игре, покупка pass со второго аккаунта.

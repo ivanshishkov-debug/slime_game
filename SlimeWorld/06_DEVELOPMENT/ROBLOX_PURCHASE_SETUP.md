@@ -1,6 +1,6 @@
 # ROBLOX PURCHASE SETUP
 
-Как подключить настоящие покупки. Код готов, но **пока все `robloxId = 0`**: в опубликованной игре товары показывают «Coming soon», в Studio работает песочница. Покупки в живой игре ещё **не проверены**.
+Как подключить настоящие покупки. **2026-12-11: все 15 товаров созданы и вписаны в `Config/Store`** (опыт GameId 10782400637). В Studio открывается настоящее тестовое окно Roblox (Robux не списываются). Покупки в опубликованной игре ещё **не проверены**.
 
 ## Что создать в Creator Dashboard
 Creator Dashboard → твой опыт → **Monetization**.
@@ -42,3 +42,23 @@ Creator Dashboard → твой опыт → **Monetization**.
 - Товар с `robloxId = 0` в Studio выдаётся сразу, через тот же обработчик (для products — `ProcessReceipt` с PurchaseId `studio-…`).
 - Выключить: `STUDIO_SANDBOX = false` в `Config/Store`.
 - Dev-команды: `store buy <id>`, `store replay <id> <purchaseId>`, `store offline <id>`, `store state`, `store snapshot` / `store restore` / `store reset` (только Studio).
+
+## Созданные ID (2026-12-11)
+| id | Roblox ID | Цена |
+|---|---|---:|
+| expanded_bag | 2118037331 | 99 |
+| big_bag | 2116969458 | 199 |
+| vip | 2117209468 | 249 |
+| extra_storage | 2117605530 | 149 |
+| extra_loadout | 2117281471 | 99 |
+| collector_pack | 2116855522 | 149 |
+| sparks_small | 3743205651 | 49 |
+| sparks_medium | 3743205909 | 99 |
+| sparks_large | 3743206168 | 249 |
+| temp_bag | 3743206675 | 10 (в Dashboard 10, было 29 — конфиг выровнен) |
+| starter_bundle | 3743207071 | 79 |
+| donate_10 / 25 / 50 / 100 | 3743208065 / 3743208278 / 3743208749 / 3743208997 | 10 / 25 / 50 / 100 |
+
+Заметки:
+- Создатель опыта сам владеет своими gamepasses: в Studio под своим аккаунтом все 6 passes показываются как Owned, окно покупки pass не откроется. Проверить покупку pass можно только со второго аккаунта (в опубликованной игре).
+- Песочница (`robloxId = 0`) больше не используется: у всех товаров настоящие ID.
