@@ -95,6 +95,7 @@ local rainbowFolder: Folder
 local rainbowBeams: { Beam } = {}
 local rainSound: Sound?
 local windSound: Sound?
+local windNow = 0 -- сила ветра погоды (0 — штиль, ~0.5 — буря); качание листвы — WorldLifeController
 local currentRegion = ""
 local currentId = ""
 local chip: Frame
@@ -396,6 +397,7 @@ local function apply(region: string, id: string)
 	end
 	rainSound = loopSound("weather_rain", rainSound, look.rain or 0)
 	windSound = loopSound("weather_wind", windSound, look.wind or 0)
+	windNow = (look.wind or 0) + (look.rain or 0) * 0.5
 	AmbienceController:SetWeatherLook(look.look or {})
 	local wasRainbow = rainbowBeams[1] ~= nil and rainbowBeams[1].Enabled
 	if look.rainbow and not wasRainbow then
@@ -443,6 +445,10 @@ function WeatherController.Start(_self)
 			task.wait(0.5)
 		end
 	end)
+end
+
+function WeatherController.GetWind(_self): number
+	return windNow
 end
 
 function WeatherController.Current(_self): (string, string)
