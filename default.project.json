@@ -84,7 +84,9 @@
 				"SaltName": "SW_salt",
 				"LimestoneName": "SW_limestone",
 				"SnowName": "SW_snow",
-				"ConcreteName": "SW_concrete"
+				"ConcreteName": "SW_concrete",
+				"WoodName": "SW_wood",
+				"WoodPlanksName": "SW_woodplanks"
 			},
 			"SW_grass": {
 				"$className": "MaterialVariant",
@@ -218,6 +220,26 @@
 					"ColorMap": "rbxassetid://70861045586405",
 					"StudsPerTile": 14.0,
 					"MaterialPattern": "Organic"
+				}
+			},
+			"SW_wood": {
+				"$className": "MaterialVariant",
+				"$properties": {
+					"BaseMaterial": "Wood",
+					"ColorMap": "rbxassetid://83822752522665",
+					"StudsPerTile": 8.0,
+					"MaterialPattern": "Organic",
+					"NormalMap": "rbxassetid://114735138072815"
+				}
+			},
+			"SW_woodplanks": {
+				"$className": "MaterialVariant",
+				"$properties": {
+					"BaseMaterial": "WoodPlanks",
+					"ColorMap": "rbxassetid://113921418830212",
+					"StudsPerTile": 8.0,
+					"MaterialPattern": "Regular",
+					"NormalMap": "rbxassetid://139109571991549"
 				}
 			}
 		}

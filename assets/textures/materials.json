@@ -155,8 +155,10 @@
 			"studs": 8,
 			"organic": true,
 			"normal": true,
-			"colorId": "",
-			"normalId": ""
+			"colorId": "rbxassetid://83822752522665",
+			"normalId": "rbxassetid://114735138072815",
+			"colorDecal": "rbxassetid://123738297025033",
+			"normalDecal": "rbxassetid://95323477829725"
 		},
 		{
 			"material": "WoodPlanks",
@@ -164,8 +166,10 @@
 			"studs": 8,
 			"organic": false,
 			"normal": true,
-			"colorId": "",
-			"normalId": ""
+			"colorId": "rbxassetid://113921418830212",
+			"normalId": "rbxassetid://139109571991549",
+			"colorDecal": "rbxassetid://86008032545026",
+			"normalDecal": "rbxassetid://139720999943595"
 		}
 	]
 }
