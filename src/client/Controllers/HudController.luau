@@ -966,6 +966,47 @@ local function build()
 		Theme.shake(track)
 	end)
 
+	-- ===== Телефон =====
+	-- Слева снизу ходит палец-джойстик, справа снизу — кнопки действий. Поэтому меню уезжает одной строкой
+	-- наверх, слоты становятся меньше, а панель пылесоса — под погоду. На больших экранах всё как раньше.
+	local slotScale = Instance.new("UIScale")
+	slotScale.Parent = slotRow
+	local vacuumScale = Instance.new("UIScale")
+	vacuumScale.Parent = vacuum
+	local travelScale = Instance.new("UIScale")
+	travelScale.Parent = travelRow
+	local FULL_WIDTH = DOCK_TILE * DOCK_COLUMNS + DOCK_GAP * (DOCK_COLUMNS - 1)
+	local function layout()
+		local compact = Theme.isCompact()
+		local tile = if compact then 50 else DOCK_TILE
+		local columns = if compact then 8 else DOCK_COLUMNS
+		local gap = if compact then 5 else DOCK_GAP
+		local width = if compact then tile * columns + gap * (columns - 1) else FULL_WIDTH
+		dock.AnchorPoint = Vector2.new(0, if compact then 0 else 0.5)
+		dock.Position = if compact then UDim2.fromOffset(0, 0) else UDim2.new(0, 12, 0.5, 0)
+		dock.Size = UDim2.fromOffset(width + 20, 0)
+		windowsGrid.Size = UDim2.fromOffset(width, 0)
+		grid.CellSize = UDim2.fromOffset(tile, tile)
+		grid.CellPadding = UDim2.fromOffset(gap, gap + 16)
+		grid.FillDirectionMaxCells = columns
+		dockLayout.HorizontalAlignment = if compact then Enum.HorizontalAlignment.Left else Enum.HorizontalAlignment.Center
+		divider.Visible = not compact
+		travelLayout.HorizontalAlignment = if compact then Enum.HorizontalAlignment.Left else Enum.HorizontalAlignment.Center
+		travelRow.Size = UDim2.fromOffset(if compact then 220 else width, TRAVEL_TILE)
+		travelScale.Scale = if compact then 0.86 else 1
+		-- Настройки на телефоне — в главном меню (плитка Menu): так строка помещается слева от Sparks.
+		local settingsTile = windowsGrid:FindFirstChild("settings") :: GuiObject?
+		if settingsTile then
+			settingsTile.Visible = not compact
+		end
+		slotScale.Scale = if compact then 0.8 else 1
+		vacuum.AnchorPoint = Vector2.new(1, if compact then 0 else 1)
+		vacuum.Position = if compact then UDim2.new(1, -12, 0, 64) else UDim2.new(1, -12, 1, -60)
+		vacuumScale.Scale = if compact then 0.8 else 1
+	end
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
+	layout()
+
 	gui.Parent = player:WaitForChild("PlayerGui")
 end
 

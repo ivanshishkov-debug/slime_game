@@ -46,6 +46,7 @@ local function guis(): (ScreenGui, ScreenGui)
 		g.DisplayOrder = 60
 		g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 		Theme.autoScale(g)
+		g.ScreenInsets = Enum.ScreenInsets.None -- затемнение на весь экран
 		g.Parent = playerGui
 		overlay = g
 	end

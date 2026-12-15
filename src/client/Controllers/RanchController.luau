@@ -354,7 +354,11 @@ function RanchController.Start(_self)
 			toast("info", "This corral belongs to another rancher")
 			return
 		end
-		RanchController:Open(prompt:GetAttribute("CorralIndex") :: number)
+		if window.Visible then
+			RanchController:Close() -- повторное E закрывает
+		else
+			RanchController:Open(prompt:GetAttribute("CorralIndex") :: number)
+		end
 	end)
 	if game:GetService("RunService"):IsStudio() then
 		player:GetAttributeChangedSignal("DevOpenRanch"):Connect(function()

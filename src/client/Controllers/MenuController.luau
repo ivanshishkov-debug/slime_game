@@ -139,6 +139,7 @@ local function build()
 	gui.IgnoreGuiInset = true
 	gui.Enabled = false
 	Theme.autoScale(gui)
+	gui.ScreenInsets = Enum.ScreenInsets.None -- затемнение на весь экран, без светлой полосы под кнопками Roblox
 
 	root = Instance.new("Frame")
 	root.Name = "Shade"
@@ -294,6 +295,21 @@ local function build()
 			sway:Cancel()
 		end
 	end)
+
+	-- Телефон: колонка меньше, без подписи и карточки новости (новости есть плиткой) — иначе они налезают на кнопки.
+	local columnScale = Instance.new("UIScale")
+	columnScale.Parent = column
+	local function layout()
+		local compact = Theme.isCompact()
+		columnScale.Scale = if compact then 0.86 else 1
+		tagline.Visible = not compact
+		local newsCard = gui:FindFirstChild("LatestNews") :: GuiObject?
+		if newsCard then
+			newsCard.Visible = not compact
+		end
+	end
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
+	layout()
 
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 end

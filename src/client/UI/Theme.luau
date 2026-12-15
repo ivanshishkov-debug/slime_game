@@ -578,6 +578,13 @@ end
 -- Движение интерфейса (Settings → Motion Effects): false — без «пружинок».
 Theme.motion = true
 
+-- Телефон в альбомной ориентации: короткая сторона меньше COMPACT_SHORT — раскладка HUD и меню уплотняется.
+local COMPACT_SHORT = 520
+function Theme.isCompact(): boolean
+	local viewport = workspace.CurrentCamera.ViewportSize
+	return math.min(viewport.X, viewport.Y) < COMPACT_SHORT
+end
+
 -- Масштаб всего экрана: телефоны получают крупнее относительно ширины, большие мониторы — не огромный UI.
 function Theme.autoScale(gui: ScreenGui)
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling -- дети поверх родителя (иначе надпись кнопки уходит под её фон)

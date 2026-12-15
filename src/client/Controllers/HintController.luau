@@ -15,6 +15,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local W = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Gameplay")).Wand
 local Capacity = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Logic"):WaitForChild("Capacity"))
+local Items = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Items"))
 local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
 local DataController = require(script.Parent.DataController)
 local AimController = require(script.Parent.AimController)
@@ -23,13 +24,15 @@ local WandController = require(script.Parent.WandController)
 local C = Theme.COLORS
 local UPDATE_INTERVAL = 0.1
 local CATCH_HINT_UNTIL = 15 -- после стольких поимок подсказку «как ловить» больше не показываем
+local FEED_HINT_UNTIL = 10 -- проданных ресурсов: дальше игрок уже знает, как кормить
+local BAG_HINT_UNTIL = 20
 local CORRAL_RADIUS = 30
 
 type Device = "Mouse" | "Gamepad" | "Touch"
-local BUTTONS: { [Device]: { capture: string, release: string } } = {
-	Mouse = { capture = "LMB", release = "RMB" },
-	Gamepad = { capture = "R2", release = "L2" },
-	Touch = { capture = "Bubble", release = "Release" },
+local BUTTONS: { [Device]: { capture: string, release: string, bag: string } } = {
+	Mouse = { capture = "LMB", release = "RMB", bag = "Q" },
+	Gamepad = { capture = "R2", release = "L2", bag = "D-pad up" },
+	Touch = { capture = "Bubble", release = "Release", bag = "Tap the slime slot" },
 }
 
 local HintController = {
@@ -119,6 +122,14 @@ local function compute(): (string, number?)
 	local active = if activeSlot > W.BAG_OFFSET then (data.slimeBag or {})[activeSlot - W.BAG_OFFSET] else data.bubbles[activeSlot]
 	if active and active.kind == "creature" and nearCorral() then
 		return `{keys.release} — release into corral`, nil
+	end
+	if nearCorral() then
+		local def = active and active.kind == "item" and Items[active.itemId]
+		if def and def.kind == "Food" and data.stats.sold < FEED_HINT_UNTIL then
+			return `{keys.release} — throw food into the corral`, nil
+		elseif #(data.slimeBag or {}) > 0 and data.stats.caught <= BAG_HINT_UNTIL then
+			return `{keys.bag} — pick a Mellow from your bag`, nil
+		end
 	end
 	return "", nil
 end

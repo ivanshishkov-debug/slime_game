@@ -105,6 +105,7 @@ type Ranch = {
 	sign: TextLabel,
 	leaving: boolean,
 	lastFullNotify: number,
+	starters: { string }, -- слаймы новичка: не пойманные уходят вместе с ним
 }
 
 local RanchService = {
@@ -516,6 +517,7 @@ local function onLoaded(player: Player, data: any)
 		sign = nil :: any,
 		leaving = false,
 		lastFullNotify = -math.huge,
+		starters = {},
 	}
 	ranches[player] = ranch
 	buildPlotStructures(player, ranch)
@@ -539,6 +541,12 @@ local function onRemoving(player: Player)
 		return
 	end
 	ranch.leaving = true
+	for _, id in ranch.starters do
+		local creature = CreatureService:Get(id)
+		if creature and creature.state == "Wild" then
+			CreatureService:Despawn(id)
+		end
+	end
 	for _, corral in ranch.corrals do
 		for id in corral.members do
 			creatureHome[id] = nil
@@ -761,6 +769,32 @@ function RanchService.Rebuild(_self, player: Player)
 	end
 	onRemoving(player)
 	onLoaded(player, data)
+end
+
+-- Новичку: первые слаймы прямо на ферме, а не в полутора сотнях метров (GoalsService, первый шаг пути).
+function RanchService.StarterMellows(_self, player: Player)
+	local ranch = ranches[player]
+	if ranch == nil then
+		return
+	end
+	for i, offset in { Vector3.new(6, 4, 14), Vector3.new(18, 4, 8), Vector3.new(10, 4, 2) } do
+		local creature = CreatureService:Spawn(if i == 2 then "sproutling" else "mossbun", CFrame.new(ranch.plot.center + offset), { wanderRadius = 7, hunger = 50, force = true })
+		if creature then
+			table.insert(ranch.starters, creature.id)
+		end
+	end
+end
+
+-- Первая еда рядом с загоном 1: любимый корнеплод Mossbun.
+function RanchService.StarterFood(_self, player: Player)
+	local ranch = ranches[player]
+	local corral = ranch and ranch.corrals[1]
+	if corral == nil then
+		return
+	end
+	for i = 1, 4 do
+		ItemService:Spawn("rootbulb", CFrame.new(corral.center + Vector3.new(-6 + i * 3, 3, HALF + 6)), { protectFor = player.UserId, protectSeconds = 60 })
+	end
 end
 
 function RanchService.TeleportHome(_self, player: Player)

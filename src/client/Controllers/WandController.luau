@@ -296,7 +296,16 @@ function WandController.Start(_self)
 		end
 	end)
 	-- Сумка изменилась (выпустили последнего / поймали): активный слайм остаётся в пределах сумки.
+	local lastBagSize = math.huge -- первое значение (загрузка профиля) выбор не меняет
 	DataController:Observe("slimeBag", function(bag)
+		-- Поймали слайма с пустым слотом в руках — сразу выбираем его: следующий шаг почти всегда «отнести в загон».
+		local size = if type(bag) == "table" then #bag else 0
+		local data = DataController:Get()
+		local slot = data and data.bubbles[activeSlot]
+		if size > lastBagSize and activeSlot <= BAG and slot and slot.kind == "empty" then
+			setActiveSlot(BAG + size)
+		end
+		lastBagSize = size
 		if activeSlot > BAG then
 			local n = if type(bag) == "table" then #bag else 0
 			if n == 0 then

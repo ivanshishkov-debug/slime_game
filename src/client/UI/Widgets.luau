@@ -183,16 +183,21 @@ function Widgets.slider(parent: Instance, text: string, def: any, value: number,
 			setFrom(input.Position.X)
 		end
 	end)
-	UserInputService.InputChanged:Connect(function(input)
+	-- Слушатели ввода живут, пока жив ползунок: окно настроек пересоздаёт строки при каждой смене вкладки.
+	local moved = UserInputService.InputChanged:Connect(function(input)
 		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
 			setFrom(input.Position.X)
 		end
 	end)
-	UserInputService.InputEnded:Connect(function(input)
+	local ended = UserInputService.InputEnded:Connect(function(input)
 		if dragging and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
 			dragging = false
 			AudioManager.play("ui_tab")
 		end
+	end)
+	row.Destroying:Connect(function()
+		moved:Disconnect()
+		ended:Disconnect()
 	end)
 	return row
 end

@@ -44,6 +44,7 @@ local function ensureGui(): ScreenGui
 	created.DisplayOrder = 30
 	created.IgnoreGuiInset = true
 	Theme.autoScale(created)
+	created.ScreenInsets = Enum.ScreenInsets.None -- затемнение на весь экран
 	created.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	gui = created
 	return created

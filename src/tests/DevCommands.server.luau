@@ -272,6 +272,32 @@ local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 		end)
 		return true
 	end,
+	-- goalcheck — забрать одну готовую ступень достижения дважды: второй раз должен быть отказ; затем состояние после rebirth.
+	goalcheck = function(player)
+		local GoalsConfig = require(ReplicatedStorage.Shared.Config.Goals)
+		local Goals = require(ReplicatedStorage.Shared.Logic.Goals)
+		local GoalsService = require(Services.GoalsService) :: any
+		local data = DataService:Get(player)
+		for _, def in GoalsConfig.ACHIEVEMENTS do
+			if Goals.canClaim(data, def) then
+				local before, tier = data.sparks, Goals.nextTier(data, def)
+				local first = GoalsService:Claim(player, def.id)
+				local after = data.sparks
+				local again = GoalsService:Claim(player, def.id)
+				print(`[GoalCheck] {def.id}: ok={first.ok} +{after - before} (want {tier and tier.sparks}) next={again.ok} {again.reason or ""} pending={Goals.pendingCount(data)}`)
+				break
+			end
+		end
+		local function count(map)
+			local n = 0
+			for _ in map do
+				n += 1
+			end
+			return n
+		end
+		print(`[GoalCheck] chests={count(data.exploration.chests)} relics={count(data.exploration.relics)} bosses={count(data.exploration.bosses)} materials={count(data.materials)} streak={data.daily.streak} rebirths={data.rebirths} sparks={data.sparks} bag={#data.slimeBag} vacuum={data.vacuums.equipped} step={data.guideStep}`)
+		return true
+	end,
 	-- profile fresh | profile live — чистый тестовый профиль / копия живого (действует со следующего Play).
 	profile = function(player, arg)
 		return DataService:ResetStudioProfile(player, if arg == "live" then "live" else "fresh")

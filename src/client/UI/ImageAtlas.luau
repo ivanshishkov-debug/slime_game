@@ -134,6 +134,7 @@ for index, name in SHOP_ORDER do
 	cells[name] = { image = SHOP_IMAGE, x = (i % 4) * 256, y = (i // 4) * 256, size = 256 }
 end
 
+cells.up_auto_collector = cells.st_extra_storage -- ящик с добычей: тот же смысл, отдельной картинки нет
 ImageAtlas.NAMES = {}
 for name in cells do
 	table.insert(ImageAtlas.NAMES, name)

@@ -485,7 +485,10 @@ local function checkArea()
 		lastArea = id
 		if area and not seenAreas[area.id] then
 			seenAreas[area.id] = true
-			banner("Now exploring", area.displayName, area.description, C.blue)
+			-- В бою название места закрыло бы полосу босса.
+			if Players.LocalPlayer:GetAttribute("InCombat") ~= true then
+				banner("Now exploring", area.displayName, area.description, C.blue)
+			end
 		end
 	end
 end

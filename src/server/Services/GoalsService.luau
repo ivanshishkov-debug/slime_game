@@ -18,6 +18,7 @@ local Guard = require(Shared.Util.Guard)
 
 local DataService = require(script.Parent.DataService)
 local RewardService = require(script.Parent.RewardService)
+local RanchService = require(script.Parent.RanchService)
 
 local CHECK_INTERVAL = 1
 
@@ -58,6 +59,17 @@ end
 local function onLoaded(player: Player)
 	local steps, sparks = advance(player, #GoalsConfig.JOURNEY)
 	ready[player] = true
+	local data = DataService:Get(player)
+	local step = data and Goals.currentStep(data)
+	if step and (step.id == "first_catch" or step.id == "first_sale") then
+		task.delay(2, function()
+			if step.id == "first_catch" then
+				RanchService:StarterMellows(player)
+			else
+				RanchService:StarterFood(player) -- вышел, не докормив первого слайма
+			end
+		end)
+	end
 	if steps > 0 then
 		task.delay(5, function()
 			if player.Parent then
@@ -96,6 +108,11 @@ local function onClaim(player: Player, id: string): any
 	return { ok = true, rewards = rewards }
 end
 
+-- Для dev-проверок Studio — тот же путь, что и Remote GoalClaim.
+function GoalsService.Claim(_self, player: Player, id: string): any
+	return onClaim(player, id)
+end
+
 function GoalsService.Start(_self)
 	DataService.PlayerLoaded:Connect(onLoaded)
 	Players.PlayerRemoving:Connect(function(player)
@@ -113,6 +130,9 @@ function GoalsService.Start(_self)
 				local steps, sparks, last = advance(player, 1)
 				if steps > 0 and last then
 					Net.fireClient("GoalEvent", player, "step", last.text, sparks)
+					if last.id == "first_pen" then
+						RanchService:StarterFood(player)
+					end
 				end
 			end
 		end
