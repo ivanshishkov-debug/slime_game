@@ -49,27 +49,31 @@ function Harmony.moodFor(value: number, config: any?): Mood
 	return "Content"
 end
 
-function Harmony.compute(members: { Member }, comfortCapacity: number, species: any?, config: any?): (number, Mood)
+export type Part = { kind: string, delta: number, a: string?, b: string? }
+
+-- Из чего складывается гармония (для окна загона): список слагаемых к BASE.
+--   kind: "like" | "dislike" (a, b — виды), "fed", "crowded", "loner", "loner_many"
+function Harmony.breakdown(members: { Member }, comfortCapacity: number, species: any?, config: any?): { Part }
 	local defs = species or SpeciesConfig
 	local cfg = config or HarmonyConfig
+	local parts: { Part } = {}
 	if #members == 0 then
-		return cfg.BASE, Harmony.moodFor(cfg.BASE, cfg)
+		return parts
 	end
 	local counts, ids = countBySpecies(members)
-	local value = cfg.BASE
 
 	-- Пары видов: «любит» — если хотя бы один из пары любит другого; свой вид считается парой, если его ≥ 2 и он любит себя.
 	for i = 1, #ids do
 		local a = ids[i]
 		if counts[a] >= 2 and likes(defs[a], a) then
-			value += cfg.LIKE_PAIR_BONUS
+			table.insert(parts, { kind = "like", delta = cfg.LIKE_PAIR_BONUS, a = a, b = a })
 		end
 		for j = i + 1, #ids do
 			local b = ids[j]
 			if dislikes(defs[a], b) or dislikes(defs[b], a) then
-				value -= cfg.DISLIKE_PAIR_PENALTY
+				table.insert(parts, { kind = "dislike", delta = -cfg.DISLIKE_PAIR_PENALTY, a = a, b = b })
 			elseif likes(defs[a], b) or likes(defs[b], a) then
-				value += cfg.LIKE_PAIR_BONUS
+				table.insert(parts, { kind = "like", delta = cfg.LIKE_PAIR_BONUS, a = a, b = b })
 			end
 		end
 	end
@@ -80,18 +84,34 @@ function Harmony.compute(members: { Member }, comfortCapacity: number, species: 
 			fed += 1
 		end
 	end
-	value += cfg.FED_BONUS * (fed / #members)
-	value -= cfg.CROWDING_PENALTY * math.max(0, #members - comfortCapacity)
+	table.insert(parts, { kind = "fed", delta = cfg.FED_BONUS * (fed / #members) })
+
+	local extraMembers = math.max(0, #members - comfortCapacity)
+	if extraMembers > 0 then
+		table.insert(parts, { kind = "crowded", delta = -cfg.CROWDING_PENALTY * extraMembers })
+	end
 
 	-- Одиночки: бонус, если в загоне только их вид и не больше лимита.
 	for _, id in ids do
 		local def = defs[id]
 		if def and def.loner and #ids == 1 then
 			local extra = counts[id] - cfg.LONER_LIMIT
-			value += if extra <= 0 then cfg.LONER_BONUS else -cfg.LONER_EXTRA_PENALTY * extra
+			table.insert(parts, {
+				kind = if extra <= 0 then "loner" else "loner_many",
+				delta = if extra <= 0 then cfg.LONER_BONUS else -cfg.LONER_EXTRA_PENALTY * extra,
+				a = id,
+			})
 		end
 	end
+	return parts
+end
 
+function Harmony.compute(members: { Member }, comfortCapacity: number, species: any?, config: any?): (number, Mood)
+	local cfg = config or HarmonyConfig
+	local value = cfg.BASE
+	for _, part in Harmony.breakdown(members, comfortCapacity, species, config) do
+		value += part.delta
+	end
 	value = math.clamp(math.floor(value + 0.5), 0, 100)
 	return value, Harmony.moodFor(value, cfg)
 end

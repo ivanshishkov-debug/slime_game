@@ -21,6 +21,7 @@ local Items = require(Config:WaitForChild("Items"))
 local Variants = require(Config:WaitForChild("Variants"))
 local Gameplay = require(Config:WaitForChild("Gameplay"))
 local Capacity = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Logic"):WaitForChild("Capacity"))
+local Goals = require(Shared:WaitForChild("Logic"):WaitForChild("Goals"))
 local Net = require(Shared:WaitForChild("Net"))
 
 local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
@@ -33,6 +34,7 @@ local SettingsController = require(script.Parent.SettingsController)
 local Vacuums = require(Config:WaitForChild("Vacuums"))
 local VacuumSkins = require(Config:WaitForChild("VacuumSkins"))
 local DailyController = require(script.Parent.DailyController)
+local GoalsController = require(script.Parent.GoalsController)
 
 local C = Theme.COLORS
 local SLOT_SIZE = 70
@@ -420,21 +422,18 @@ end
 
 -- ===== Цель =====
 
+-- Карточка цели — текущий шаг пути (Config/Goals): что делать, сколько сделано, чего не хватает.
 local function objective(data: any): string
-	if data.stats.caught == 0 then
-		return "Catch your first Mellow in the forest — aim and hold Bubble"
+	local step = Goals.currentStep(data)
+	if step == nil then
+		return "Every goal is done. Fill your Mellowdex!"
 	end
-	local penned = 0
-	for _, corral in data.ranch.corrals do
-		penned += #corral.creatures
+	local missing = Goals.missingSparks(data, step)
+	if missing and missing > 0 then
+		return `{step.text} · {missing} more Sparks`
 	end
-	if penned == 0 then
-		return "Bring it home and release it into your corral"
-	end
-	if data.stats.sold == 0 then
-		return "Feed your Mellows, catch the drops, sell them at the Sell Station"
-	end
-	return "Earn Sparks, buy upgrades, fill your Mellowdex"
+	local done, goal = Goals.stepProgress(data, step)
+	return if goal > 1 then `{step.text} · {done}/{goal}` else step.text
 end
 
 local function renderObjective()
@@ -615,7 +614,7 @@ local function build()
 	travelRow.Parent = dock
 
 	-- Окна, которые закрываются при открытии другого (одно окно за раз).
-	local WINDOW_CONTROLLERS = { "ShopController", "MellowdexController", "DailyController", "SettingsController", "InventoryController", "CollectionController", "NewsController", "CodesController", "AtlasController" }
+	local WINDOW_CONTROLLERS = { "ShopController", "MellowdexController", "DailyController", "SettingsController", "InventoryController", "CollectionController", "NewsController", "CodesController", "AtlasController", "GoalsController", "RanchController" }
 	local function closeWindows()
 		for _, name in WINDOW_CONTROLLERS do
 			local target = controller(name)
@@ -624,6 +623,26 @@ local function build()
 			end
 		end
 	end
+	-- Карточка цели открывает путь целиком.
+	local objectiveButton = Instance.new("TextButton")
+	objectiveButton.Name = "Open"
+	objectiveButton.BackgroundTransparency = 1
+	objectiveButton.Text = ""
+	objectiveButton.Size = UDim2.fromScale(1, 1)
+	objectiveButton.ZIndex = 5
+	objectiveButton.Activated:Connect(function()
+		closeWindows()
+		GoalsController:Open("Journey")
+	end)
+	objectiveLabel.Active = false
+	objectiveButton.Parent = objectiveLabel
+	-- Геймпад: B закрывает открытое окно (в бою с боссом B — рывок, окон там нет).
+	UserInputService.InputBegan:Connect(function(input)
+		if input.KeyCode == Enum.KeyCode.ButtonB and player:GetAttribute("InCombat") ~= true then
+			closeWindows()
+		end
+	end)
+
 	local function travelTo(target: string)
 		closeWindows()
 		Net.fireServer("Travel", target)
@@ -669,6 +688,9 @@ local function build()
 		windowEntry("daily", "daily", "Daily", C.yellow, "DailyController", function(t)
 			t:Open()
 		end),
+		windowEntry("goals", "tab_orders", "Goals", C.green, "GoalsController", function(t)
+			t:Open()
+		end),
 		windowEntry("settings", "settings", "Settings", Color3.fromHex("8FA3C7"), "SettingsController", function(t)
 			t:Open()
 		end),
@@ -691,7 +713,8 @@ local function build()
 		local button = Theme.iconButton(windowsGrid, entry.icon, entry.text, entry.color, { Name = entry.name, LayoutOrder = order })
 		button.Activated:Connect(entry.action)
 		table.insert(tiles, { button = button, isOpen = entry.isOpen })
-		if entry.name == "daily" then
+		local pendingSource: any = if entry.name == "daily" then DailyController elseif entry.name == "goals" then GoalsController else nil
+		if pendingSource then
 			-- Красная метка с числом наград, которые можно забрать.
 			local dot = Theme.panel(button, C.red, {
 				Name = "Badge",
@@ -711,8 +734,8 @@ local function build()
 					Theme.pop(dot, 1.4)
 				end
 			end
-			DailyController.PendingChanged:Connect(showPending)
-			showPending(DailyController:PendingCount())
+			pendingSource.PendingChanged:Connect(showPending)
+			showPending(pendingSource:PendingCount())
 		end
 	end
 	for order, entry in {
@@ -1051,7 +1074,7 @@ function HudController.Start(_self)
 	end
 	player:GetAttributeChangedSignal("VIP"):Connect(applyVip)
 	applyVip()
-	for _, key in { "stats", "ranch" } do
+	for _, key in { "stats", "ranch", "guideStep", "sparks", "mellowdex", "vacuums", "unlockedZones", "exploration" } do
 		DataController:Observe(key, renderObjective)
 	end
 	-- Самый первый улов — праздничный звук (сервер же начисляет бонус и шлёт тост).

@@ -29,6 +29,7 @@ local template: Types.PlayerData = {
 				level = 1,
 				feeder = false,
 				highWalls = false,
+				collector = false,
 				feederStock = { count = 0 },
 				creatures = {},
 				drops = {},
@@ -38,9 +39,11 @@ local template: Types.PlayerData = {
 	mellowdex = {},
 	requests = {}, -- заказы рынка (Logic/Requests), заполняет RequestService
 	lanterns = {},
-	guideStep = 1,
+	guideStep = 1, -- шаг пути новичка (Config/Goals.JOURNEY), ведёт GoalsService
 	rebirths = 0, -- перерождения (Logic/Rebirth): множитель Sparks
-	stats = { caught = 0, sold = 0, earned = 0, requests = 0 },
+	stats = { caught = 0, sold = 0, earned = 0, requests = 0, defeated = 0, chests = 0, bosses = 0 },
+	achievements = {}, -- достижения: id → забранные ступени (GoalsService, Config/Goals)
+	lastSeen = 0, -- os.time() последней минуты в игре (DataService), для дохода загонов за время отсутствия
 	settings = Settings.defaults(),
 	redeemedCodes = {}, -- id использованных промокодов (CodeService)
 	newsSeen = 0, -- id последней прочитанной новости (Config/News)

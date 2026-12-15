@@ -91,7 +91,7 @@ local function renderStreak(state: Daily.State, day: number)
 		mark.BackgroundTransparency = 1
 		mark.Parent = cell
 		if taken then
-			Theme.label(mark, "✓", 24, { FontFace = Theme.FONT_HEAVY, TextColor3 = Theme.deep(C.green) })
+			Theme.tick(mark, 24, Theme.deep(C.green))
 		elseif i == #Daily.REWARDS and Icons.has("gift") then
 			Icons.draw(mark, "gift")
 		else
@@ -170,7 +170,7 @@ local function renderQuests(state: Daily.State, day: number, stats: any)
 			})
 			local caption, color = `+{def.reward}`, C.gray
 			if quest.claimed then
-				caption, color = "Done ✓", C.panelDark
+				caption, color = "Done", C.panelDark
 			elseif complete then
 				caption, color = `Claim +{def.reward}`, C.green
 			end

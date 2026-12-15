@@ -239,7 +239,7 @@ function InventoryController.Start(_self)
 		render()
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if not processed and (input.KeyCode == Enum.KeyCode.Tab or input.KeyCode == Enum.KeyCode.ButtonY) then
+		if not processed and (input.KeyCode == Enum.KeyCode.Tab or input.KeyCode == Enum.KeyCode.DPadLeft) then
 			InventoryController:Toggle()
 		end
 	end)

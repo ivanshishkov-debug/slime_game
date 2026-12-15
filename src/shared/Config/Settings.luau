@@ -24,7 +24,7 @@ local list: { SettingDef } = {
 	{ key = "creature", label = "Creatures", section = "Audio", kind = "slider", default = 0.7, min = 0, max = 1, step = 0.05 },
 	{ key = "sfx", label = "Effects (SFX)", section = "Audio", kind = "slider", default = 0.8, min = 0, max = 1, step = 0.05 },
 	{ key = "ui", label = "Interface", section = "Audio", kind = "slider", default = 0.7, min = 0, max = 1, step = 0.05 },
-	{ key = "graphics", label = "Graphics Quality", section = "Graphics", kind = "choice", default = "High", options = { "Low", "Medium", "High" }, hint = "Low: no decor lights, shadows or grass blades" },
+	{ key = "graphics", label = "Graphics Quality", section = "Graphics", kind = "choice", default = "Auto", options = { "Auto", "Low", "Medium", "High" }, hint = "Auto picks a level for your device and lowers it if the game runs slowly" },
 	{ key = "particles", label = "Particle Effects", section = "Graphics", kind = "choice", default = "Full", options = { "Off", "Reduced", "Full" } },
 	{ key = "screenEffects", label = "Screen Effects", section = "Graphics", kind = "toggle", default = true, hint = "Bloom, sun rays and color grading" },
 	{ key = "motion", label = "Motion Effects", section = "Graphics", kind = "toggle", default = true, hint = "Vacuum shake, UI bounce, camera kick" },

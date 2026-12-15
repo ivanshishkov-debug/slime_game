@@ -42,6 +42,8 @@ function Shop.isOwned(data: any, def: any, corralIndex: number): boolean
 			return corral.level >= 2
 		elseif id == "auto_feeder" then
 			return corral.feeder
+		elseif id == "auto_collector" then
+			return corral.collector == true
 		elseif id == "high_walls" then
 			return corral.highWalls
 		end

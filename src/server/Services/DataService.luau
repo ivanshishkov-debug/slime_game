@@ -12,6 +12,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Shared = ReplicatedStorage.Shared
@@ -23,10 +24,15 @@ local PathUtil = require(Shared.Util.PathUtil)
 local Data = script.Parent.Parent.Data
 local Template = require(Data.Template)
 local Migrations = require(Data.Migrations)
+local Sanitize = require(Data.Sanitize)
 
 local STORE_NAME = "PlayerData_v1"
+-- Studio пишет в отдельное хранилище: проверки и dev-команды не трогают прогресс живой игры.
+-- При первом входе в Studio профиль копируется из живого (только чтение), дальше они независимы.
+local STUDIO_STORE_NAME = "PlayerData_v1_studio"
 local KEY_PREFIX = "Player_"
 local PACKAGES_WAIT = 10
+local LAST_SEEN_INTERVAL = 30 -- как часто отмечать lastSeen у игроков в сети
 
 type Profile = {
 	Data: Types.PlayerData,
@@ -44,10 +50,28 @@ local DataService = {
 }
 
 local store: any = nil
+local liveStore: any = nil -- только в Studio: источник первой копии
 local profiles: { [Player]: Profile } = {}
 
 local function log(message: string)
 	print(`[SlimeWorld][DataService] {message}`)
+end
+
+-- Studio: новый тестовый профиль начинается с копии живого (GetAsync сеанс не открывает и ничего не пишет).
+local function seedFromLive(player: Player, active: Profile)
+	if liveStore == nil or (active :: any).SessionLoadCount > 1 then
+		return
+	end
+	local ok, live = pcall(function()
+		return liveStore:GetAsync(`{KEY_PREFIX}{player.UserId}`)
+	end)
+	if ok and live and type(live.Data) == "table" then
+		table.clear(active.Data :: any)
+		for key, value in live.Data do
+			(active.Data :: any)[key] = value
+		end
+		log(`studio profile seeded from live data for {player.Name}`)
+	end
 end
 
 local function loadProfile(player: Player)
@@ -66,6 +90,7 @@ local function loadProfile(player: Player)
 	local active = profile :: Profile
 
 	active:AddUserId(player.UserId) -- GDPR
+	seedFromLive(player, active)
 	active:Reconcile()
 
 	local migrated, reason = Migrations.run(active.Data :: any)
@@ -74,6 +99,14 @@ local function loadProfile(player: Player)
 		active:EndSession()
 		player:Kick("Your data is from a newer game version. Please rejoin later.")
 		return
+	end
+
+	-- Битые значения (NaN, исчезнувшие виды и предметы) чиним до того, как их увидят сервисы.
+	local checked, fixes = pcall(Sanitize.run, active.Data, Template)
+	if not checked then
+		warn(`[SlimeWorld][DataService] sanitize failed for {player.UserId}: {fixes}`)
+	elseif #fixes > 0 then
+		warn(`[SlimeWorld][DataService] repaired profile {player.UserId}: {table.concat(fixes, "; ")}`)
 	end
 
 	active.OnSessionEnd:Connect(function()
@@ -90,7 +123,8 @@ local function loadProfile(player: Player)
 
 	profiles[player] = active
 	Net.fireClient("DataInit", player, active.Data)
-	DataService.PlayerLoaded:Fire(player, active.Data)
+	DataService.PlayerLoaded:Fire(player, active.Data) -- слушатели видят прежний lastSeen (RanchService: доход за отсутствие)
+	active.Data.lastSeen = os.time()
 	log(`loaded {player.Name}, sparks = {active.Data.sparks}`)
 end
 
@@ -98,7 +132,12 @@ function DataService.Init(_self)
 	local packages = ServerScriptService:WaitForChild("ServerPackages", PACKAGES_WAIT)
 	assert(packages, "ServerPackages not found — run `wally install`")
 	local ProfileStore = require(packages:WaitForChild("ProfileStore")) :: any
-	store = ProfileStore.New(STORE_NAME, Template)
+	if RunService:IsStudio() then
+		store = ProfileStore.New(STUDIO_STORE_NAME, Template)
+		liveStore = ProfileStore.New(STORE_NAME, Template)
+	else
+		store = ProfileStore.New(STORE_NAME, Template)
+	end
 end
 
 function DataService.Start(_self)
@@ -109,7 +148,22 @@ function DataService.Start(_self)
 	Players.PlayerRemoving:Connect(function(player)
 		local profile = profiles[player]
 		if profile then
+			if profile:IsActive() then
+				profile.Data.lastSeen = os.time()
+			end
 			profile:EndSession()
+		end
+	end)
+	-- Отметка «был в сети» пишется прямо в профиль (клиенту не нужна): после сбоя сервера
+	-- доход загонов за отсутствие считается от последней минуты игры, а не от входа.
+	task.spawn(function()
+		while true do
+			task.wait(LAST_SEEN_INTERVAL)
+			for _, profile in profiles do
+				if profile:IsActive() then
+					profile.Data.lastSeen = os.time()
+				end
+			end
 		end
 	end)
 end

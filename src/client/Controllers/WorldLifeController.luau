@@ -22,6 +22,7 @@ local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 
 local SWAY_RADIUS = 170 -- studs от камеры
 local SWAY_MAX = 140 -- сколько объектов качается одновременно (ближайшие)
+local SWAY_MEDIUM = 45 -- то же на среднем качестве (телефоны)
 local RESCAN = 1.5 -- с между пересборкой ближнего набора
 local STEP_DISTANCE = 2.4 -- studs между облачками пыли
 local FX_RADIUS = 120
@@ -127,7 +128,9 @@ local function pickActive()
 	local camera = workspace.CurrentCamera
 	local eye = camera and camera.CFrame.Position or Vector3.zero
 	local near: { { s: Swayer, d: number } } = {}
-	local enabled = ClientSettings.get("graphics") ~= "Low"
+	local level = ClientSettings.graphicsLevel()
+	local enabled = level ~= "Low"
+	local limit = if level == "High" then SWAY_MAX else SWAY_MEDIUM
 	if enabled then
 		for _, s in swayers do
 			local d = (s.pivot - eye).Magnitude
@@ -141,7 +144,7 @@ local function pickActive()
 	end
 	local nextActive: { Swayer } = {}
 	local nextSet: { [Swayer]: boolean } = {}
-	for i = 1, math.min(#near, SWAY_MAX) do
+	for i = 1, math.min(#near, limit) do
 		table.insert(nextActive, near[i].s)
 		nextSet[near[i].s] = true
 	end

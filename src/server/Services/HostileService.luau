@@ -235,6 +235,9 @@ local function defeat(creature: any, brain: Brain)
 				entry.defeated = (entry.defeated or 0) + 1
 				return entry
 			end)
+			DataService:Update(player, { "stats", "defeated" }, function(old: number?)
+				return (old or 0) + 1
+			end)
 		end
 	end
 	CreatureService:Despawn(creature.id)

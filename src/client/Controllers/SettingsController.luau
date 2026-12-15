@@ -96,7 +96,7 @@ local function apply(key: string, value: any)
 	if key == "master" or key == "music" or key == "ambient" or key == "creature" or key == "sfx" or key == "ui" then
 		AudioManager.applySettings(ClientSettings.all())
 	elseif key == "graphics" then
-		applyGraphics(value)
+		applyGraphics(ClientSettings.graphicsLevel())
 	elseif key == "particles" then
 		applyParticles(value)
 	elseif key == "screenEffects" then
@@ -234,6 +234,12 @@ end
 function SettingsController.Start(_self)
 	build()
 	AudioManager.applySettings(ClientSettings.all())
+	-- «Auto» понизил уровень сам (PerformanceController).
+	ClientSettings.Changed:Connect(function(key)
+		if key == "graphics" then
+			applyGraphics(ClientSettings.graphicsLevel())
+		end
+	end)
 	DataController:Observe("settings", function(saved)
 		if type(saved) ~= "table" then
 			return
@@ -249,8 +255,8 @@ function SettingsController.Start(_self)
 	-- Декор догружается стримингом после входа: повторяем применение несколько раз в первые секунды (без постоянного обхода).
 	for _, delay in { 5, 15, 40 } do
 		task.delay(delay, function()
-			if ClientSettings.get("graphics") ~= "High" then
-				applyGraphics(ClientSettings.get("graphics"))
+			if ClientSettings.graphicsLevel() ~= "High" then
+				applyGraphics(ClientSettings.graphicsLevel())
 			end
 			if ClientSettings.get("particles") == "Off" then
 				applyParticles("Off")

@@ -189,6 +189,89 @@ local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 		print(`[Dev] zonecheck at {math.floor(root.Position.X)},{math.floor(root.Position.Z)} zone={ZoneGuardService:ZoneAt(root.Position)} canAct={ok} violations={ZoneGuardService:Violations(player)}`)
 		return true
 	end,
+	-- goalsui Journey | goalsui — окно целей; ranchui 1 | ranchui — окно загона.
+	goalsui = function(player, arg)
+		player:SetAttribute("DevOpenGoals", arg or "")
+		return true
+	end,
+	ranchui = function(player, arg)
+		player:SetAttribute("DevOpenRanch", tonumber(arg or "") or 0)
+		return true
+	end,
+	-- ranchcheck — Auto-Collector, забор слайма в сумку и возврат, чужой слайм за забор. Профиль возвращается как был.
+	ranchcheck = function(player)
+		task.spawn(function()
+			local RanchService = require(Services.RanchService) :: any
+			local function clone(value: any): any
+				if type(value) ~= "table" then
+					return value
+				end
+				local copy = {}
+				for k, v in value do
+					copy[k] = clone(v)
+				end
+				return copy
+			end
+			local data = DataService:Get(player)
+			if data == nil then
+				return
+			end
+			local saved = clone({ ranch = data.ranch, slimeBag = data.slimeBag, bubbles = data.bubbles })
+			local function set(path, value)
+				DataService:Update(player, path, function()
+					return value
+				end)
+			end
+			local corral = data.ranch.corrals[1]
+			local before = #corral.creatures
+			set({ "slimeBag" }, {})
+			set({ "ranch", "corrals", "1", "collector" }, true)
+			set({ "ranch", "corrals", "1", "feeder" }, true)
+			set({ "ranch", "corrals", "1", "feederStock" }, { itemId = "rootbulb", count = 20 })
+			set({ "ranch", "corrals", "1", "drops" }, {})
+			RanchService:RebuildCorral(player, 1)
+			local folder = workspace.World:FindFirstChild(`Plot{player:GetAttribute("PlotIndex")}`):FindFirstChild(`Ranch_{player.UserId}`).Corral1
+			print(`[RanchCheck] collector built={folder:FindFirstChild("AutoCollector") ~= nil} sign={folder:FindFirstChild("ManageBoard") ~= nil} creatures={before}`)
+			if before > 0 then
+				local first = data.ranch.corrals[1].creatures[1]
+				local ok, reason = RanchService:TakeCreature(player, 1, first.speciesId, (first :: any).variant)
+				print(`[RanchCheck] take {first.speciesId}: ok={ok} {reason or ""} bag={#data.slimeBag} corral={#data.ranch.corrals[1].creatures} (was {before})`)
+			end
+			-- Своё и чужое существо бросаем прямо в загон.
+			local floor = folder.Floor.Position
+			local mine = CreatureService:Spawn("mossbun", CFrame.new(floor + Vector3.new(2, 3, 2)), { releasedBy = player.UserId, force = true })
+			local alien = CreatureService:Spawn("mossbun", CFrame.new(floor + Vector3.new(-2, 3, -2)), { releasedBy = 1, force = true })
+			task.wait(2.5)
+			print(`[RanchCheck] mine state={mine.state} (want Penned) · foreign state={alien.state} (want Wild), outside={math.abs(alien.root.Position.Z - floor.Z) > 12 or math.abs(alien.root.Position.X - floor.X) > 12}`)
+			CreatureService:Despawn(alien.id)
+			-- Покормить и ждать, пока ресурсы лягут в сборник.
+			for _, creature in CreatureService:All() do
+				if creature.ownerUserId == player.UserId then
+					CreatureService:SetHunger(creature, 95)
+				end
+			end
+			task.wait(25)
+			local total = 0
+			for _, n in data.ranch.corrals[1].drops do
+				total += n
+			end
+			print(`[RanchCheck] collector drops={total} feeder left={data.ranch.corrals[1].feederStock.count}`)
+			set({ "bubbles" }, (function()
+				local empty = {}
+				for i = 1, data.wandCapacity do
+					empty[i] = { kind = "empty" }
+				end
+				return empty
+			end)())
+			print(`[RanchCheck] collected={RanchService:Collect(player, player, 1)}`)
+			for key, value in saved do
+				set({ key }, value)
+			end
+			RanchService:Rebuild(player)
+			print(`[RanchCheck] restored corrals={#data.ranch.corrals} creatures={#data.ranch.corrals[1].creatures} bag={#data.slimeBag}`)
+		end)
+		return true
+	end,
 	-- boss thistlehide — разбудить босса; bossdmg thistlehide 999 — нанести урон (щит снимается).
 	boss = function(_player, arg)
 		return BossService:Wake(arg or "")

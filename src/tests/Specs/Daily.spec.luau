@@ -35,7 +35,7 @@ return function(t)
 	local same = Daily.pick(200)
 	t.check("pick is deterministic per day", same[1] == picked[1] and same[2] == picked[2] and same[3] == picked[3])
 
-	local playerStats = { caught = 10, sold = 4, earned = 900, requests = 1 }
+	local playerStats = { caught = 10, sold = 4, earned = 900, requests = 1, defeated = 2, chests = 3 }
 	local q = Daily.refresh(Daily.empty(), 200, playerStats)
 	t.check("refresh gives quests with base = current stats", q ~= nil and #q.quests == 3 and q.questDay == 200)
 	local baseOk = true

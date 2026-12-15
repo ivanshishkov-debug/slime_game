@@ -1,21 +1,23 @@
 --!strict
 --[[
 	GuideController — метка цели в мире (виден сквозь стены): прыгающий ромб, подпись и расстояние.
-	Цель следует за шагом обучения (как строка цели в HUD):
-	  1. ничего не поймано      → ближайший дикий Меллоу;
-	  2. загон пуст             → свой загон 1;
-	  3. ничего не продано      → Sell Station в хабе, если в пузырях есть ресурс, иначе свой загон (покормить);
-	  4. путь в Gloomwood       → новый вид (N/3) → «Buy the Gloomwood Gate» → врата, пока не пойман Thornback;
-	  5. дальше                 → рынок в хабе, если хватает Sparks на какое-нибудь улучшение; иначе метки нет.
+	Цель берётся из текущего шага пути (Config/Goals, поле guide) — того же, что в карточке цели HUD.
+	В арену или участок за вратами метка сначала ведёт к вратам. Путь пройден — рынок, если есть что купить.
 	Метка прячется, когда игрок ближе HIDE_DISTANCE.
 ]]
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Items = require(Shared:WaitForChild("Config"):WaitForChild("Items"))
+local Exploration = require(Shared:WaitForChild("Config"):WaitForChild("Exploration"))
+local Vacuums = require(Shared:WaitForChild("Config"):WaitForChild("Vacuums"))
+local WorldAreas = require(Shared:WaitForChild("Config"):WaitForChild("WorldAreas"))
+local Goals = require(Shared:WaitForChild("Logic"):WaitForChild("Goals"))
+local Suction = require(Shared:WaitForChild("Logic"):WaitForChild("Suction"))
 local Upgrades = require(Shared:WaitForChild("Config"):WaitForChild("Upgrades"))
 local Shop = require(Shared:WaitForChild("Logic"):WaitForChild("Shop"))
 
@@ -64,26 +66,60 @@ local function marketPosition(): Vector3?
 	return counter and counter.Position
 end
 
-local function gatePosition(name: string?): Vector3?
+local GATES: { [string]: string } = { gloomwood = "GloomwoodGate", frostveil = "FrostveilGate", ember = "EmberGate" }
+local function gatePosition(zone: string): Vector3?
 	local world = workspace:FindFirstChild("World")
-	local gate = world and world:FindFirstChild(name or "GloomwoodGate") :: BasePart?
+	local gate = GATES[zone] and world and world:FindFirstChild(GATES[zone]) :: BasePart?
 	return gate and gate.Position
 end
 
--- skip: виды, которых искать не нужно (уже пойманы).
-local function nearestWild(origin: Vector3, skip: { [string]: any }?): Vector3?
+-- Ближайшее дикое существо, которое можно поймать нынешним пылесосом. skip — виды, которых искать не нужно.
+local function nearestWild(data: any, origin: Vector3, skip: { [string]: any }?): Vector3?
 	local runtime = workspace:FindFirstChild("Runtime")
 	local creatures = runtime and runtime:FindFirstChild("Creatures")
 	if creatures == nil then
 		return nil
 	end
+	local power = Vacuums.get(data.vacuums and data.vacuums.equipped).power
 	local best, bestDistance = nil, MAX_CREATURE_SEARCH
 	for _, model in creatures:GetChildren() do
-		if model:IsA("Model") and model:GetAttribute("State") == "Wild" and not (skip and skip[model:GetAttribute("SpeciesId") :: any]) then
+		local speciesId = model:GetAttribute("SpeciesId") :: string?
+		if speciesId and model:IsA("Model") and model:GetAttribute("State") == "Wild" and model:GetAttribute("Aggressive") ~= true and not (skip and skip[speciesId]) then
+			local variant = model:GetAttribute("Variant") :: string?
+			if Suction.canCatch(power, speciesId, variant) then
+				local position = model:GetPivot().Position
+				local distance = (position - origin).Magnitude
+				if distance < bestDistance then
+					best, bestDistance = position, distance
+				end
+			end
+		end
+	end
+	return best
+end
+
+local function nearestHostile(origin: Vector3): Vector3?
+	local best, bestDistance = nil, math.huge
+	for _, model in CollectionService:GetTagged("CombatTarget") do
+		if model:IsA("Model") and model:GetAttribute("Aggressive") == true then
 			local position = model:GetPivot().Position
 			local distance = (position - origin).Magnitude
 			if distance < bestDistance then
 				best, bestDistance = position, distance
+			end
+		end
+	end
+	return best
+end
+
+-- Ближайший сундук, который можно открыть: не скрытый, без условий, в открытой зоне, ещё не тронутый.
+local function nearestChest(data: any, origin: Vector3): Vector3?
+	local best, bestDistance = nil, math.huge
+	for _, def in Exploration.CHESTS do
+		if def.requires == nil and not def.veiled and data.exploration.chests[def.id] == nil and data.unlockedZones[def.zone] then
+			local flat = Vector3.new(def.at.X - origin.X, 0, def.at.Z - origin.Z).Magnitude
+			if flat < bestDistance then
+				best, bestDistance = Vector3.new(def.at.X, origin.Y, def.at.Z), flat
 			end
 		end
 	end
@@ -111,75 +147,62 @@ local function canBuySomething(data: any): boolean
 	return false
 end
 
-local function goal(data: any, origin: Vector3): Goal?
-	if data.stats.caught == 0 then
-		local target = nearestWild(origin)
-		return if target then { position = target, text = "Catch a Mellow" } else nil
-	end
-	local penned = 0
-	for _, corral in data.ranch.corrals do
-		penned += #corral.creatures
-	end
-	if penned == 0 then
-		local target = corralPosition()
-		return if target then { position = target, text = "Your corral" } else nil
-	end
-	if data.stats.sold == 0 then
-		if hasResource(data) then
-			local target = binPosition()
-			return if target then { position = target, text = "Sell here" } else nil
-		end
-		local target = corralPosition()
-		return if target then { position = target, text = "Feed & collect drops" } else nil
-	end
-	-- Путь к Gloomwood: 3 вида → купить врата → войти.
-	if not data.unlockedZones.gloomwood then
-		local ok = Shop.check(data, "gate_gloomwood", 0)
-		if ok then
-			local target = marketPosition()
-			return if target then { position = target, text = "Buy the Gloomwood Gate" } else nil
-		end
-		local kinds = Shop.caughtSpecies(data)
-		if kinds < 3 then
-			local caught = {}
-			for id, entry in data.mellowdex do
-				if entry.caught then
-					caught[id] = true
-				end
-			end
-			local target = nearestWild(origin, caught)
-			if target then
-				return { position = target, text = `New kind of Mellow ({kinds}/3)` }
+local function mark(position: Vector3?, text: string): Goal?
+	return if position then { position = position, text = text } else nil
+end
+
+-- Куда вести по текущему шагу пути (Config/Goals.guide).
+local function stepGoal(data: any, origin: Vector3, step: any): Goal?
+	local guide = step.guide
+	if guide == "wild" then
+		return mark(nearestWild(data, origin), "Catch a Mellow")
+	elseif guide == "newkind" then
+		local caught = {}
+		for id, entry in data.mellowdex do
+			if entry.caught then
+				caught[id] = true
 			end
 		end
-	elseif not (data.mellowdex.thornback and data.mellowdex.thornback.caught) then
-		local target = gatePosition()
-		return if target then { position = target, text = "Gloomwood" } else nil
-	end
-	-- Frostveil (PROMPT 05): после Gloomwood можно открыть западный перевал (дешевле Ember Reach).
-	if data.unlockedZones.gloomwood and not data.unlockedZones.frostveil and Shop.check(data, "gate_frostveil", 0) then
-		local target = marketPosition()
-		return if target then { position = target, text = "Buy the Frostveil Pass" } else nil
-	elseif data.unlockedZones.frostveil and not (data.mellowdex.drifflet and data.mellowdex.drifflet.caught) then
-		local target = gatePosition("FrostveilGate")
-		return if target then { position = target, text = "Frostveil" } else nil
-	end
-	-- Путь к Ember Reach: после Gloomwood — купить врата → войти, пока не пойман Emberkin.
-	if data.unlockedZones.gloomwood and not data.unlockedZones.ember then
-		local canBuy = Shop.check(data, "gate_ember", 0)
-		if canBuy then
-			local target = marketPosition()
-			return if target then { position = target, text = "Buy the Ember Reach Gate" } else nil
+		return mark(nearestWild(data, origin, caught), "A new kind of Mellow")
+	elseif guide == "corral" then
+		return if #(data.slimeBag or {}) > 0 then mark(corralPosition(), "Your corral") else mark(nearestWild(data, origin), "Catch a Mellow")
+	elseif guide == "sell" then
+		return if hasResource(data) then mark(binPosition(), "Sell here") else mark(corralPosition(), "Feed & collect drops")
+	elseif guide == "market" then
+		-- Не хватает Sparks — вести на рынок незачем: сначала продать то, что есть, потом копить.
+		local missing = Goals.missingSparks(data, step)
+		if missing and missing > 0 then
+			return if hasResource(data) then mark(binPosition(), "Sell drops") else nil
 		end
-	elseif data.unlockedZones.ember and not (data.mellowdex.emberkin and data.mellowdex.emberkin.caught) then
-		local target = gatePosition("EmberGate")
-		return if target then { position = target, text = "Ember Reach" } else nil
+		return mark(marketPosition(), "Market")
+	elseif guide == "chest" then
+		return mark(nearestChest(data, origin), "Something shiny")
+	elseif guide == "hostile" then
+		return mark(nearestHostile(origin), "Aggressive Mellow")
 	end
-	if canBuySomething(data) then
-		local target = marketPosition()
-		return if target then { position = target, text = "Market: upgrade!" } else nil
+	local areaId = guide and string.match(guide, "^area:([%w_]+)$")
+	local area = areaId and WorldAreas.byId[areaId]
+	if area then
+		-- Врата ближе к цели, чем игрок, — значит, он ещё снаружи: сначала к вратам.
+		local gate = gatePosition(area.zone)
+		if gate then
+			local center = Vector3.new(area.center.X, 0, area.center.Z)
+			local fromGate = (Vector3.new(gate.X, 0, gate.Z) - center).Magnitude
+			if (Vector3.new(origin.X, 0, origin.Z) - center).Magnitude > fromGate + 15 then
+				return { position = gate, text = `{area.displayName}: through the gate` }
+			end
+		end
+		return { position = Vector3.new(area.center.X, origin.Y, area.center.Z), text = area.displayName }
 	end
 	return nil
+end
+
+local function goal(data: any, origin: Vector3): Goal?
+	local step = Goals.currentStep(data)
+	if step then
+		return stepGoal(data, origin, step)
+	end
+	return if canBuySomething(data) then mark(marketPosition(), "Market: upgrade!") else nil
 end
 
 local function build()

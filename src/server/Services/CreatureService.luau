@@ -37,6 +37,7 @@ export type Creature = {
 	state: CreatureState,
 	zoneId: string?,
 	ownerUserId: number?,
+	releasedBy: number?, -- UserId того, кто выпустил существо из сумки (чужое в загон не принимается)
 	home: Vector3,
 	wanderRadius: number,
 	hunger: number,
@@ -63,6 +64,8 @@ export type SpawnOptions = {
 	ownerUserId: number?,
 	wanderRadius: number?,
 	variant: string?,
+	releasedBy: number?,
+	force: boolean?, -- не учитывать бюджет MAX_TOTAL (существа игрока важнее диких)
 }
 
 local CreatureService = {
@@ -86,10 +89,12 @@ function CreatureService.Spawn(_self, speciesId: string, cframe: CFrame, options
 		warn(`[SlimeWorld][CreatureService] unknown species {speciesId}`)
 		return nil
 	end
-	if count >= Gameplay.Creature.MAX_TOTAL then
+	local opts: SpawnOptions = options or {}
+	-- Бюджет ограничивает только диких. Существа из загонов появляются всегда: иначе на полном сервере
+	-- часть загона не загрузилась бы, а следующее сохранение состава стёрло бы её из профиля.
+	if count >= Gameplay.Creature.MAX_TOTAL and not opts.force and opts.state ~= "Penned" then
 		return nil
 	end
-	local opts: SpawnOptions = options or {}
 
 	nextId += 1
 	local id = `c{nextId}`
@@ -125,6 +130,7 @@ function CreatureService.Spawn(_self, speciesId: string, cframe: CFrame, options
 		state = state,
 		zoneId = opts.zoneId,
 		ownerUserId = opts.ownerUserId,
+		releasedBy = opts.releasedBy,
 		home = cframe.Position,
 		wanderRadius = opts.wanderRadius or Gameplay.Creature.WANDER_RADIUS,
 		escapeAt = nil,

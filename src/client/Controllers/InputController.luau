@@ -12,6 +12,7 @@
 ]]
 
 local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local UserInputService = game:GetService("UserInputService")
@@ -43,6 +44,11 @@ local BINDINGS: { [string]: Binding } = {
 	Dash = { inputs = { Enum.KeyCode.Q, Enum.KeyCode.ButtonB }, touchTitle = "Dash" },
 	Throw = { inputs = { Enum.KeyCode.E, Enum.KeyCode.DPadUp }, touchTitle = "Throw" },
 }
+
+-- Q, E, B и D-pad заняты дважды: в бою с боссом — рывок и бросок, вне боя — сумка и подсказки «E».
+-- Действие не своего режима пропускает нажатие дальше (Pass), иначе оно съедало бы чужую кнопку.
+local COMBAT_ONLY: { [string]: boolean } = { Dash = true, Throw = true }
+local PEACE_ONLY: { [string]: boolean } = { BagSlot = true }
 
 local SLOT_KEYS: { Enum.KeyCode } = {
 	Enum.KeyCode.One,
@@ -122,6 +128,14 @@ function InputController.Start(_self)
 				if state ~= Enum.UserInputState.Begin then
 					setHeld(action, state)
 				end
+				return Enum.ContextActionResult.Pass
+			end
+			if state == Enum.UserInputState.Begin then
+				local inCombat = Players.LocalPlayer:GetAttribute("InCombat") == true
+				if (COMBAT_ONLY[action] and not inCombat) or (PEACE_ONLY[action] and inCombat) then
+					return Enum.ContextActionResult.Pass
+				end
+			elseif not held[action] then
 				return Enum.ContextActionResult.Pass
 			end
 			setHeld(action, state)

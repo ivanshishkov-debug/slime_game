@@ -8,6 +8,7 @@
 
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
 
 local AudioManager = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioManager"))
 
@@ -594,6 +595,34 @@ function Theme.autoScale(gui: ScreenGui)
 	update()
 end
 
+-- Галочка из двух полосок: символа ✓ в шрифте интерфейса нет, вместо него видна пустота.
+function Theme.tick(parent: Instance, size: number, color: Color3, props: { [string]: any }?): Frame
+	local holder = Instance.new("Frame")
+	holder.Name = "Tick"
+	holder.BackgroundTransparency = 1
+	holder.AnchorPoint = Vector2.new(0.5, 0.5)
+	holder.Position = UDim2.fromScale(0.5, 0.5)
+	holder.Size = UDim2.fromOffset(size, size)
+	holder.ZIndex = 5
+	for key, value in props or {} do
+		(holder :: any)[key] = value
+	end
+	for _, bar in { { 0.28, 0.6, 0.42, 45 }, { 0.6, 0.48, 0.78, -50 } } do
+		local stroke = Instance.new("Frame")
+		stroke.BorderSizePixel = 0
+		stroke.BackgroundColor3 = color
+		stroke.AnchorPoint = Vector2.new(0.5, 0.5)
+		stroke.Position = UDim2.fromScale(bar[1], bar[2])
+		stroke.Size = UDim2.fromScale(bar[3], 0.18)
+		stroke.Rotation = bar[4]
+		stroke.ZIndex = holder.ZIndex
+		Theme.corner(stroke, 3)
+		stroke.Parent = holder
+	end
+	holder.Parent = parent
+	return holder
+end
+
 -- Открытие окна: из чуть меньшего размера с пружинкой.
 function Theme.openWindow(window: GuiObject)
 	window.Visible = true
@@ -618,6 +647,14 @@ function Theme.window(parent: Instance, title: string, accent: Color3, onClose: 
 	limit.Parent = window
 	window:GetPropertyChangedSignal("Visible"):Connect(function()
 		AudioManager.play(if window.Visible then "ui_open" else "ui_close")
+		-- Геймпад: сразу выбрать элемент внутри окна, иначе по нему нечем перемещаться.
+		if window.Visible then
+			if string.find(UserInputService:GetLastInputType().Name, "Gamepad") then
+				GuiService:Select(window)
+			end
+		elseif GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(window) then
+			GuiService.SelectedObject = nil
+		end
 	end)
 
 	local header = Instance.new("Frame")

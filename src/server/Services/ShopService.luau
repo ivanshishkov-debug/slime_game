@@ -22,6 +22,14 @@ local Items = require(Shared.Config.Items)
 
 local SENSOR_SELL_RANGE = 45 -- брошенный в Sell Station ресурс продаётся ближайшему игроку в этом радиусе
 
+-- Улучшения загона → поле CorralData.
+local CORRAL_FIELDS: { [string]: string } = {
+	corral_level_2 = "level",
+	auto_feeder = "feeder",
+	auto_collector = "collector",
+	high_walls = "highWalls",
+}
+
 local ShopService = {
 	Name = "ShopService",
 }
@@ -31,7 +39,7 @@ local function applyEffect(player: Player, def: any, corralIndex: number)
 	if Shop.CORRAL_COUNT_FOR[id] then
 		DataService:Update(player, { "ranch", "corrals" }, function(old: { any })
 			local list = table.clone(old)
-			table.insert(list, { level = 1, feeder = false, highWalls = false, feederStock = { count = 0 }, creatures = {}, drops = {} })
+			table.insert(list, { level = 1, feeder = false, highWalls = false, collector = false, feederStock = { count = 0 }, creatures = {}, drops = {} })
 			return list
 		end)
 		RanchService:AddCorral(player)
@@ -40,7 +48,7 @@ local function applyEffect(player: Player, def: any, corralIndex: number)
 			return true
 		end)
 	elseif def.perCorral then
-		local field = if id == "corral_level_2" then "level" elseif id == "auto_feeder" then "feeder" else "highWalls"
+		local field = CORRAL_FIELDS[id]
 		DataService:Update(player, { "ranch", "corrals", tostring(corralIndex), field }, function()
 			return if field == "level" then 2 else true
 		end)
@@ -107,8 +115,10 @@ function ShopService.Start(_self)
 		if item == nil or (item.kind ~= "Resource" and item.kind ~= "ChordGem") then
 			return
 		end
-		local best: Player?, bestDistance = nil, SENSOR_SELL_RANGE
-		for _, candidate in Players:GetPlayers() do
+		-- Выручка — тому, кто бросил предмет (раньше её получал ближайший игрок); ничейный — ближайшему.
+		local thrower = if item.protectedUserId then Players:GetPlayerByUserId(item.protectedUserId) else nil
+		local best: Player?, bestDistance = thrower, SENSOR_SELL_RANGE
+		for _, candidate in if thrower then {} else Players:GetPlayers() do
 			local root = candidate.Character and candidate.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root and (root.Position - hit.Position).Magnitude < bestDistance then
 				best, bestDistance = candidate, (root.Position - hit.Position).Magnitude

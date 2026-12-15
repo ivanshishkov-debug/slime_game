@@ -100,13 +100,22 @@ local function grant(player: Player, rewards: { any }): { { kind: string, text: 
 			local data = DataService:Get(player)
 			if data then
 				local bubbles = data.bubbles
+				local placed = 0
 				for _ = 1, reward.count or 1 do
-					bubbles = Bubbles.withInserted(bubbles, data.wandCapacity, { kind = "item", itemId = reward.id }, Capacity.stackMax(data)) or bubbles
+					local nextBubbles = Bubbles.withInserted(bubbles, data.wandCapacity, { kind = "item", itemId = reward.id }, Capacity.stackMax(data))
+					if nextBubbles == nil then
+						break
+					end
+					bubbles = nextBubbles
+					placed += 1
 				end
 				DataService:Update(player, { "bubbles" }, function()
 					return bubbles
 				end)
-				table.insert(given, { kind = "food", text = `{reward.count or 1} × {Items[reward.id].displayName}` })
+				if player.Character then
+					player.Character:SetAttribute("Bubbles", Bubbles.encode(bubbles))
+				end
+				table.insert(given, { kind = "food", text = if placed > 0 then `{placed} × {Items[reward.id].displayName}` else "Tank is full: the food did not fit" })
 			end
 		end
 	end

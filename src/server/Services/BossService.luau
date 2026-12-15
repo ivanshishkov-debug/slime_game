@@ -596,6 +596,9 @@ local function defeat(fight: Fight)
 				DataService:Update(player, { "exploration", "bosses", fight.def.id }, function(old: any)
 					return { wins = ((old and old.wins) or 0) + 1, last = if kind then now else ((old and old.last) or now) }
 				end)
+				DataService:Update(player, { "stats", "bosses" }, function(old: number?)
+					return (old or 0) + 1
+				end)
 				if kind then
 					local rewards = if kind == "first" then fight.def.firstRewards else fight.def.repeatRewards
 					local given = RewardService:Grant(player, Loot.roll(rewards, function()

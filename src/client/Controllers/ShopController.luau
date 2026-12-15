@@ -330,8 +330,8 @@ local function rebirthCard(data: any)
 	local lines = {
 		`Sparks bonus now: x{Rebirth.multiplier(n)}   after: x{Rebirth.multiplier(n + 1)} (selling and orders)`,
 		`Cost: {cost} Sparks. Needs Gloomwood open.`,
-		"Resets: Sparks, upgrades, corrals and their Mellows, zone gates, bubbles, orders.",
-		"Keeps: Mellowdex, lanterns, stats.",
+		"Resets: Sparks, upgrades, vacuums, corrals and all your Mellows (slime bag too), zone gates, orders.",
+		"Keeps: Mellowdex, skins, relics, chests, boss wins, materials, goals and store purchases.",
 	}
 	Theme.label(card, table.concat(lines, "\n"), 15, {
 		Position = UDim2.fromOffset(16, 46),

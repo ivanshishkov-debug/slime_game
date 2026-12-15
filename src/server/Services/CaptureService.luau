@@ -284,7 +284,13 @@ local function onRelease(player: Player, slot: number, aimDirection: Vector3)
 		if lob then
 			velocity = lobVelocity(position, lob.position, lob.clearHeight - (position.Y - lob.position.Y))
 		end
-		local creature = CreatureService:Spawn(taken.speciesId, facing, { hunger = taken.hunger, state = "Wild", variant = taken.variant })
+		local creature = CreatureService:Spawn(taken.speciesId, facing, {
+			hunger = taken.hunger,
+			state = "Wild",
+			variant = taken.variant,
+			releasedBy = player.UserId,
+			force = lob ~= nil, -- бросок в свой загон проходит и на полном сервере
+		})
 		if creature == nil then
 			notify(player, "warning", "Too many Mellows here")
 			return
@@ -345,6 +351,7 @@ function CaptureService.Start(_self)
 	Players.PlayerRemoving:Connect(function(player)
 		lastCapture[player] = nil
 		lastFull[player] = nil
+		lastTooStrong[player] = nil
 	end)
 end
 

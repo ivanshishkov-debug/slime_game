@@ -15,6 +15,7 @@ local Gameplay = require(Shared:WaitForChild("Config"):WaitForChild("Gameplay"))
 local Tags = require(Shared:WaitForChild("Tags"))
 local Species = require(Shared:WaitForChild("Config"):WaitForChild("Species"))
 local Rarity = require(Shared:WaitForChild("Config"):WaitForChild("Rarity"))
+local ImageAtlas = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("ImageAtlas"))
 local ClientSettings = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("ClientSettings"))
 local AudioManager = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioManager"))
 
@@ -29,10 +30,10 @@ local BREATH_SPEED = 2.2
 local SMOOTHING = 12
 
 -- Настроение (атрибут Mood от CreatureAI, Logic/Mood): значок над головой, глаза, «дыхание».
-local MOOD_ICONS: { [string]: { text: string, color: Color3 } } = {
+local MOOD_ICONS: { [string]: { text: string, color: Color3, art: string? } } = {
 	scared = { text = "!", color = Color3.fromHex("FF5A5A") },
 	curious = { text = "?", color = Color3.fromHex("FFE27A") },
-	happy = { text = "{2665}", color = Color3.fromHex("FF7FB6") },
+	happy = { text = "", art = "st_donate_small", color = Color3.fromHex("FF7FB6") }, -- нарисованное сердечко: символа в шрифте нет
 	eat = { text = "nom", color = Color3.fromHex("FFD08A") },
 	sleep = { text = "z Z", color = Color3.fromHex("BFD4FF") },
 	hungry = { text = "...", color = Color3.fromHex("FFFFFF") },
@@ -207,6 +208,18 @@ local function setIcon(model: Model, entry: Tracked, mood: string?, distance: nu
 		entry.iconMood = mood
 		label.Text = def.text
 		label.TextColor3 = def.color
+		local art = label:FindFirstChild("Art")
+		if art then
+			art:Destroy()
+		end
+		if def.art then
+			local image = ImageAtlas.apply(label, def.art)
+			if image then
+				image.AnchorPoint = Vector2.new(0.5, 0.5)
+				image.Position = UDim2.fromScale(0.5, 0.5)
+				image.Size = UDim2.fromOffset(34, 34)
+			end
+		end
 	end
 	-- Значок покачивается; «z Z» уплывает вверх и повторяется.
 	local now = os.clock()

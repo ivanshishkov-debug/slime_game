@@ -99,7 +99,8 @@ export type CorralData = {
 	highWalls: boolean,
 	feederStock: { itemId: string?, count: number },
 	creatures: { PennedCreature },
-	drops: { [string]: number },
+	collector: boolean?, -- Auto-Collector: ресурсы загона сами складываются в drops
+	drops: { [string]: number }, -- содержимое Auto-Collector: itemId → штук
 }
 
 -- Покупки за Robux (Config/Store, Logic/StoreRules). passes — кэш владения, источник правды — MarketplaceService.
@@ -128,7 +129,7 @@ export type PlayerData = {
 	lanterns: { [string]: boolean },
 	guideStep: number,
 	rebirths: number,
-	stats: { caught: number, sold: number, earned: number, requests: number },
+	stats: { caught: number, sold: number, earned: number, requests: number, defeated: number, chests: number, bosses: number },
 	settings: { [string]: any }, -- Config/Settings
 	redeemedCodes: { [string]: boolean },
 	newsSeen: number,
@@ -144,6 +145,8 @@ export type PlayerData = {
 		zoneBonus: { [string]: boolean },
 	},
 	materials: { [string]: number }, -- Config/Materials (не в баке)
+	achievements: { [string]: number }, -- Config/Goals: id → сколько ступеней уже забрано
+	lastSeen: number, -- os.time() последней минуты в игре (доход загонов за время отсутствия)
 	store: StoreData,
 	loadouts: { { vacuum: string?, skin: string? } },
 }

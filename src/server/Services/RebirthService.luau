@@ -37,6 +37,10 @@ local function onRequest(player: Player): any
 		return { ok = false, reason = reason }
 	end
 	busy[player] = true
+	-- Ошибка посреди пересборки не должна навсегда запереть перерождение (Net ловит её и отвечает отказом).
+	task.delay(5, function()
+		busy[player] = nil
+	end)
 	local fresh = Rebirth.apply(data, Template)
 	for key, value in fresh do
 		DataService:Update(player, { key }, function()

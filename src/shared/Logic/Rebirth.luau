@@ -2,8 +2,8 @@
 --[[
 	Rebirth — «перерождение» ранчо (чистая логика, общая для сервера и клиента).
 	Требования: открыт Gloomwood и есть cost(n) Sparks на руках.
-	Что сбрасывается: Sparks, улучшения, загоны (и существа в них), зоны за вратами, пузыри, заказы.
-	Что остаётся: Mellowdex, фонари, статистика, настройки, шаг гида.
+	Что сбрасывается (RESET): Sparks, улучшения, пылесосы, загоны (и существа в них), зоны за вратами, пузыри, сумка, заказы.
+	Что остаётся (KEEP): Mellowdex, скины, исследование (сундуки, реликвии, боссы), материалы, цели, серия дней, покупки.
 	Награда: +1 rebirth → множитель Sparks за продажу и заказы = 1 + BONUS_PER_REBIRTH * n.
 
 	Rebirth.cost(n) -> number            -- цена следующего перерождения при n уже сделанных
@@ -17,7 +17,15 @@ local Rebirth = {}
 Rebirth.BASE_COST = 15000
 Rebirth.COST_GROWTH = 1.6
 Rebirth.BONUS_PER_REBIRTH = 0.25
-Rebirth.KEEP = { "mellowdex", "lanterns", "stats", "settings", "guideStep", "schemaVersion", "skins", "redeemedCodes", "newsSeen", "store", "loadouts" } -- store: покупки за Robux и история чеков (PROMPT 06)
+-- Каждое поле профиля (server/Data/Template) обязано быть в KEEP или RESET — за этим следит Rebirth.spec.
+-- Раньше забытые поля молча стирались: так пропадали сундуки, реликвии, победы над боссами и материалы.
+Rebirth.KEEP = {
+	"schemaVersion", "settings", "guideStep", "newsSeen", "redeemedCodes", "lastSeen",
+	"mellowdex", "lanterns", "stats", "skins", "achievements", "daily",
+	"exploration", "materials", -- исследование мира и редкие материалы (PROMPT 08)
+	"store", "loadouts", -- покупки за Robux и история чеков (PROMPT 06)
+}
+Rebirth.RESET = { "sparks", "upgrades", "vacuums", "wandCapacity", "bubbles", "slimeBag", "unlockedZones", "ranch", "requests" }
 
 function Rebirth.cost(n: number): number
 	return math.floor(Rebirth.BASE_COST * Rebirth.COST_GROWTH ^ n / 100 + 0.5) * 100

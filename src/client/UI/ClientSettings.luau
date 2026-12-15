@@ -6,6 +6,7 @@
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Settings = require(Shared:WaitForChild("Config"):WaitForChild("Settings"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
@@ -15,6 +16,23 @@ local ClientSettings = {
 }
 
 local values: { [string]: any } = Settings.defaults()
+
+-- Качество «Auto»: телефоны начинают с Medium; PerformanceController понижает при низком FPS.
+local LEVELS = { "Low", "Medium", "High" }
+local autoLevel = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then 2 else 3
+
+-- Действующий уровень графики: выбранный игроком или подобранный.
+function ClientSettings.graphicsLevel(): string
+	local chosen = values.graphics
+	return if chosen == "Auto" or chosen == nil then LEVELS[autoLevel] else chosen
+end
+
+function ClientSettings.lowerAuto()
+	if autoLevel > 1 then
+		autoLevel -= 1
+		ClientSettings.Changed:Fire("graphics", values.graphics)
+	end
+end
 
 function ClientSettings.get(key: string): any
 	return values[key]

@@ -29,6 +29,8 @@ Daily.QUESTS = table.freeze({
 	table.freeze({ id = "sell10", stat = "sold", goal = 10, reward = 70, text = "Sell 10 drops" }),
 	table.freeze({ id = "sell25", stat = "sold", goal = 25, reward = 130, text = "Sell 25 drops" }),
 	table.freeze({ id = "earn300", stat = "earned", goal = 300, reward = 80, text = "Earn 300 Sparks" }),
+	table.freeze({ id = "defeat3", stat = "defeated", goal = 3, reward = 150, text = "Defeat 3 aggressive Mellows" }),
+	table.freeze({ id = "chests2", stat = "chests", goal = 2, reward = 120, text = "Open 2 treasure chests" }),
 	table.freeze({ id = "requests2", stat = "requests", goal = 2, reward = 100, text = "Complete 2 market requests" }),
 } :: { QuestDef })
 

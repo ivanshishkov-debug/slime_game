@@ -10,7 +10,7 @@ local Settings = require(game:GetService("ReplicatedStorage").Shared.Config.Sett
 
 local Migrations = {}
 
-Migrations.CURRENT_VERSION = 6
+Migrations.CURRENT_VERSION = 7
 
 Migrations.STEPS = {
 	-- v1 → v2: пылесосы вместо улучшений палочки. Купленная вместимость превращается в модели того же уровня.
@@ -80,6 +80,39 @@ Migrations.STEPS = {
 		data.store = store
 		if type(data.loadouts) ~= "table" then
 			data.loadouts = {}
+		end
+	end,
+	-- v6 → v7 (PROMPT 08): цели и достижения, Auto-Collector, качество графики «Auto».
+	[6] = function(data)
+		if type(data.achievements) ~= "table" then
+			data.achievements = {}
+		end
+		-- Счётчики, которых раньше не было, восстанавливаем из того, что уже сохранено.
+		local stats = if type(data.stats) == "table" then data.stats else {}
+		local exploration = if type(data.exploration) == "table" then data.exploration else {}
+		local chests, bosses, defeated = 0, 0, 0
+		for _ in exploration.chests or {} do
+			chests += 1
+		end
+		for _, record in exploration.bosses or {} do
+			bosses += if type(record) == "table" then record.wins or 0 else 0
+		end
+		for _, entry in data.mellowdex or {} do
+			defeated += if type(entry) == "table" then entry.defeated or 0 else 0
+		end
+		stats.chests = math.max(stats.chests or 0, chests)
+		stats.bosses = math.max(stats.bosses or 0, bosses)
+		stats.defeated = math.max(stats.defeated or 0, defeated)
+		data.stats = stats
+		for _, corral in (data.ranch and data.ranch.corrals) or {} do
+			if type(corral) == "table" then
+				corral.collector = corral.collector == true
+				corral.drops = if type(corral.drops) == "table" then corral.drops else {}
+			end
+		end
+		-- «High» раньше стояло у всех по умолчанию, даже на слабых телефонах: теперь «Auto» подбирает сам.
+		if type(data.settings) == "table" and data.settings.graphics == "High" then
+			data.settings.graphics = "Auto"
 		end
 	end,
 } :: { [number]: Step }

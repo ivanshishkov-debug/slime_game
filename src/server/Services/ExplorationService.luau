@@ -284,6 +284,9 @@ local function openChest(player: Player, def: Exploration.ChestDef)
 	DataService:Update(player, { "exploration", "chests", def.id }, function()
 		return now
 	end)
+	DataService:Update(player, { "stats", "chests" }, function(old: number?)
+		return (old or 0) + 1
+	end)
 	local grants = Loot.roll(Exploration.TIERS[def.tier].loot, rand)
 	if relic then
 		table.insert(grants, { kind = "relic", id = relic, amount = 1 })

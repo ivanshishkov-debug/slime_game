@@ -23,6 +23,8 @@ local Remotes: { [string]: RemoteKind } = table.freeze({
 	DailyClaim = "Function", -- (index 0..3) -> { ok, reason?, reward? }: 0 — награда дня, 1..3 — задание (Logic/Daily)
 	StoreAction = "Function", -- (action: "buy"|"refresh", itemId?) -> { ok, reason?, state? } — покупки за Robux (PurchaseService)
 	LoadoutAction = "Function", -- (action: "save"|"apply"|"clear", index) -> { ok, reason? } — наборы пылесоса (VacuumService)
+	CorralAction = "Function", -- (action: "take"|"collect"|"fill", corral, speciesId?, variant?) -> { ok, reason? } (RanchService)
+	GoalClaim = "Function", -- (achievementId) -> { ok, reason?, rewards? } — забрать ступень достижения (GoalsService)
 	DevCommand = "Event", -- только Studio: клиент шлёт dev-команду (сервер в опубликованной игре её игнорирует)
 	-- S → C
 	DataInit = "Event",
@@ -30,6 +32,7 @@ local Remotes: { [string]: RemoteKind } = table.freeze({
 	MarketPrices = "Event",
 	Notify = "Event",
 	StoreEvent = "Event", -- (kind: "granted"|"cancelled"|"failed"|"revoked", itemId, lines?) — итог покупки за Robux
+	GoalEvent = "Event", -- (kind: "step", title, reward) — пройден шаг пути (GoalsController)
 	Caught = "Event", -- (speciesId, variant?, isNew, newRare, creatureId): окно поимки у поймавшего
 	FxEvent = "Unreliable",
 	-- Исследование и бои (PROMPT 03)
