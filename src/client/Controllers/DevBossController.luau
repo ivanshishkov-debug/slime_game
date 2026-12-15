@@ -143,6 +143,12 @@ local function build()
 		Position = UDim2.new(1, -10, 0.5, -140),
 		Size = UDim2.fromOffset(58, 36),
 	})
+	-- На телефоне на этом месте панель пылесоса — уводим ярлык ниже.
+	local function placeToggle()
+		(toggle :: TextButton).Position = if Theme.isCompact() then UDim2.new(1, -222, 0, 24) else UDim2.new(1, -10, 0.5, -140)
+	end
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(placeToggle)
+	placeToggle()
 	;(toggle :: TextButton).Activated:Connect(function()
 		if DevBossController:IsOpen() then
 			DevBossController:Close()

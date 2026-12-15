@@ -19,30 +19,29 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
-local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
+local TouchButtons = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("TouchButtons"))
 
 type Binding = {
 	inputs: { Enum.KeyCode | Enum.UserInputType },
-	touchTitle: string?,
 }
 
 local BINDINGS: { [string]: Binding } = {
-	Capture = { inputs = { Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2 }, touchTitle = "Bubble" },
+	Capture = { inputs = { Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2 } },
 	-- G — выпустить без ПКМ (при свободном курсоре ПКМ вращает камеру).
-	Release = { inputs = { Enum.UserInputType.MouseButton2, Enum.KeyCode.G, Enum.KeyCode.ButtonL2 }, touchTitle = "Release" },
+	Release = { inputs = { Enum.UserInputType.MouseButton2, Enum.KeyCode.G, Enum.KeyCode.ButtonL2 } },
 	-- Q — сумка для слаймов: выбрать слайма (повторно — следующий) (WandController). В бою с боссом Q — рывок.
 	BagSlot = { inputs = { Enum.KeyCode.Q, Enum.KeyCode.DPadUp } },
-	Sprint = { inputs = { Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3 }, touchTitle = "Sprint" },
+	Sprint = { inputs = { Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3 } },
 	NextSlot = { inputs = { Enum.KeyCode.ButtonR1 } },
 	PrevSlot = { inputs = { Enum.KeyCode.ButtonL1 } },
 	ToggleCursor = { inputs = { Enum.KeyCode.LeftControl } },
 	ToggleAuto = { inputs = { Enum.KeyCode.V, Enum.KeyCode.ButtonY } }, -- автопылесос вкл/выкл (HudController)
 	-- PvE: зажать — пылесос высасывает здоровье ближайшего противника перед тобой (DrainController).
 	-- ЛКМ / RT по противнику в прицеле делает то же самое.
-	Attack = { inputs = { Enum.KeyCode.F, Enum.KeyCode.ButtonX }, touchTitle = "Drain" },
+	Attack = { inputs = { Enum.KeyCode.F, Enum.KeyCode.ButtonX } },
 	-- Бой с боссом (BossFightController): рывок-уворот и бросок подобранного снаряда обратно в босса.
-	Dash = { inputs = { Enum.KeyCode.Q, Enum.KeyCode.ButtonB }, touchTitle = "Dash" },
-	Throw = { inputs = { Enum.KeyCode.E, Enum.KeyCode.DPadUp }, touchTitle = "Throw" },
+	Dash = { inputs = { Enum.KeyCode.Q, Enum.KeyCode.ButtonB } },
+	Throw = { inputs = { Enum.KeyCode.E, Enum.KeyCode.DPadUp } },
 }
 
 -- Q, E, B и D-pad заняты дважды: в бою с боссом — рывок и бросок, вне боя — сумка и подсказки «E».
@@ -85,31 +84,10 @@ local function setHeld(action: string, state: Enum.UserInputState)
 	end
 end
 
--- Тач-кнопки ContextActionService в стиле Jelly Pop: цветной круг, тёмный контур, белый текст с обводкой.
-local TOUCH_ACCENTS = { Bubble = Theme.COLORS.green, Release = Theme.COLORS.purple, Sprint = Theme.COLORS.yellow, Drain = Color3.fromHex("FF5C8A"), Dash = Theme.COLORS.blue, Throw = Theme.COLORS.yellow }
-local function styleTouchButton(actionName: string, title: string)
-	local button = ContextActionService:GetButton(actionName)
-	if button == nil then
-		return
-	end
-	button.Image = ""
-	button.PressedImage = ""
-	button.BackgroundTransparency = 0
-	button.BackgroundColor3 = TOUCH_ACCENTS[title] or Theme.COLORS.blue
-	local round = Instance.new("UICorner")
-	round.CornerRadius = UDim.new(0.5, 0)
-	round.Parent = button
-	Theme.stroke(button, 3)
-	local caption = button:FindFirstChild("ActionTitle")
-	if caption and caption:IsA("TextLabel") then
-		caption.FontFace = Theme.FONT_HEAVY
-		caption.TextColor3 = Theme.COLORS.white
-		local outline = Instance.new("UIStroke")
-		outline.Thickness = 2
-		outline.Color = Theme.COLORS.ink
-		outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
-		outline.Parent = caption
-	end
+-- Действие не своего режима (рывок вне боя, сумка в бою) игнорируем.
+local function allowed(action: string): boolean
+	local inCombat = Players.LocalPlayer:GetAttribute("InCombat") == true
+	return not ((COMBAT_ONLY[action] and not inCombat) or (PEACE_ONLY[action] and inCombat))
 end
 
 function InputController.Init(_self)
@@ -131,8 +109,7 @@ function InputController.Start(_self)
 				return Enum.ContextActionResult.Pass
 			end
 			if state == Enum.UserInputState.Begin then
-				local inCombat = Players.LocalPlayer:GetAttribute("InCombat") == true
-				if (COMBAT_ONLY[action] and not inCombat) or (PEACE_ONLY[action] and inCombat) then
+				if not allowed(action) then
 					return Enum.ContextActionResult.Pass
 				end
 			elseif not held[action] then
@@ -140,12 +117,15 @@ function InputController.Start(_self)
 			end
 			setHeld(action, state)
 			return Enum.ContextActionResult.Sink
-		end, binding.touchTitle ~= nil, table.unpack(binding.inputs))
-		if binding.touchTitle then
-			ContextActionService:SetTitle(actionName, binding.touchTitle)
-			styleTouchButton(actionName, binding.touchTitle)
-		end
+		end, false, table.unpack(binding.inputs))
 	end
+	TouchButtons.build(function(action)
+		if allowed(action) then
+			setHeld(action, Enum.UserInputState.Begin)
+		end
+	end, function(action)
+		setHeld(action, Enum.UserInputState.End)
+	end)
 
 	ContextActionService:BindAction(ACTION_PREFIX .. "SelectSlot", function(_, state, input)
 		if state == Enum.UserInputState.Begin then
@@ -168,10 +148,7 @@ end
 
 -- Показать или спрятать тач-кнопку действия (Drain — только когда рядом противник).
 function InputController.SetTouchVisible(_self, action: string, visible: boolean)
-	local button = ContextActionService:GetButton(ACTION_PREFIX .. action)
-	if button then
-		button.Visible = visible
-	end
+	TouchButtons.setVisible(action, visible)
 end
 
 function InputController.IsHeld(_self, action: string): boolean

@@ -100,7 +100,7 @@ local function playersNear(center: Vector3, radius: number): { Player }
 	local list = {}
 	for _, player in Players:GetPlayers() do
 		local root = rootOf(player)
-		if root and flatDistance(root.Position, center) <= radius and player:GetAttribute("MenuOpen") ~= true then
+		if root and flatDistance(root.Position, center) <= radius then
 			table.insert(list, player)
 		end
 	end

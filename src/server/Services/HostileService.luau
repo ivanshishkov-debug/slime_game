@@ -180,7 +180,7 @@ local function nearestPlayer(position: Vector3): (Player?, number)
 		local root = rootOf(player)
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if root and humanoid and humanoid.Health > 0 and player:GetAttribute("MenuOpen") ~= true then
+		if root and humanoid and humanoid.Health > 0 then
 			local d = (root.Position - position).Magnitude
 			if d < bestDistance then
 				best, bestDistance = player, d

@@ -633,6 +633,7 @@ local function feed(player: Player, corral: CorralRuntime, data: any)
 	for _ = 1, toSpawn do
 		local item = ItemService:Spawn(food.id, CFrame.new(corral.center + Vector3.new(random:NextNumber(-3, 3), 2, random:NextNumber(-3, 3))))
 		if item then
+			item.part:SetAttribute("NoAutoUntil", workspace:GetServerTimeNow() + 60) -- автопылесос хозяина не крадёт корм
 			corral.feederFood[item.uid] = true
 			spawned += 1
 		end

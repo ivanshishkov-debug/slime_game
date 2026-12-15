@@ -591,7 +591,9 @@ function CombatController.Start(_self)
 	Theme.autoScale(gui)
 	flash = Instance.new("Frame")
 	flash.Name = "Flash"
-	flash.Size = UDim2.fromScale(1, 1)
+	flash.AnchorPoint = Vector2.new(0.5, 0.5)
+	flash.Position = UDim2.fromScale(0.5, 0.5)
+	flash.Size = UDim2.fromScale(1.4, 1.6) -- с запасом: закрыть и полосу под кнопками Roblox, и вырез телефона
 	flash.BackgroundColor3 = C.red
 	flash.BackgroundTransparency = 1
 	flash.BorderSizePixel = 0

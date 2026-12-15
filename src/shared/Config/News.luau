@@ -17,6 +17,15 @@ export type NewsItem = {
 
 local News: { NewsItem } = {
 	{
+		id = 6,
+		date = "2026-12-16",
+		category = "Update",
+		title = "Goals, smarter corrals and vacuum skins with character",
+		summary = "A journey of 25 goals, achievements, Auto-Collectors and a new look for every skin.",
+		body = "Open Goals to follow your Journey: 25 steps from your very first Mellow to Kilnmother, each with a reward. Achievements keep counting forever and pay out in Sparks and skin capsules.\n\nEvery corral now has a Manage sign. See who gets along, why the mood drops, and send a Mellow back to your bag. The new Auto-Collector gathers drops for you. With a stocked Auto-Feeder your ranch even works while you are away.\n\nEvery vacuum skin got its own parts: crowns, lanterns, coral, wings, a tiny volcano...\n\nRebirth now keeps your relics, chests, boss wins, materials and daily streak.",
+		banner = { kind = "vacuum", id = "nova", skin = "royal_gilt" },
+	},
+	{
 		id = 5,
 		date = "2026-12-10",
 		category = "Update",

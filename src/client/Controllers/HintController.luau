@@ -32,7 +32,7 @@ type Device = "Mouse" | "Gamepad" | "Touch"
 local BUTTONS: { [Device]: { capture: string, release: string, bag: string } } = {
 	Mouse = { capture = "LMB", release = "RMB", bag = "Q" },
 	Gamepad = { capture = "R2", release = "L2", bag = "D-pad up" },
-	Touch = { capture = "Bubble", release = "Release", bag = "Tap the slime slot" },
+	Touch = { capture = "Catch", release = "Release", bag = "Tap the slime slot" },
 }
 
 local HintController = {
@@ -103,6 +103,9 @@ local function compute(): (string, number?)
 	end
 	local keys = BUTTONS[device()]
 	local suction = WandController:GetSuction()
+	if suction.drain then
+		return "", nil -- идёт бой: прогресс показывает полоса здоровья врага
+	end
 	if suction.active and suction.catchable and suction.target then
 		return "Catching…", suction.progress
 	end

@@ -979,8 +979,11 @@ local function build()
 	local function layout()
 		local compact = Theme.isCompact()
 		local tile = if compact then 50 else DOCK_TILE
-		local columns = if compact then 8 else DOCK_COLUMNS
 		local gap = if compact then 5 else DOCK_GAP
+		-- Плитки занимают место слева от таблички Sparks (она по центру, полуширина ~100): на узком телефоне строк две.
+		local uiScale = gui:FindFirstChildOfClass("UIScale")
+		local room = gui.AbsoluteSize.X / (if uiScale then uiScale.Scale else 1) / 2 - 100
+		local columns = if compact then math.clamp(math.floor((room + gap) / (tile + gap)), 4, 8) else DOCK_COLUMNS
 		local width = if compact then tile * columns + gap * (columns - 1) else FULL_WIDTH
 		dock.AnchorPoint = Vector2.new(0, if compact then 0 else 0.5)
 		dock.Position = if compact then UDim2.fromOffset(0, 0) else UDim2.new(0, 12, 0.5, 0)
@@ -1005,6 +1008,7 @@ local function build()
 		vacuumScale.Scale = if compact then 0.8 else 1
 	end
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout) -- до вставки в PlayerGui размер нулевой
 	layout()
 
 	gui.Parent = player:WaitForChild("PlayerGui")

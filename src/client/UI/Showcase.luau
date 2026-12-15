@@ -50,12 +50,12 @@ local function ensureGui(): ScreenGui
 	return created
 end
 
-local function fitCamera(viewport: ViewportFrame, model: Model): Camera
+local function fitCamera(viewport: ViewportFrame, model: Model, zoom: number?): Camera
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 30
 	local _, size = model:GetBoundingBox()
 	local radius = size.Magnitude / 2
-	local distance = radius / math.tan(math.rad(camera.FieldOfView / 2)) * 1.15
+	local distance = radius / math.tan(math.rad(camera.FieldOfView / 2)) * (zoom or 1.15)
 	camera.CFrame = CFrame.lookAt(Vector3.new(0, radius * 0.35, distance), Vector3.zero)
 	camera.Parent = viewport
 	viewport.CurrentCamera = camera
@@ -288,6 +288,27 @@ end
 local spinning: { [ViewportFrame]: { model: Model, base: CFrame, angle: number } } = {}
 local spinConnection: RBXScriptConnection? = nil
 
+-- Видно ли превью на самом деле: окно открыто и карточка не прокручена за край списка.
+-- Раньше десятки моделей крутились и после закрытия магазина.
+local function onScreen(frame: GuiObject): boolean
+	local top, bottom = frame.AbsolutePosition.Y, frame.AbsolutePosition.Y + frame.AbsoluteSize.Y
+	local node: Instance? = frame
+	while node do
+		if node:IsA("GuiObject") then
+			if not node.Visible then
+				return false
+			end
+			if node:IsA("ScrollingFrame") and (bottom < node.AbsolutePosition.Y or top > node.AbsolutePosition.Y + node.AbsoluteSize.Y) then
+				return false
+			end
+		elseif node:IsA("ScreenGui") then
+			return node.Enabled
+		end
+		node = node.Parent
+	end
+	return false
+end
+
 function Showcase.preview(parent: Instance, model: Model, props: { [string]: any }?): ViewportFrame
 	local viewport = Instance.new("ViewportFrame")
 	viewport.BackgroundTransparency = 1
@@ -300,15 +321,24 @@ function Showcase.preview(parent: Instance, model: Model, props: { [string]: any
 	local box = model:GetBoundingBox()
 	model:PivotTo(model:GetPivot() - box.Position)
 	model.Parent = viewport
-	fitCamera(viewport, model)
+	fitCamera(viewport, model, 0.84)
 	viewport.Parent = parent
-	spinning[viewport] = { model = model, base = model:GetPivot(), angle = 0 }
+	-- Начинаем сбоку: так сразу виден силуэт и детали скина.
+	spinning[viewport] = { model = model, base = model:GetPivot(), angle = 1.2 }
+	model:PivotTo(CFrame.Angles(0, 1.2, 0) * model:GetPivot())
 	if spinConnection == nil then
+		local pending = 0
 		spinConnection = RunService.RenderStepped:Connect(function(dt)
+			-- 30 раз в секунду достаточно; каждое движение заставляет ViewportFrame перерисоваться.
+			pending += dt
+			if pending < 1 / 30 then
+				return
+			end
+			dt, pending = pending, 0
 			for frame, spun in spinning do
 				if frame.Parent == nil then
 					spinning[frame] = nil
-				elseif frame.Visible then
+				elseif onScreen(frame) then
 					-- Вращение вокруг центра рамки (он в начале координат), а не вокруг pivot модели.
 					spun.angle += dt * 0.8
 					spun.model:PivotTo(CFrame.Angles(0, spun.angle, 0) * spun.base)

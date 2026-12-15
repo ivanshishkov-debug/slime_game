@@ -2,7 +2,7 @@
 -- Глобальные константы проекта. Баланс сюда не кладём — он в Shared/Config.
 
 local Constants = table.freeze({
-	GAME_VERSION = "0.0.1",
+	GAME_VERSION = "0.2.0",
 	LOG_PREFIX = "[SlimeWorld]",
 })
 

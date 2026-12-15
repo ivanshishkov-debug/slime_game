@@ -223,7 +223,8 @@ local function updateAmmo()
 	InputController:SetTouchVisible("Throw", show)
 	InputController:SetTouchVisible("Dash", inCombat())
 	if show then
-		local key = if game:GetService("UserInputService").GamepadEnabled then "D-pad ↑" else "E"
+		local preferred = game:GetService("UserInputService").PreferredInput
+		local key = if preferred == Enum.PreferredInput.Gamepad then "D-pad Up" elseif preferred == Enum.PreferredInput.Touch then "Throw" else "E"
 		ammoText.Text = `x{count}  ·  {key} — throw it back!`
 	end
 end
