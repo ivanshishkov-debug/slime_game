@@ -35,6 +35,44 @@ return function(t)
 		tool:Destroy()
 	end
 
+	-- У каждого скина, кроме заводского, свои детали; повторная смена скина их не копит.
+	local SkinOrnaments = require(ReplicatedStorage.Shared.Visual.SkinOrnaments)
+	local plain = {}
+	for _, skin in VacuumSkins.list do
+		if skin.id ~= VacuumSkins.DEFAULT and not SkinOrnaments.has(skin.id) then
+			table.insert(plain, skin.id)
+		end
+	end
+	t.check("every skin has its own ornaments", #plain == 0, table.concat(plain, ", "))
+	local function decorCount(model: Model): number
+		local n = 0
+		for _, child in model:GetChildren() do
+			if child:GetAttribute("Role") == "Decor" then
+				n += 1
+			end
+		end
+		return n
+	end
+	local probe = VacuumModels.build("heavy")
+	VacuumModels.applySkin(probe, "royal_gilt")
+	local crown = decorCount(probe)
+	VacuumModels.applySkin(probe, "royal_gilt")
+	t.check("reapplying a skin does not pile up parts", crown > 0 and decorCount(probe) == crown)
+	VacuumModels.applySkin(probe, "graphite")
+	t.check("default skin removes ornaments", decorCount(probe) == 0)
+	probe:Destroy()
+	local heaviest, heaviestId = 0, ""
+	for _, skin in VacuumSkins.list do
+		local model = VacuumModels.build("compact")
+		VacuumModels.applySkin(model, skin.id)
+		local n = decorCount(model)
+		if n > heaviest then
+			heaviest, heaviestId = n, skin.id
+		end
+		model:Destroy()
+	end
+	t.check("ornaments stay light (<= 45 parts)", heaviest <= 45, `{heaviestId}: {heaviest}`)
+
 	-- Клиентские модули без LocalPlayer на верхнем уровне должны грузиться.
 	local client = StarterPlayer.StarterPlayerScripts:FindFirstChild("Client")
 	if client then

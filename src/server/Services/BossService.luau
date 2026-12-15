@@ -57,6 +57,8 @@ type Fight = {
 	busyUntil: number,
 	cores: { [string]: { part: BasePart, hp: number } },
 	damage: { [Player]: number },
+	audience: { [Player]: boolean }, -- кому показан бой (полоса босса, режим боя на клиенте)
+	nextAudienceAt: number,
 	lastPresence: number,
 	respawnAt: number,
 	bob: number,
@@ -275,8 +277,34 @@ local function anim(fight: Fight, name: string, duration: number?)
 end
 
 local function broadcast(fight: Fight, ...: any)
-	for _, player in playersNear(fight.center, fight.def.arenaRadius * 3) do
+	for player in fight.audience do
 		Net.fireClient("CombatEvent", player, ...)
+	end
+end
+
+-- Кто видит бой. Вошёл в JOIN — получает полосу босса, ушёл за LEAVE — обязательно «конец боя»:
+-- раньше события слались только стоящим рядом, и у убежавшего полоса и спрятанное меню оставались навсегда.
+local AUDIENCE_JOIN, AUDIENCE_LEAVE = 1.8, 3
+local function syncAudience(fight: Fight)
+	local def = fight.def
+	local near = {}
+	for _, player in playersNear(fight.center, def.arenaRadius * AUDIENCE_LEAVE) do
+		near[player] = true
+	end
+	for player in table.clone(fight.audience) do
+		if not near[player] then
+			fight.audience[player] = nil
+			if player.Parent then
+				Net.fireClient("CombatEvent", player, "bossEnd", def.id, "left")
+			end
+		end
+	end
+	for _, player in playersNear(fight.center, def.arenaRadius * AUDIENCE_JOIN) do
+		if not fight.audience[player] then
+			fight.audience[player] = true
+			Net.fireClient("CombatEvent", player, "boss", def.id, def.displayName, def.title, fight.maxHp, def.kind)
+			Net.fireClient("CombatEvent", player, "bossHp", def.id, fight.hp, fight.maxHp, fight.phase, next(fight.cores) ~= nil)
+		end
 	end
 end
 
@@ -542,7 +570,8 @@ local function wake(fight: Fight)
 	fight.damage = {}
 	fight.attackCursor = 0
 	fight.lastPresence = os.clock()
-	broadcast(fight, "boss", fight.def.id, fight.def.displayName, fight.def.title, fight.maxHp, fight.def.kind)
+	table.clear(fight.audience)
+	syncAudience(fight)
 	broadcast(fight, "bossLine", fight.def.id, fight.def.intro)
 	enterPhase(fight, 1)
 	if fight.model:GetAttribute("Animated") then
@@ -564,6 +593,7 @@ local function sleep(fight: Fight)
 	fight.position = Vector3.new(fight.center.X, fight.floorY, fight.center.Z)
 	fight.goal = fight.position
 	broadcast(fight, "bossEnd", fight.def.id, "reset")
+	table.clear(fight.audience)
 end
 
 local function defeat(fight: Fight)
@@ -585,6 +615,7 @@ local function defeat(fight: Fight)
 		setVisible(fight, false)
 	end
 	broadcast(fight, "bossEnd", fight.def.id, "win")
+	table.clear(fight.audience)
 	local now = os.time()
 	for player, hits in fight.damage do
 		if hits > 0 and player.Parent and ZoneGuardService:CanAct(player, fight.body.Position) then
@@ -985,6 +1016,10 @@ local function update(fight: Fight, dt: number)
 		return
 	end
 	-- Бой.
+	if now >= fight.nextAudienceAt then
+		fight.nextAudienceAt = now + 0.3
+		syncAudience(fight)
+	end
 	local present = playersNear(fight.center, def.arenaRadius * 1.8)
 	if #present > 0 then
 		fight.lastPresence = now
@@ -1118,6 +1153,8 @@ function BossService.Start(_self)
 			busyUntil = 0,
 			cores = {},
 			damage = {},
+			audience = {},
+			nextAudienceAt = 0,
 			lastPresence = 0,
 			respawnAt = 0,
 			bob = random:NextNumber(0, 10),
@@ -1163,6 +1200,8 @@ function BossService.Start(_self)
 		carried[player] = nil
 		for _, fight in fights do
 			fight.lastArmorNotice[player] = nil
+			fight.audience[player] = nil
+			fight.damage[player] = nil
 		end
 	end)
 	local accumulator = 0

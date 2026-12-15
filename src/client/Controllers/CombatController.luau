@@ -369,9 +369,11 @@ local function onCombatEvent(kind: string, ...: any)
 		barPhase.Text = ""
 		bar.Visible = true
 		Theme.pop(bar, 0.85)
+		if player:GetAttribute("InCombat") ~= true then
+			AudioManager.pushMusic("boss")
+		end
 		player:SetAttribute("InCombat", true)
 		AudioManager.sting("boss_intro")
-		AudioManager.pushMusic("boss")
 		shake(0.4, 0.6)
 	elseif kind == "bossHp" then
 		if args[1] == activeBoss or activeBoss == nil then
@@ -400,7 +402,9 @@ local function onCombatEvent(kind: string, ...: any)
 			bar.Visible = false
 			player:SetAttribute("InCombat", false)
 			AudioManager.popMusic("boss")
-			if args[2] == "reset" then
+			if args[2] == "left" then
+				HudController:Toast("info", "You left the fight. The guardian will rest if nobody stays.")
+			elseif args[2] == "reset" then
 				HudController:Toast("info", "The guardian lost interest and went back to sleep.")
 			end
 		end

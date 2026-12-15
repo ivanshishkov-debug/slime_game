@@ -58,18 +58,22 @@ local function log(message: string)
 end
 
 -- Studio: новый тестовый профиль начинается с копии живого (GetAsync сеанс не открывает и ничего не пишет).
-local function seedFromLive(player: Player, active: Profile)
-	if liveStore == nil or (active :: any).SessionLoadCount > 1 then
+local function replaceData(active: Profile, source: any)
+	table.clear(active.Data :: any)
+	for key, value in source do
+		(active.Data :: any)[key] = value
+	end
+end
+
+local function seedFromLive(player: Player, active: Profile, force: boolean?)
+	if liveStore == nil or ((active :: any).SessionLoadCount > 1 and not force) then
 		return
 	end
 	local ok, live = pcall(function()
 		return liveStore:GetAsync(`{KEY_PREFIX}{player.UserId}`)
 	end)
 	if ok and live and type(live.Data) == "table" then
-		table.clear(active.Data :: any)
-		for key, value in live.Data do
-			(active.Data :: any)[key] = value
-		end
+		replaceData(active, live.Data)
 		log(`studio profile seeded from live data for {player.Name}`)
 	end
 end
@@ -200,6 +204,31 @@ function DataService.Save(_self, player: Player): boolean
 		warn(`[SlimeWorld][DataService] save failed for {player.UserId}: {err}`)
 	end
 	return ok
+end
+
+-- Studio (dev-команда «profile»): подменить тестовый профиль чистым ("fresh") или копией живого ("live").
+-- Действует со следующего Play. В опубликованной игре ничего не делает.
+function DataService.ResetStudioProfile(_self, player: Player, kind: string): boolean
+	local profile = profiles[player]
+	if liveStore == nil or profile == nil then
+		return false
+	end
+	if kind == "live" then
+		seedFromLive(player, profile, true)
+	else
+		local function copy(value: any): any
+			if type(value) ~= "table" then
+				return value
+			end
+			local result = {}
+			for k, v in value do
+				result[k] = copy(v)
+			end
+			return result
+		end
+		replaceData(profile, copy(Template))
+	end
+	return true
 end
 
 -- Профиль загружен и активен (ProcessReceipt выдаёт награду только в этом случае).

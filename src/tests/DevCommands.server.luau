@@ -272,6 +272,80 @@ local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 		end)
 		return true
 	end,
+	-- profile fresh | profile live — чистый тестовый профиль / копия живого (действует со следующего Play).
+	profile = function(player, arg)
+		return DataService:ResetStudioProfile(player, if arg == "live" then "live" else "fresh")
+	end,
+	-- parade slimes 1 | parade vacuums | parade skins 1 — модели в ряд на площадке в небе, камера перед ними
+	-- (страница — по 8 видов / 6 скинов). Камеру вернуть: devcam off.
+	parade = function(_player, arg)
+		local kind, pageText = string.match(arg or "", "^(%a+)%s*(%d*)$")
+		local page = math.max(tonumber(pageText or "") or 1, 1)
+		local old = workspace:FindFirstChild("DevParade")
+		if old then
+			old:Destroy()
+		end
+		local folder = Instance.new("Folder")
+		folder.Name = "DevParade"
+		folder.Parent = workspace
+		local origin = Vector3.new(0, 320, 0)
+		local floor = Instance.new("Part")
+		floor.Anchored = true
+		floor.Size = Vector3.new(70, 1, 40)
+		floor.Position = origin - Vector3.new(0, 0.5, 0)
+		floor.Color = Color3.fromHex("8FCB6B")
+		floor.Material = Enum.Material.Grass
+		floor.Parent = folder
+		local models: { Model } = {}
+		local perPage, perRow, gap = 8, 4, 8
+		local Visual = ReplicatedStorage.Shared.Visual
+		if kind == "slimes" then
+			local ids = {}
+			for id in require(ReplicatedStorage.Shared.Config.Species) :: any do
+				table.insert(ids, id)
+			end
+			table.sort(ids)
+			for i = (page - 1) * perPage + 1, math.min(page * perPage, #ids) do
+				table.insert(models, require(Visual.CreatureModels).get(ids[i]))
+			end
+			print(`[Dev] parade: {table.concat(ids, " ", (page - 1) * perPage + 1, math.min(page * perPage, #ids))}`)
+		else
+			local VacuumModels = require(Visual.VacuumModels) :: any
+			local Vacuums = require(ReplicatedStorage.Shared.Config.Vacuums)
+			if kind == "vacuums" then
+				for _, def in Vacuums.list do
+					local model = VacuumModels.build(def.style)
+					VacuumModels.applySkin(model, "graphite")
+					table.insert(models, model)
+				end
+			else
+				local skins = require(ReplicatedStorage.Shared.Config.VacuumSkins).list
+				for i = (page - 1) * perPage + 1, math.min(page * perPage, #skins) do
+					local model = VacuumModels.build("cosmic")
+					VacuumModels.applySkin(model, skins[i].id)
+					table.insert(models, model)
+				end
+			end
+		end
+		for i, model in models do
+			local row = (i - 1) // perRow
+			local column = (i - 1) % perRow
+			for _, d in model:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.Anchored = true
+				end
+			end
+			model.Parent = folder
+			if kind ~= "slimes" then
+				model:ScaleTo(2.2)
+			end
+			local at = origin + Vector3.new((column - 1.5) * gap, 3 + row * 7, row * 6)
+			-- Слаймы — мордочкой к камере (−Z), пылесосы — боком.
+			model:PivotTo(CFrame.new(at) * CFrame.Angles(0, if kind == "slimes" then math.rad(-18) else math.rad(70), 0))
+		end
+		workspace:SetAttribute("DevCamera", `{origin.X} {origin.Y + 9} {origin.Z - 25} {origin.X} {origin.Y + 5.5} {origin.Z + 3}`)
+		return true
+	end,
 	-- boss thistlehide — разбудить босса; bossdmg thistlehide 999 — нанести урон (щит снимается).
 	boss = function(_player, arg)
 		return BossService:Wake(arg or "")

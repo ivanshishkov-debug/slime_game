@@ -278,7 +278,11 @@ local function render()
 		holder.Position = UDim2.fromOffset(6, 5)
 		holder.Size = UDim2.fromOffset(68, 68)
 		holder.Parent = row
-		Preview3D.thumbnail(holder, CreatureModels.get(def.id), { Size = UDim2.fromScale(1, 1) })
+		local model = CreatureModels.get(def.id)
+		if group.variant then
+			CreatureModels.applyVariant(model, group.variant)
+		end
+		Preview3D.thumbnail(holder, model, { Size = UDim2.fromScale(1, 1) })
 		Theme.label(row, `{if variant then variant.displayName .. " " else ""}{def.displayName}  x{group.count}`, 17, left({ Position = UDim2.fromOffset(82, 8), Size = UDim2.new(1, -190, 0, 22), FontFace = Theme.FONT_HEAVY, TextTruncate = Enum.TextTruncate.AtEnd }))
 		local favorite = Items[def.favoriteFood]
 		local food = Theme.itemIcon(row, def.favoriteFood, favorite.color, 22)

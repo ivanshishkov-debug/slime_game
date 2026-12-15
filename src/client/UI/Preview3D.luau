@@ -320,14 +320,19 @@ function Preview3D.thumbnail(parent: Instance, model: Model, props: { [string]: 
 			end
 		end
 	end
+	-- Мордочка слайма смотрит в −Z: его снимаем спереди и крупнее, иначе в карточке видно только спину.
+	local creature = model:FindFirstChild("Shell") ~= nil
 	local cf, size = model:GetBoundingBox()
 	model:PivotTo(model:GetPivot() - cf.Position)
 	model.Parent = viewport
+	if creature then
+		viewport.LightDirection = Vector3.new(0.6, -1.2, 1)
+	end
 	local camera = Instance.new("Camera")
 	camera.FieldOfView = 30
 	local radius = math.max(size.Magnitude / 2, 0.5)
-	local distance = radius / math.tan(math.rad(15)) * 1.05
-	camera.CFrame = CFrame.lookAt(CFrame.Angles(0, 0.7, 0):VectorToWorldSpace(Vector3.new(0, distance * 0.25, distance)), Vector3.zero)
+	local distance = radius / math.tan(math.rad(15)) * (if creature then 0.72 else 1.05)
+	camera.CFrame = CFrame.lookAt(CFrame.Angles(0, if creature then math.pi - 0.4 else 0.7, 0):VectorToWorldSpace(Vector3.new(0, distance * 0.25, distance)), Vector3.zero)
 	camera.Parent = viewport
 	viewport.CurrentCamera = camera
 	viewport.Parent = parent

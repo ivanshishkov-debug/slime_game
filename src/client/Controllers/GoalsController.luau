@@ -88,8 +88,9 @@ local function renderJourney(data: any)
 		if i == index then
 			continue
 		end
-		local finished = i < index
-		local row = Theme.panel(list, if finished then Theme.tint(C.green, 0.8) else C.card, { Size = UDim2.new(1, -6, 0, 40), LayoutOrder = if finished then 1000 + i else i })
+		-- Шаги идут по порядку, но сделанное заранее тоже отмечаем: награда придёт, как только дойдёт очередь.
+		local finished = i < index or Goals.stepDone(data, step)
+		local row = Theme.panel(list, if finished then Theme.tint(C.green, 0.8) else C.card, { Size = UDim2.new(1, -6, 0, 40), LayoutOrder = if i < index then 1000 + i else i })
 		;(row:FindFirstChildOfClass("UIStroke") :: UIStroke).Thickness = 1.5
 		local badge = Theme.panel(row, if finished then C.green else C.panelDark, { Position = UDim2.fromOffset(8, 7), Size = UDim2.fromOffset(26, 26) })
 		;(badge:FindFirstChildOfClass("UICorner") :: UICorner).CornerRadius = UDim.new(0.5, 0)

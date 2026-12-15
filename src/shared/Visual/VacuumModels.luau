@@ -3,7 +3,7 @@
 	VacuumModels — 3D-модели пылесосов из примитивов (общие для сервера и клиента: инструмент в руке и превью в UI).
 
 	VacuumModels.build(styleId) -> Model   — силуэт модели (Config/Vacuums.style), детали размечены атрибутом Role;
-	VacuumModels.applySkin(model, skin)    — раскраска по ролям (Config/VacuumSkins), частицы скина;
+	VacuumModels.applySkin(model, skin)    — раскраска по ролям (Config/VacuumSkins), детали скина (SkinOrnaments), частицы;
 	VacuumModels.makeTool(vacuumId, skinId) -> Tool — инструмент для персонажа.
 
 	Оси модели: −Z — вперёд (насадка), +Y — вверх, начало координат — точка хвата правой рукой.
@@ -14,6 +14,7 @@
 
 local Vacuums = require(script.Parent.Parent.Config.Vacuums)
 local VacuumSkins = require(script.Parent.Parent.Config.VacuumSkins)
+local SkinOrnaments = require(script.Parent.SkinOrnaments)
 
 local VacuumModels = {}
 
@@ -361,6 +362,7 @@ function VacuumModels.applySkin(model: Model, skinId: string?)
 	if rig == nil then
 		return
 	end
+	SkinOrnaments.apply(model, skin.id, (model:GetAttribute("Style") :: string?) or "compact")
 	local old = rig:FindFirstChild("SkinEffect")
 	if old then
 		old:Destroy()

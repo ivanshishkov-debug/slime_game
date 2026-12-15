@@ -2195,7 +2195,7 @@ local function buildEmberHabitats()
 		local center = fields.center + Vector3.new(math.cos(a), 0, math.sin(a)) * random:NextNumber(8, fields.radius - 8)
 		local base = onGround(center)
 		local radius = random:NextNumber(4, 7)
-		workspace.Terrain:FillCylinder(CFrame.new(base - Vector3.new(0, 1, 0)), 2, radius + 2, M.Basalt)
+		workspace.Terrain:FillCylinder(CFrame.new(base - Vector3.new(0, 1, 0)), 2, radius + 2, M.CrackedLava) -- берег: остывшая корка с трещинами
 		local lava = deco({
 			Name = "LavaPool",
 			Shape = Enum.PartType.Cylinder,
