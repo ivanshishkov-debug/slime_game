@@ -43,3 +43,8 @@ export type Service = {
 
 ## Связанные документы
 [[DATA_FLOW]] · [[NETWORK_ARCHITECTURE]] · [[DATABASE]] · [[FOLDER_STRUCTURE]] · ADR в `07_DECISIONS/ADR/`.
+
+## PROMPT 08: новые модули
+- Сервер: `GoalsService`, `Data/Sanitize`. Загоны и сборник остаются в `RanchService`.
+- Общие: `Config/Goals`, `Logic/Goals`, `Logic/Offline`, `Visual/SkinOrnaments`.
+- Клиент: `GoalsController`, `RanchController`, `PerformanceController`, `UI/TouchButtons`.

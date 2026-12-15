@@ -62,3 +62,14 @@ export type CorralData = {
 - `store = { passes, receipts, receiptOrder, bought, tempBagUntil, donated }` — покупки за Robux ([[SHOP_SYSTEM]]). `receipts` — обработанные PurchaseId (последние 200), обновляются целиком (ключи-строки не идут в путь PathUtil).
 - `loadouts = { { vacuum, skin } }` — наборы пылесоса.
 - Миграция `[5]` только добавляет поля. `Rebirth.KEEP` сохраняет `store` и `loadouts`.
+
+## v7 (PROMPT 08, 2026-12-15)
+- `achievements = { [id]: забранная ступень }`, `lastSeen` (секунды UTC, обновляется раз в 30 с и при выходе).
+- `stats.defeated`, `stats.chests`, `stats.bosses`: миграция `[6]` восстанавливает их по сундукам и победам.
+- `ranch.corrals[i].collector`, `.drops`: сборник. `settings.graphics`: High → Auto.
+
+## Проверка при загрузке
+`server/Data/Sanitize.run(data, template)` идёт после миграций и Reconcile. Чинит NaN и отрицательные числа, убирает неизвестные виды, предметы, пылесосы и скины, битые слоты и загоны. Каждая правка пишется в лог. Тесты: `Data.spec`.
+
+## Хранилище Studio
+Studio пишет в `PlayerData_v1_studio`. При первом входе профиль копируется из `PlayerData_v1` только чтением, дальше они независимы. Живой прогресс из Studio не меняется. Команды: `profile fresh` (новичок) и `profile live` (снова копия), действуют со следующего Play. [[ADR-011-studio-store]]

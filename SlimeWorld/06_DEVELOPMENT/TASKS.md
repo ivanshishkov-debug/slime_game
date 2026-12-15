@@ -117,5 +117,18 @@
 ## Ручные задачи PROMPT 06
 | Id | Задача | Статус |
 |---|---|---|
-| M6 | Создать 6 passes и 9 products, вписать ID в `Config/Store` ([[ROBLOX_PURCHASE_SETUP]]) | todo |
-| M7 | Иконки товаров 512×512 (можно в Figma) | todo |
+| M6 | Создать 6 passes и 9 products, вписать ID в `Config/Store` ([[ROBLOX_PURCHASE_SETUP]]) | done (живая покупка не проверена) |
+| M7 | Иконки товаров 512×512 (можно в Figma) | done |
+
+## PROMPT 08 — аудит и улучшения (2026-12-15)
+| Id | Задача | Статус |
+|---|---|---|
+| T8.1 | Сохранения: v7, Sanitize, хранилище Studio, перерождение | tested-in-studio ✅ |
+| T8.2 | Goals: путь и достижения | tested-in-studio ✅ |
+| T8.3 | Окно загона, Auto-Collector, защита от чужих | tested-in-studio ✅ (`ranchcheck`) |
+| T8.4 | Офлайн-ранчо | tested-in-studio (логика в тестах); реальный выход на время не проверен |
+| T8.5 | Детали скинов | tested-in-studio ✅ (осмотр) |
+| T8.6 | Компактный HUD и тач-кнопки | tested-in-studio ✅ (эмулятор), нужен телефон |
+| T8.7 | Геймпад: фокус, B, без конфликтов | written |
+| T8.8 | Graphics Auto | written (на слабом устройстве не проверено) |
+| T8.9 | Плейтест 7n | todo (владелец) |

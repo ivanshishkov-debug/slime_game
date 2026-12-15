@@ -16,3 +16,18 @@
 ## Dev-команды (только Studio)
 Command Bar требует модули в отдельном кэше, поэтому команды идут через атрибут (переключиться на вкладку **Server** в Play):
 `workspace:SetAttribute("DevCommand", "sparks 25")` — +25 Sparks первому игроку. Новые команды — в `src/tests/DevCommands.server.luau`.
+
+## Команды PROMPT 08
+Запуск цепочкой в Edit: `workspace:SetAttribute("DevAutorun", "time 11;wait 5;ranchcheck")`, затем Play. После проверки атрибут очистить.
+
+| Команда | Что делает |
+|---|---|
+| `ranchcheck` | сборник, табличка, «To bag», чужой слайм, сбор |
+| `goalcheck` | выплаты достижений |
+| `pvecheck` | 4 агрессивных вида: удар, высасывание, награда |
+| `labcheck` | 5 боссов: все атаки, победа, награда, повтор |
+| `goalsui <вкладка>`, `ranchui <n>`, `shopui <раздел>` | открыть окно (без аргумента закрыть) |
+| `parade slimes/vacuums/skins <n>` | витрина моделей |
+| `profile fresh` / `profile live` | профиль Studio: новичок или копия живого, со следующего Play |
+
+Телефон: эмулятор Studio. Тач-кнопки появляются после нажатия мышью внутри экрана телефона, клавиатура их прячет.
