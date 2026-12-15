@@ -65,7 +65,7 @@ local function notify(player: Player, zoneId: string)
 		return
 	end
 	lastNotice[player] = now
-	Net.fireClient("Notify", player, "warning", `{ZoneAccess.displayName(zoneId)} is locked. Buy its gate first.`)
+	Net.fireClient("Notify", player, "warning", ZoneAccess.lockedText(zoneId))
 end
 
 -- Можно ли игроку действовать в точке position (и там, где стоит он сам).

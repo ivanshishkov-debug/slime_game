@@ -21,6 +21,8 @@ local template: Types.PlayerData = {
 	wandCapacity = Gameplay.Wand.BASE_CAPACITY,
 	vacuums = { owned = { breeze = true }, equipped = "breeze" },
 	skins = { owned = { graphite = true }, equipped = "graphite", opened = 0 },
+	backpacks = { owned = { explorer = true }, equipped = "explorer" }, -- BackpackService
+	tutorial = { step = 1, done = false, rewarded = false }, -- TutorialService
 	upgrades = {},
 	unlockedZones = { hub = true, plots = true, mossmeadow = true },
 	ranch = {

@@ -66,6 +66,8 @@ type Fight = {
 	openUntil: number, -- os.clock(): до этого момента босс открыт (урон ×OPEN_MULT)
 	hidden: boolean, -- нырнул (dive): не цель
 	scripted: boolean, -- рывок/качение/нырок сами ставят модель — цикл не трогает
+	posed: boolean?, -- детали расставлены в позу покоя
+	mounds: { [string]: BasePart }, -- сугробы-обманки (hide)
 	faceDir: Vector3?, -- куда смотрит, когда цели нет
 	ammo: { [string]: BasePart }, -- патроны на земле
 	ammoSeq: number,
@@ -85,6 +87,7 @@ local ZONE_HEART: { [string]: Vector3 } = {
 	mossmeadow = Vector3.new(0, 0, 0),
 	gloomwood = Vector3.new(0, 0, -560),
 	ember = Vector3.new(592, 0, 0),
+	everwinter = Vector3.new(-650, 0, -290), -- вход в амфитеатр со стороны озера
 }
 
 local function rootOf(player: Player): BasePart?
@@ -109,114 +112,19 @@ end
 
 -- ===== Модель =====
 
-local function piece(model: Model, name: string, shape: Enum.PartType?, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material?, transparency: number?): Part
-	local p = Instance.new("Part")
-	p.Name = name
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanTouch = false
-	p.CanQuery = false
-	p.CastShadow = true
-	if shape then
-		p.Shape = shape
-	end
-	p.Size = size
-	p.Color = color
-	p.Material = material or Enum.Material.SmoothPlastic
-	p.Transparency = transparency or 0
-	p:SetAttribute("Offset", offset)
-	p.CFrame = offset
-	p.Parent = model
-	return p
-end
-
--- Каждый босс — своя силуэтная идея (не просто большой слайм): шипы, жабьи глаза, фонарная корона, каменные плиты, печь.
+-- Модель — server/Assets/BossModels: видимые детали и невидимая точка Root (её одну двигает сервер).
 local function buildModel(def: Bosses.BossDef): (Model, BasePart)
-	local meshModel, meshBody = BossModels.build(def)
-	if meshModel and meshBody then
-		CreatureModels.toyMaterials(meshModel)
-		return meshModel, meshBody
-	end
-	local model = Instance.new("Model")
-	model.Name = `Boss_{def.id}`
-	local s = def.size
-	local c = def.colors
-	local B = Enum.PartType.Ball
-	local body: Part
-	if def.id == "kilnmother" then
-		body = piece(model, "Body", Enum.PartType.Cylinder, Vector3.new(s * 0.9, s * 0.95, s * 0.95), CFrame.Angles(0, 0, math.rad(90)), c.body, Enum.Material.Slate)
-		piece(model, "Belly", B, Vector3.new(s * 1.05, s * 0.7, s * 1.05), CFrame.new(0, -s * 0.12, 0), c.body:Lerp(Color3.new(0, 0, 0), 0.1), Enum.Material.Slate)
-		piece(model, "Rim", Enum.PartType.Cylinder, Vector3.new(s * 0.12, s * 0.75, s * 0.75), CFrame.new(0, s * 0.47, 0) * CFrame.Angles(0, 0, math.rad(90)), c.accent, Enum.Material.Metal)
-		piece(model, "Fire", B, Vector3.new(s * 0.55, s * 0.25, s * 0.55), CFrame.new(0, s * 0.5, 0), c.glow, Enum.Material.Neon)
-		for i = 0, 2 do
-			local angle = math.rad(i * 120 + 30)
-			piece(model, "Chimney", Enum.PartType.Cylinder, Vector3.new(s * 0.35, s * 0.14, s * 0.14), CFrame.new(math.cos(angle) * s * 0.38, s * 0.55, math.sin(angle) * s * 0.38) * CFrame.Angles(0, 0, math.rad(90)), c.body:Lerp(Color3.new(0, 0, 0), 0.25), Enum.Material.Slate)
-		end
-		for _, side in { -1, 1 } do
-			piece(model, "Eye", B, Vector3.new(s * 0.16, s * 0.1, s * 0.06), CFrame.new(side * s * 0.16, s * 0.12, -s * 0.47), c.glow, Enum.Material.Neon)
-		end
-		piece(model, "Mouth", Enum.PartType.Block, Vector3.new(s * 0.34, s * 0.08, s * 0.05), CFrame.new(0, -s * 0.08, -s * 0.48), c.glow, Enum.Material.Neon)
-	elseif def.id == "matriarch" then
-		body = piece(model, "Body", B, Vector3.new(s, s * 1.15, s), CFrame.new(), c.body, Enum.Material.Glass, 0.35)
-		piece(model, "Core", B, Vector3.new(s * 0.45, s * 0.5, s * 0.45), CFrame.new(0, -s * 0.05, 0), c.glow, Enum.Material.Neon, 0.2)
-		piece(model, "Crown", Enum.PartType.Cylinder, Vector3.new(s * 0.08, s * 0.7, s * 0.7), CFrame.new(0, s * 0.55, 0) * CFrame.Angles(0, 0, math.rad(90)), c.accent, Enum.Material.Metal)
-		for i = 0, 5 do
-			local angle = math.rad(i * 60)
-			piece(model, "Lantern", Enum.PartType.Block, Vector3.new(s * 0.1, s * 0.14, s * 0.1), CFrame.new(math.cos(angle) * s * 0.33, s * 0.66, math.sin(angle) * s * 0.33), c.glow, Enum.Material.Neon)
-		end
-		for _, side in { -1, 1 } do
-			piece(model, "Eye", B, Vector3.new(s * 0.11, s * 0.15, s * 0.05), CFrame.new(side * s * 0.15, s * 0.12, -s * 0.47), c.eye)
-		end
-		-- Шлейф: «щупальца»-капли.
-		for i = 0, 3 do
-			local angle = math.rad(i * 90 + 45)
-			piece(model, "Veil", B, Vector3.new(s * 0.25, s * 0.45, s * 0.25), CFrame.new(math.cos(angle) * s * 0.35, -s * 0.5, math.sin(angle) * s * 0.35), c.body, Enum.Material.Glass, 0.45)
-		end
-	elseif def.id == "mirebell" then
-		body = piece(model, "Body", B, Vector3.new(s * 1.2, s * 0.7, s), CFrame.new(), c.body, Enum.Material.SmoothPlastic)
-		piece(model, "Throat", B, Vector3.new(s * 0.55, s * 0.4, s * 0.3), CFrame.new(0, -s * 0.12, -s * 0.38), c.accent, Enum.Material.SmoothPlastic)
-		for _, side in { -1, 1 } do
-			piece(model, "EyeBump", B, Vector3.new(s * 0.3, s * 0.3, s * 0.3), CFrame.new(side * s * 0.3, s * 0.32, -s * 0.15), c.body)
-			piece(model, "Eye", B, Vector3.new(s * 0.18, s * 0.2, s * 0.08), CFrame.new(side * s * 0.3, s * 0.36, -s * 0.29), c.eye, Enum.Material.Neon)
-			piece(model, "Pupil", B, Vector3.new(s * 0.05, s * 0.14, s * 0.04), CFrame.new(side * s * 0.3, s * 0.36, -s * 0.33), Color3.fromHex("1A1426"))
-		end
-		for _ = 1, 5 do
-			piece(model, "Spot", B, Vector3.new(s * 0.14, s * 0.06, s * 0.14), CFrame.new(random:NextNumber(-0.35, 0.35) * s, s * 0.32, random:NextNumber(-0.1, 0.4) * s), c.accent, Enum.Material.Neon, 0.3)
-		end
-	else
-		-- Thistlehide и Slagback: круглое тело в плитах/шипах.
-		local plates = def.id == "slagback"
-		body = piece(model, "Body", B, Vector3.new(s, s * 0.8, s), CFrame.new(), c.body, if plates then Enum.Material.Basalt else Enum.Material.Grass)
-		if plates then
-			piece(model, "Magma", B, Vector3.new(s * 0.96, s * 0.74, s * 0.96), CFrame.new(0, -s * 0.03, 0), c.accent, Enum.Material.Neon, 0.1)
-		end
-		for i = 1, 14 do
-			local yaw = (i / 14) * math.pi * 2 + random:NextNumber(-0.2, 0.2)
-			local pitch = random:NextNumber(0.25, 1.15)
-			local dir = Vector3.new(math.cos(yaw) * math.cos(pitch), math.sin(pitch), math.sin(yaw) * math.cos(pitch))
-			local at = dir * s * 0.42
-			local look = CFrame.lookAt(at, at + dir) * CFrame.Angles(math.rad(-90), 0, 0)
-			if plates then
-				piece(model, "Plate", Enum.PartType.Block, Vector3.new(s * 0.32, s * 0.08, s * 0.32), look, c.body:Lerp(Color3.new(0, 0, 0), 0.2), Enum.Material.Basalt)
-			else
-				piece(model, "Quill", Enum.PartType.Block, Vector3.new(s * 0.06, s * 0.38, s * 0.06), look * CFrame.new(0, s * 0.15, 0), c.accent:Lerp(Color3.fromHex("F2E6B0"), 0.35), Enum.Material.Wood)
-			end
-		end
-		for _, side in { -1, 1 } do
-			piece(model, "Eye", B, Vector3.new(s * 0.13, s * 0.11, s * 0.06), CFrame.new(side * s * 0.17, s * 0.08, -s * 0.47), c.eye, if plates then Enum.Material.Neon else nil)
-			piece(model, "Brow", Enum.PartType.Block, Vector3.new(s * 0.18, s * 0.04, s * 0.05), CFrame.new(side * s * 0.17, s * 0.17, -s * 0.47) * CFrame.Angles(0, 0, math.rad(side * 18)), Color3.fromHex("2A1E14"))
-		end
-		piece(model, "Snout", B, Vector3.new(s * 0.28, s * 0.18, s * 0.12), CFrame.new(0, -s * 0.06, -s * 0.48), c.body:Lerp(Color3.new(1, 1, 1), 0.15))
-	end
-	local light = Instance.new("PointLight")
-	light.Color = c.glow
-	light.Range = s * 1.4
-	light.Brightness = 1.5
-	light.Shadows = false
-	light.Parent = body
-	model.PrimaryPart = body
+	local model, root = BossModels.build(def)
+	assert(model and root, `no model for boss {def.id}`)
 	CreatureModels.toyMaterials(model)
-	return model, body
+	-- Клиент сам двигает детали, поэтому модель обязана быть у него целиком: без выгрузки стримингом.
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+	local count = 0
+	for _, child in model:GetChildren() do
+		count += if child:IsA("BasePart") then 1 else 0
+	end
+	model:SetAttribute("PartCount", count)
+	return model, root
 end
 
 -- Высота пола под телом: максимум по центру и четырём точкам под лапами, чтобы на склоне босс не уходил в холм.
@@ -240,10 +148,13 @@ local function placeModel(fight: Fight, bobY: number, faceTo: Vector3?, spin: CF
 	if spin then
 		frame *= spin
 	end
-	for _, d in fight.model:GetChildren() do
-		if d:IsA("BasePart") then
+	-- Остальные детали ставит клиент. При первом показе (и для тех, кто далеко) они стоят в позе покоя.
+	fight.body.CFrame = frame
+	if not fight.posed then
+		fight.posed = true
+		for _, d in fight.model:GetChildren() do
 			local offset = d:GetAttribute("Offset")
-			if typeof(offset) == "CFrame" then
+			if d:IsA("BasePart") and typeof(offset) == "CFrame" then
 				d.CFrame = frame * offset
 			end
 		end
@@ -259,9 +170,15 @@ local function setVisible(fight: Fight, visible: boolean)
 				d:SetAttribute("BaseTransparency", d.Transparency)
 			end
 			d.Transparency = if visible then d:GetAttribute("BaseTransparency") :: number else 1
+			local shown = d:GetAttribute("BaseShadow")
+			if shown == nil then
+				d:SetAttribute("BaseShadow", d.CastShadow)
+				shown = d.CastShadow
+			end
+			d.CastShadow = visible and shown == true
 		end
 	end
-	local light = fight.body:FindFirstChildOfClass("PointLight")
+	local light = fight.model:FindFirstChildWhichIsA("PointLight", true)
 	if light then
 		light.Enabled = visible
 	end
@@ -270,7 +187,9 @@ end
 -- ===== Бой =====
 
 -- Анимация для клиента (BossVisualController): имя, момент начала по серверным часам, длительность.
-local function anim(fight: Fight, name: string, duration: number?)
+-- kind — вид атаки: у каждого свой замах и удар.
+local function anim(fight: Fight, name: string, duration: number?, kind: string?)
+	fight.model:SetAttribute("AnimKind", kind or "")
 	fight.model:SetAttribute("Anim", name)
 	fight.model:SetAttribute("AnimAt", workspace:GetServerTimeNow())
 	fight.model:SetAttribute("AnimDur", duration or 0.7)
@@ -318,6 +237,14 @@ local function clearCores(fight: Fight)
 		core.part:Destroy()
 	end
 	table.clear(fight.cores)
+end
+
+local function clearMounds(fight: Fight)
+	for id, mound in fight.mounds do
+		CombatService:RemoveTarget(id)
+		mound:Destroy()
+	end
+	table.clear(fight.mounds)
 end
 
 local function hitCore(fight: Fight, coreId: string, player: Player, amount: number)
@@ -590,6 +517,7 @@ local function sleep(fight: Fight)
 	fight.scripted = false
 	clearCores(fight)
 	clearAmmo(fight)
+	clearMounds(fight)
 	fight.position = Vector3.new(fight.center.X, fight.floorY, fight.center.Z)
 	fight.goal = fight.position
 	broadcast(fight, "bossEnd", fight.def.id, "reset")
@@ -603,10 +531,11 @@ local function defeat(fight: Fight)
 	fight.scripted = false
 	clearCores(fight)
 	clearAmmo(fight)
+	clearMounds(fight)
 	Net.fireAllClients("CombatFx", "bossDown", fight.body.Position, fight.def.colors.glow)
 	if fight.model:GetAttribute("Animated") then
-		anim(fight, "down", 1.2)
-		task.delay(1.3, function()
+		anim(fight, "down", 2.2)
+		task.delay(2.4, function()
 			if fight.state == "gone" then
 				setVisible(fight, false)
 			end
@@ -689,8 +618,20 @@ local function telegraph(fight: Fight, shape: string, a: any, b: any, duration: 
 end
 
 local function hitPlayer(fight: Fight, player: Player, from: Vector3, strength: number, kind: string)
-	CombatService:HitPlayer(player, from, Bosses.HIT_DAMAGE[kind] or 20, strength, fight.def.id, fight.safePoint)
+	local knockedOut = CombatService:HitPlayer(player, from, Bosses.HIT_DAMAGE[kind] or 20, strength, fight.def.id, fight.safePoint)
+	if knockedOut then
+		-- Радуется победе: короткая передышка и для остальных игроков.
+		task.delay(0.9, function()
+			if fight.state == "fighting" and not fight.scripted and os.clock() >= fight.openUntil then
+				anim(fight, "taunt", 1.5)
+				fight.busyUntil = math.max(fight.busyUntil, os.clock() + 1.6)
+				fight.nextAttackAt = math.max(fight.nextAttackAt, os.clock() + 2.2)
+			end
+		end)
+	end
 end
+
+
 
 local function attack(fight: Fight, name: string)
 	local def = fight.def
@@ -701,7 +642,7 @@ local function attack(fight: Fight, name: string)
 		return
 	end
 	fight.busyUntil = now + a.telegraph + 0.8
-	anim(fight, "windup", a.telegraph)
+	anim(fight, "windup", a.telegraph, a.kind)
 	if a.kind == "slam" then
 		local center = fight.position
 		local radius = a.radius or 12
@@ -710,7 +651,7 @@ local function attack(fight: Fight, name: string)
 			if fight.state ~= "fighting" then
 				return
 			end
-			anim(fight, "strike")
+			anim(fight, "strike", 0.7, "slam")
 			Net.fireAllClients("CombatFx", "slam", center, radius, def.colors.glow)
 			for _, player in playersNear(center, radius) do
 				hitPlayer(fight, player, center, 70, "slam")
@@ -728,7 +669,7 @@ local function attack(fight: Fight, name: string)
 			if fight.state ~= "fighting" then
 				return
 			end
-			anim(fight, "strike")
+			anim(fight, "strike", 0.7, "ring")
 			local started = os.clock()
 			local hitOnce: { [Player]: boolean } = {}
 			while os.clock() - started < maxRadius / speed and fight.state == "fighting" do
@@ -761,7 +702,7 @@ local function attack(fight: Fight, name: string)
 			if fight.state ~= "fighting" then
 				return
 			end
-			anim(fight, "strike")
+			anim(fight, "strike", 0.7, "rain")
 			for _, spot in spots do
 				Net.fireAllClients("CombatFx", "drop", spot, radius, def.colors.glow)
 				for _, player in playersNear(spot, radius) do
@@ -810,7 +751,7 @@ local function attack(fight: Fight, name: string)
 			fight.scripted = false
 			fight.position = Vector3.new(finish.X, MapService:GroundAt(finish.X, finish.Z), finish.Z)
 			fight.goal = fight.position
-			anim(fight, "strike") -- тормозит и колышется
+			anim(fight, "strike", 0.7, "charge") -- тормозит и колышется
 			if a.opening and fight.state == "fighting" then
 				task.delay(0.25, function()
 					open(fight, a.opening :: number)
@@ -908,7 +849,7 @@ local function attack(fight: Fight, name: string)
 			if fight.state ~= "fighting" then
 				return
 			end
-			anim(fight, "strike")
+			anim(fight, "strike", 0.7, "slam")
 			Net.fireAllClients("CombatFx", "slam", spot, radius, def.colors.glow)
 			for _, player in playersNear(spot, radius) do
 				hitPlayer(fight, player, spot, 80, "dive")
@@ -971,7 +912,7 @@ local function attack(fight: Fight, name: string)
 			if fight.state ~= "fighting" then
 				return
 			end
-			anim(fight, "strike")
+			anim(fight, "strike", 0.7, "ring")
 			for _, player in playersNear(fight.center, def.arenaRadius * 1.15) do
 				local root = rootOf(player)
 				local safe = false
@@ -986,6 +927,221 @@ local function attack(fight: Fight, name: string)
 			end
 			if a.opening then
 				open(fight, a.opening :: number, "vent")
+			end
+		end)
+	elseif a.kind == "spokes" then
+		-- Трещины-лучи в две волны: вторая бьёт в промежутки первой.
+		local count = a.spokes or 6
+		local width = a.width or 6
+		local length = def.arenaRadius * 1.15
+		local center = fight.position
+		local target = rootOf(targets[random:NextInteger(1, #targets)])
+		local first = if target then math.atan2(target.Position.Z - center.Z, target.Position.X - center.X) else 0
+		local gap = 0.75
+		fight.busyUntil = now + a.telegraph + gap + 0.9
+		for wave = 0, 1 do
+			local lines = {}
+			for i = 0, count - 1 do
+				local angle = first + (i + wave * 0.5) / count * math.pi * 2
+				table.insert(lines, angle)
+			end
+			task.delay(wave * gap, function()
+				if fight.state ~= "fighting" then
+					return
+				end
+				for _, angle in lines do
+					telegraph(fight, "line", center, { to = center + Vector3.new(math.cos(angle), 0, math.sin(angle)) * length, width = width }, a.telegraph)
+				end
+			end)
+			task.delay(a.telegraph + wave * gap, function()
+				if fight.state ~= "fighting" then
+					return
+				end
+				anim(fight, "strike", 0.7, "spokes")
+				Net.fireAllClients("CombatFx", "spokes", center, lines, length, width, def.colors.glow)
+				for _, player in playersNear(center, length) do
+					local root = rootOf(player) :: BasePart
+					local flat = (root.Position - center) * Vector3.new(1, 0, 1)
+					for _, angle in lines do
+						local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
+						local along = flat:Dot(dir)
+						if along > 0 and (flat - dir * along).Magnitude < width * 0.5 + 0.6 then
+							hitPlayer(fight, player, center, 55, "spokes")
+							break
+						end
+					end
+				end
+			end)
+		end
+	elseif a.kind == "sweep" then
+		-- Низкий луч света идёт по кругу, как стрелка часов: перепрыгнуть или рывком сквозь него.
+		local duration = a.duration or 4
+		local turns = (a.turns or 1) * (if random:NextNumber() < 0.5 then 1 else -1)
+		local center = fight.position
+		local length = def.arenaRadius * 1.2
+		local target = rootOf(targets[random:NextInteger(1, #targets)])
+		-- Старт напротив игрока: есть время понять направление.
+		local start = (if target then math.atan2(target.Position.Z - center.Z, target.Position.X - center.X) else 0) + math.pi * 0.6 * (if turns > 0 then -1 else 1)
+		telegraph(fight, "line", center, { to = center + Vector3.new(math.cos(start), 0, math.sin(start)) * length, width = 4 }, a.telegraph)
+		fight.busyUntil = now + a.telegraph + duration + 0.3
+		task.delay(a.telegraph, function()
+			if fight.state ~= "fighting" then
+				return
+			end
+			anim(fight, "sweep", duration)
+			fight.scripted = true
+			Net.fireAllClients("CombatFx", "sweep", center, start, turns, duration, length, def.colors.glow)
+			local started = os.clock()
+			local lastAngle = start
+			local lastHit: { [Player]: number } = {}
+			while os.clock() - started < duration and fight.state == "fighting" do
+				local angle = start + turns * math.pi * 2 * (os.clock() - started) / duration
+				local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
+				placeModel(fight, 0, center + dir * 20)
+				for _, player in playersNear(center, length) do
+					local root = rootOf(player) :: BasePart
+					local offset = (root.Position - center) * Vector3.new(1, 0, 1)
+					local at = math.atan2(offset.Z, offset.X)
+					-- Луч прошёл угол игрока за этот шаг?
+					local passed = (at - lastAngle + math.pi) % (math.pi * 2) - math.pi
+					local step = angle - lastAngle
+					local swept = if step >= 0 then passed >= -0.03 and passed <= step + 0.03 else passed <= 0.03 and passed >= step - 0.03
+					if swept and grounded(root, fight.floorY) and os.clock() - (lastHit[player] or 0) > 0.8 then
+						lastHit[player] = os.clock()
+						hitPlayer(fight, player, center, 45, "sweep")
+					end
+				end
+				lastAngle = angle
+				task.wait(1 / 30)
+			end
+			fight.scripted = false
+			if a.opening and fight.state == "fighting" then
+				open(fight, a.opening, "dizzy")
+			end
+		end)
+	elseif a.kind == "hide" then
+		-- Прячется в один из сугробов. Настоящий дышит паром: высоси его — босс откроется надолго.
+		-- Ошибся или не успел — он сам выпрыгнет рядом с игроком.
+		local duration = a.duration or 8
+		local radius = a.radius or 11
+		fight.busyUntil = now + a.telegraph + duration + 1
+		task.delay(a.telegraph, function()
+			if fight.state ~= "fighting" then
+				return
+			end
+			anim(fight, "hide", duration + 2)
+			Net.fireAllClients("CombatFx", "slam", fight.position, def.size * 0.6, def.colors.glow)
+			fight.hidden = true
+			fight.scripted = true
+			task.wait(0.55)
+			local count = a.mounds or 4
+			local real = random:NextInteger(1, count)
+			local turn = random:NextNumber(0, math.pi * 2)
+			local found: Player? = nil
+			local spots: { Vector3 } = {}
+			for i = 1, count do
+				local angle = turn + i / count * math.pi * 2
+				local r = def.arenaRadius * random:NextNumber(0.42, 0.72)
+				local x, z = fight.center.X + math.cos(angle) * r, fight.center.Z + math.sin(angle) * r
+				local spot = Vector3.new(x, MapService:GroundAt(x, z), z)
+				spots[i] = spot
+				local mound = Instance.new("Part")
+				mound.Name = "SnowMound"
+				mound.Anchored = true
+				mound.CanCollide = false
+				mound.CanQuery = false
+				mound.CanTouch = false
+				mound.Shape = Enum.PartType.Ball
+				mound.Size = Vector3.one * 8
+				mound.Color = Color3.fromHex("F4F9FF")
+				mound.Material = Enum.Material.Snow
+				mound.CFrame = CFrame.new(spot + Vector3.new(0, 0.6, 0))
+				mound:SetAttribute("Hp", 12)
+				mound:SetAttribute("MaxHp", 12)
+				if i == real then
+					local breath = Instance.new("ParticleEmitter")
+					breath.Name = "Breath"
+					breath.Texture = "rbxasset://textures/particles/smoke_main.dds"
+					breath.Color = ColorSequence.new(Color3.fromHex("DDF6FF"))
+					breath.Size = NumberSequence.new(0.8, 2.8)
+					breath.Transparency = NumberSequence.new(0.35, 1)
+					breath.Lifetime = NumberRange.new(0.9, 1.4)
+					breath.Speed = NumberRange.new(4, 6)
+					breath.SpreadAngle = Vector2.new(14, 14)
+					breath.Rate = 7
+					breath.Parent = mound
+				end
+				mound.Parent = fight.model.Parent
+				local id = `mound_{def.id}_{i}`
+				local hp = 12
+				fight.mounds[id] = mound
+				CombatService:AddTarget(id, {
+					model = mound,
+					radius = 4,
+					position = function()
+						return if mound.Parent then mound.Position else nil
+					end,
+					drain = function(player, amount)
+						hp -= amount
+						mound:SetAttribute("Hp", math.max(math.ceil(hp), 0))
+						mound.Size = Vector3.one * (4 + 4 * math.max(hp, 0) / 12)
+						if hp > 0 or fight.mounds[id] == nil then
+							return
+						end
+						fight.mounds[id] = nil
+						CombatService:RemoveTarget(id)
+						mound:Destroy()
+						Net.fireAllClients("CombatFx", "shatter", spot, Color3.fromHex("F4F9FF"))
+						if i == real then
+							found = player
+						else
+							-- Пустой сугроб взрывается ледяной крошкой.
+							Net.fireAllClients("CombatFx", "drop", spot, 7, def.colors.glow)
+							for _, other in playersNear(spot, 7) do
+								hitPlayer(fight, other, spot, 35, "hide")
+							end
+						end
+					end,
+				})
+			end
+			broadcast(fight, "bossLine", def.id, "Which one is breathing? Drain it!")
+			local started = os.clock()
+			while os.clock() - started < duration and found == nil and fight.state == "fighting" do
+				task.wait(0.1)
+			end
+			clearMounds(fight)
+			local spot = spots[real]
+			if found == nil and fight.state == "fighting" then
+				-- Не нашли: выныривает под игроком, но с честной меткой.
+				local near = playersNear(fight.center, def.arenaRadius * 1.4)
+				local root = if #near > 0 then rootOf(near[random:NextInteger(1, #near)]) else nil
+				if root then
+					local at = root.Position
+					if flatDistance(at, fight.center) > def.arenaRadius * 0.85 then
+						at = fight.center + ((at - fight.center) * Vector3.new(1, 0, 1)).Unit * def.arenaRadius * 0.85
+					end
+					spot = Vector3.new(at.X, MapService:GroundAt(at.X, at.Z), at.Z)
+				end
+				telegraph(fight, "circle", spot, radius, 1.1)
+				task.wait(1.1)
+			end
+			fight.position = spot
+			fight.goal = spot
+			fight.hidden = false
+			fight.scripted = false
+			placeModel(fight, 0, nil)
+			if fight.state ~= "fighting" then
+				return
+			end
+			anim(fight, "strike", 0.7, "ring")
+			Net.fireAllClients("CombatFx", "slam", spot, radius, def.colors.glow)
+			if found then
+				open(fight, a.opening or 4, "found")
+			else
+				fight.busyUntil = os.clock() + 1
+				for _, player in playersNear(spot, radius) do
+					hitPlayer(fight, player, spot, 70, "hide")
+				end
 			end
 		end)
 	end
@@ -1009,7 +1165,7 @@ local function update(fight: Fight, dt: number)
 	end
 	fight.bob += dt
 	if fight.state == "asleep" then
-		placeModel(fight, math.sin(fight.bob * 0.8) * 0.3, nil)
+		placeModel(fight, 0, nil)
 		if def.summon == "auto" and #playersNear(fight.center, def.arenaRadius * 0.85) > 0 then
 			wake(fight)
 		end
@@ -1060,12 +1216,13 @@ local function update(fight: Fight, dt: number)
 	elseif now < fight.openUntil then
 		placeModel(fight, 0, nil) -- оглушён: стоит на месте (качается на клиенте)
 	elseif now >= fight.busyUntil or fight.busyUntil - now > 0.9 then
-		placeModel(fight, math.abs(math.sin(fight.bob * 3)) * 1.2, if nearest then nearest.Position else nil)
+		placeModel(fight, 0, if nearest then nearest.Position else nil) -- подскоки и шаги рисует клиент
 	end
 end
 
 -- ===== Алтари =====
 
+local ALTAR_TEXT: { [string]: string } = { kilnmother = "Wake Kilnmother", matriarch = "Call the Matriarch", hoarhorn = "Ring the ice" }
 local function buildAltar(fight: Fight)
 	local def = fight.def
 	local toHeart = (ZONE_HEART[def.zone] - fight.center) * Vector3.new(1, 0, 1)
@@ -1077,8 +1234,8 @@ local function buildAltar(fight: Fight)
 	altar.Anchored = true
 	altar.Size = Vector3.new(5, 3.4, 5)
 	altar.CFrame = CFrame.new(at + Vector3.new(0, 1.7, 0))
-	altar.Material = if def.zone == "ember" then Enum.Material.Basalt else Enum.Material.Slate
-	altar.Color = if def.zone == "ember" then Color3.fromHex("3E2E2A") else Color3.fromHex("4A4466")
+	altar.Material = if def.zone == "ember" then Enum.Material.Basalt elseif def.zone == "everwinter" then Enum.Material.Glass else Enum.Material.Slate
+	altar.Color = if def.zone == "ember" then Color3.fromHex("3E2E2A") elseif def.zone == "everwinter" then Color3.fromHex("8FC8FF") else Color3.fromHex("4A4466")
 	altar.Parent = fight.model.Parent
 	local flame = Instance.new("Part")
 	flame.Name = "AltarFlame"
@@ -1091,7 +1248,7 @@ local function buildAltar(fight: Fight)
 	flame.Color = def.colors.glow
 	flame.Parent = altar
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = if def.id == "kilnmother" then "Wake Kilnmother" else "Call the Matriarch"
+	prompt.ActionText = ALTAR_TEXT[def.id] or "Wake"
 	prompt.ObjectText = def.displayName
 	prompt.HoldDuration = 1.2
 	prompt.MaxActivationDistance = 10
@@ -1163,6 +1320,7 @@ function BossService.Start(_self)
 			scripted = false,
 			ammo = {},
 			ammoSeq = 0,
+			mounds = {},
 			lastArmorNotice = {},
 		}
 		fights[def.id] = fight

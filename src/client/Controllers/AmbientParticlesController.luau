@@ -117,6 +117,19 @@ local function build()
 		Acceleration = Vector3.new(0.3, -0.9, 0.2),
 		Drag = 0.4,
 	})
+	-- Everwinter: ледяная пыль мерцает в свете сияния и медленно поднимается.
+	emitter("Diamonds", 26, {
+		Color = ColorSequence.new(Color3.fromHex("BDF6FF"), Color3.fromHex("D9C2FF")),
+		LightEmission = 1,
+		Brightness = 2.5,
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.2, 0.24), NumberSequenceKeypoint.new(1, 0.1) }),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, 0.1), NumberSequenceKeypoint.new(0.4, 0.8), NumberSequenceKeypoint.new(0.6, 0.1), NumberSequenceKeypoint.new(1, 1) }),
+		Lifetime = NumberRange.new(5, 8),
+		Speed = NumberRange.new(0.2, 0.6),
+		SpreadAngle = Vector2.new(180, 180),
+		Acceleration = Vector3.new(0.2, 0.18, 0.1),
+		Drag = 0.5,
+	})
 	emitter("Embers", 20, {
 		Color = ColorSequence.new(Color3.fromHex("FFD27A"), Color3.fromHex("FF4A1C")),
 		LightEmission = 1,
@@ -156,7 +169,8 @@ local function refresh()
 		Spores = zone == "gloomwood",
 		Embers = zone == "ember",
 		Smolder = zone == "ember",
-		Flakes = zone == "frostveil",
+		Flakes = zone == "frostveil" or zone == "everwinter",
+		Diamonds = zone == "everwinter",
 	}
 	for name, e in emitters do
 		e.Rate = if on[name] then rates[name] else 0

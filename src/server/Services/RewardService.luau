@@ -16,6 +16,7 @@ local Shared = ReplicatedStorage.Shared
 local Materials = require(Shared.Config.Materials)
 local VacuumSkins = require(Shared.Config.VacuumSkins)
 local Exploration = require(Shared.Config.Exploration)
+local BackpackSkins = require(Shared.Config.BackpackSkins)
 local Capsule = require(Shared.Logic.Capsule)
 local Loot = require(Shared.Logic.Loot)
 local Net = require(Shared.Net)
@@ -102,6 +103,15 @@ function RewardService.Grant(_self, player: Player, grants: { Loot.Grant }): { G
 			end
 		elseif grant.kind == "skin" and grant.id and VacuumSkins.byId[grant.id] then
 			giveSkin(player, grant.id :: string, "", given)
+		elseif grant.kind == "backpack" and grant.id and BackpackSkins.byId[grant.id] then
+			local def = BackpackSkins.get(grant.id)
+			local data = DataService:Get(player)
+			if data and not data.backpacks.owned[def.id] then
+				DataService:Update(player, { "backpacks", "owned", def.id }, function()
+					return true
+				end)
+				table.insert(given, { kind = "backpack", id = def.id, amount = 1, text = `Backpack: {def.displayName}` })
+			end
 		elseif grant.kind == "relic" and grant.id then
 			giveRelic(player, grant.id :: string, given)
 		end

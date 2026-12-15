@@ -43,7 +43,8 @@ export type ChestDef = {
 
 export type SecretDef = { id: string, zone: string, displayName: string, at: Vector3, radius: number, cave: string?, lore: string, sparks: number }
 
-export type RelicDef = { id: string, zone: string, displayName: string, description: string, color: Color3 }
+-- bonus — реликвия земли за перерождение: не входит в «все реликвии» (скин Cartographer доступен и без неё).
+export type RelicDef = { id: string, zone: string, displayName: string, description: string, color: Color3, bonus: boolean? }
 
 export type RiteDef = {
 	id: string,
@@ -137,6 +138,14 @@ local CHESTS: { ChestDef } = {
 	{ id = "f_spires", tier = "bronze", zone = "frostveil", at = Vector3.new(-612, 0, 342), hint = "Between the Icicle Spires." },
 	{ id = "f_veiled_ridge", tier = "bronze", zone = "frostveil", at = Vector3.new(-752, 0, 312), veiled = true, requires = { lens = true }, hint = "The aurora shows what the eye cannot." },
 	{ id = "f_peak", tier = "gilded", zone = "frostveil", at = Vector3.new(-745, 0, 62), relic = "aurora_bell", hint = "On top of Polar Peak. Climb the icy steps." },
+	-- ===== Everwinter (PROMPT 09) =====
+	{ id = "w_pines", tier = "mossy", zone = "everwinter", at = Vector3.new(-540, 0, -104), hint = "Where the Hush Pines grow so thick that snow never lands." },
+	{ id = "w_rib", tier = "mossy", zone = "everwinter", at = Vector3.new(-762, 0, -132), hint = "Between the ribs of something very large." },
+	{ id = "w_shore", tier = "mossy", zone = "everwinter", at = Vector3.new(-612, 0, -250), hint = "On the far shore of Starglass Lake." },
+	{ id = "w_garden", tier = "bronze", zone = "everwinter", at = Vector3.new(-528, 0, -276), hint = "Deep in the Crystal Garden, where the ferns curl." },
+	{ id = "w_skywatch", tier = "bronze", zone = "everwinter", at = Vector3.new(-540, 0, -352), hint = "Someone watched the sky from a high terrace." },
+	{ id = "w_echo", tier = "gilded", zone = "everwinter", at = Vector3.new(-474, 0, -199), cave = "echo_cavern", relic = "frozen_hourglass", hint = "The eastern ice wall sounds hollow." },
+	{ id = "w_hearths", tier = "starlit", zone = "everwinter", at = Vector3.new(-650, 0, -212), requires = { rite = "cold_hearths" }, hint = "Frozen into the heart of the lake. Wake the three cold hearths." },
 	-- ===== Ember Reach =====
 	{ id = "e_ash_forest", tier = "mossy", zone = "ember", at = Vector3.new(498, 0, 122), hint = "Between the ash trees." },
 	{ id = "e_cinder_flats", tier = "mossy", zone = "ember", at = Vector3.new(542, 0, -112), hint = "On the cinder flats." },
@@ -168,6 +177,11 @@ local SECRETS: { SecretDef } = {
 	{ id = "s_glassmere", zone = "frostveil", displayName = "Glassmere", at = Vector3.new(-635, 0, 225), radius = 30, sparks = 80, lore = "The lake froze so clear you can see fish napping." },
 	{ id = "s_springs", zone = "frostveil", displayName = "Steamwell Springs", at = Vector3.new(-535, 0, 300), radius = 20, sparks = 70, lore = "Warm water in the coldest valley. Brrbbles love it." },
 	{ id = "s_peak", zone = "frostveil", displayName = "Polar Peak", at = Vector3.new(-745, 0, 62), radius = 8, sparks = 110, lore = "On a clear night the aurora touches the summit." },
+	-- Everwinter
+	{ id = "s_giant", zone = "everwinter", displayName = "Giant's Rest", at = Vector3.new(-748, 0, -150), radius = 20, sparks = 140, lore = "It lay down to wait for spring. Moss grew, then snow, then stories." },
+	{ id = "s_garden", zone = "everwinter", displayName = "Crystal Garden", at = Vector3.new(-556, 0, -248), radius = 20, sparks = 130, lore = "Every fern here grew in a single night." },
+	{ id = "s_skywatch", zone = "everwinter", displayName = "Skywatch Terrace", at = Vector3.new(-546, 0, -346), radius = 14, sparks = 160, lore = "The telescope still points at a star that has since moved into the valley." },
+	{ id = "s_echo", zone = "everwinter", displayName = "Echo Cavern", at = Vector3.new(-478, 0, -196), cave = "echo_cavern", radius = 12, sparks = 150, lore = "Say hello. It will answer in spring." },
 	-- Ember Reach
 	{ id = "s_shelf", zone = "ember", displayName = "Obsidian Shelf", at = Vector3.new(595, 0, -245), radius = 40, sparks = 90, lore = "Glass fields, still warm underfoot." },
 	{ id = "s_lava_tube", zone = "ember", displayName = "Lava Tube", at = Vector3.new(540, 0, -336), cave = "lava_tube", radius = 12, sparks = 90, lore = "Lava once ran here. Now only crystals glow." },
@@ -184,6 +198,8 @@ local RELICS: { RelicDef } = {
 	{ id = "bog_lantern", zone = "gloomwood", displayName = "Bog Lantern", color = Color3.fromHex("9FFFD0"), description = "A lantern that only lights in fog." },
 	{ id = "matriarch_veil", zone = "gloomwood", displayName = "Matriarch's Veil", color = Color3.fromHex("FFD58A"), description = "A thread of the Lantern Matriarch's glow." },
 	{ id = "aurora_bell", zone = "frostveil", displayName = "Aurora Bell", color = Color3.fromHex("8FFFD6"), description = "Rings in colours instead of notes." },
+	{ id = "frozen_hourglass", zone = "everwinter", bonus = true, displayName = "Frozen Hourglass", color = Color3.fromHex("A8ECFF"), description = "The sand stopped at the moment the long night began." },
+	{ id = "winter_crown", zone = "everwinter", bonus = true, displayName = "Winter Crown", color = Color3.fromHex("DFF8FF"), description = "A tine from Hoarhorn's crown. It hums when snow is near." },
 	{ id = "obsidian_feather", zone = "ember", displayName = "Obsidian Feather", color = Color3.fromHex("3E3550"), description = "Glass, yet light as a real feather." },
 	{ id = "kiln_key", zone = "ember", displayName = "Kiln Key", color = Color3.fromHex("FF8A3D"), description = "Slagback swallowed it. It opens the Kiln Seals." },
 	{ id = "phoenix_pebble", zone = "ember", displayName = "Phoenix Pebble", color = Color3.fromHex("FF5A2A"), description = "Hatches into nothing. Glows forever." },
@@ -215,6 +231,18 @@ local RITES: { RiteDef } = {
 			{ id = "echo_4", at = Vector3.new(-282, 0, -610), label = "Ring the stone", marks = 4 },
 		},
 		done = "The bog answers your song. The Starlit Coffer is unsealed.",
+	},
+	{
+		id = "cold_hearths",
+		zone = "everwinter",
+		displayName = "Cold Hearths",
+		kind = "any",
+		steps = {
+			{ id = "hearth_pines", at = Vector3.new(-590, 0, -108), label = "Wake the hearth" },
+			{ id = "hearth_giant", at = Vector3.new(-734, 0, -176), label = "Wake the hearth" },
+			{ id = "hearth_sky", at = Vector3.new(-560, 0, -334), label = "Wake the hearth" },
+		},
+		done = "Three hearths burn! The ice over the Starlit Coffer on Starglass Lake lets go.",
 	},
 	{
 		id = "kiln_seals",
@@ -258,7 +286,7 @@ return table.freeze({
 	secrets = table.freeze(secretsById),
 	relics = table.freeze(relicsById),
 	rites = table.freeze(ritesById),
-	ZONE_ORDER = { "mossmeadow", "gloomwood", "frostveil", "ember" },
+	ZONE_ORDER = { "mossmeadow", "gloomwood", "frostveil", "everwinter", "ember" },
 	-- Все реликвии зоны → бонус; все 9 → эксклюзивный скин.
 	ZONE_RELIC_BONUS = 750,
 	ALL_RELICS_SKIN = "cartographer",

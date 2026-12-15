@@ -53,7 +53,10 @@ local function say(player: Player, text: string)
 end
 
 local function unlock(player: Player)
-	for _, zone in { "gloomwood", "ember" } do
+	DataService:Update(player, { "rebirths" }, function(old: number?)
+		return math.max(old or 0, 1)
+	end)
+	for _, zone in { "gloomwood", "ember", "everwinter" } do
 		DataService:Update(player, { "unlockedZones", zone }, function()
 			return true
 		end)

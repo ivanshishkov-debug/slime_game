@@ -15,6 +15,7 @@
 local Config = script.Parent.Parent.Config
 local GoalsConfig = require(Config.Goals)
 local Species = require(Config.Species)
+local Exploration = require(Config.Exploration)
 local Upgrades = require(Config.Upgrades)
 local Vacuums = require(Config.Vacuums)
 local VacuumSkins = require(Config.VacuumSkins)
@@ -56,6 +57,19 @@ local METRICS: { [string]: Metric } = {
 	bosses = stat("bosses"),
 	rebirths = function(data)
 		return data.rebirths or 0
+	end,
+	-- Любое открытие в Everwinter засчитывает визит: секрет, сундук, очаг или пойманный там слайм.
+	everwinter_visits = function(data)
+		local exploration = data.exploration or {}
+		local n = countWhere(exploration.secrets, function(id, found)
+			return found == true and Exploration.secrets[id] ~= nil and Exploration.secrets[id].zone == "everwinter"
+		end)
+		n += countWhere(exploration.chests, function(id)
+			return Exploration.chests[id] ~= nil and Exploration.chests[id].zone == "everwinter"
+		end)
+		return n + countWhere(data.mellowdex, function(id, entry)
+			return entry.caught == true and Species[id] ~= nil and Species[id].zoneId == "everwinter"
+		end)
 	end,
 	-- Агрессивных ловить нельзя, в «пойманные виды» они не входят.
 	kinds = function(data)

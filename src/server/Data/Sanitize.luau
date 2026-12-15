@@ -16,6 +16,8 @@ local Variants = require(Config.Variants)
 local Vacuums = require(Config.Vacuums)
 local VacuumSkins = require(Config.VacuumSkins)
 local Gameplay = require(Config.Gameplay)
+local BackpackSkins = require(Config.BackpackSkins)
+local Rebirth = require(ReplicatedStorage.Shared.Logic.Rebirth)
 
 local Sanitize = {}
 
@@ -142,6 +144,22 @@ function Sanitize.run(data: any, template: any): { string }
 		table.insert(fixes, `skins.equipped: {tostring(skins.equipped)}`)
 		skins.equipped = VacuumSkins.DEFAULT
 	end
+
+	local backpacks = data.backpacks
+	if type(backpacks.owned) ~= "table" then
+		backpacks.owned = {}
+		table.insert(fixes, "backpacks.owned")
+	end
+	backpacks.owned[BackpackSkins.DEFAULT] = true
+	if BackpackSkins.byId[backpacks.equipped] == nil or not backpacks.owned[backpacks.equipped] then
+		table.insert(fixes, `backpacks.equipped: {tostring(backpacks.equipped)}`)
+		backpacks.equipped = BackpackSkins.DEFAULT
+	end
+	if not isNumber(data.tutorial.step) or data.tutorial.step < 1 then
+		table.insert(fixes, "tutorial.step")
+		data.tutorial.step = 1
+	end
+	Rebirth.unlockZones(data) -- земля за перерождение открыта всегда, когда оно есть
 
 	-- Пузыри: каждый слот — известный предмет/существо с положительным числом, иначе пусто.
 	for index, slot in data.bubbles do

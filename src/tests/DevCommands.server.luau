@@ -23,6 +23,8 @@ end
 
 local Services = ServerScriptService.Server.Services
 local DataService = require(Services.DataService) :: any
+local BackpackService = require(Services.BackpackService) :: any
+local TutorialService = require(Services.TutorialService) :: any
 local CreatureService = require(Services.CreatureService) :: any
 local ItemService = require(Services.ItemService) :: any
 local DayNightService = require(Services.DayNightService) :: any
@@ -671,6 +673,38 @@ local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 	-- hostile [gnashling|thudmaw|zipling|gloopert] — агрессивный в 20 studs перед игроком.
 	hostile = function(player, arg)
 		return HostileService:SpawnNear(player, if arg ~= "" then arg else nil)
+	end,
+	-- pack <id> — выдать и надеть рюкзак; packall — все рюкзаки.
+	pack = function(player, arg)
+		DataService:Update(player, { "backpacks", "owned", arg or "explorer" }, function()
+			return true
+		end)
+		return BackpackService:Action(player, "equip", arg or "explorer").ok
+	end,
+	-- bagfill — пять разных слаймов в сумку (проверить рюкзак).
+	bagfill = function(player, arg)
+		local list = if arg and arg ~= "" then string.split(arg, ",") else { "mossbun", "petalpuff", "flurrkin", "mittlet", "globelin" }
+		return DataService:Update(player, { "slimeBag" }, function()
+			local bag = {}
+			for _, id in list do
+				table.insert(bag, { kind = "creature", speciesId = id, hunger = 10 })
+			end
+			return bag
+		end)
+	end,
+	-- rebirthset <n> — число перерождений без сброса (открывает Everwinter).
+	rebirthset = function(player, arg)
+		DataService:Update(player, { "rebirths" }, function()
+			return tonumber(arg) or 1
+		end)
+		return DataService:Update(player, { "unlockedZones", "everwinter" }, function()
+			return if (tonumber(arg) or 1) >= 1 then true else nil
+		end)
+	end,
+	-- tour <skip|restart> — обучение с гидом.
+	tour = function(player, arg)
+		TutorialService:Action(player, if arg == "restart" then "restart" else "skip", 1)
+		return true
 	end,
 	-- mats — по 10 каждого материала.
 	mats = function(player)

@@ -67,6 +67,17 @@ local LOOKS: { [string]: { [string]: Look } } = {
 		},
 		aurora = { icon = "aurora", fx = { glitter = 20 }, look = { saturation = 0.15, tint = Color3.fromHex("E8FFF6"), mix = 0.35 } },
 	},
+	everwinter = {
+		clear = { icon = "aurora" },
+		snowfall = { icon = "snow", fx = { snow = 170 }, look = { density = 0.08, haze = 0.8, color = Color3.fromHex("9FB4E0"), mix = 0.4 } },
+		blizzard = {
+			icon = "snow",
+			fx = { snow = 360, gale = 260 },
+			wind = 0.6,
+			look = { density = 0.32, haze = 2.4, color = Color3.fromHex("B9C9EA"), tint = Color3.fromHex("E2EAFF"), saturation = -0.12, mix = 0.6, overcast = 0.5 },
+		},
+		starfall = { icon = "aurora", fx = { glitter = 34 }, look = { saturation = 0.16, tint = Color3.fromHex("FFF6E6"), mix = 0.3 } },
+	},
 	ember = {
 		clear = { icon = "sun" },
 		ashfall = {
@@ -204,6 +215,19 @@ local function buildEmitters()
 		Color = ColorSequence.new(Color3.fromHex("FFFFFF"), Color3.fromHex("E3EEFF")),
 		Transparency = NumberSequence.new(0.1),
 		LightInfluence = 0.5,
+	})
+	-- Метель Everwinter: снег летит почти горизонтально длинными росчерками.
+	emitter("gale", {
+		EmissionDirection = Enum.NormalId.Bottom,
+		Orientation = Enum.ParticleOrientation.VelocityParallel,
+		Speed = NumberRange.new(10, 16),
+		Acceleration = Vector3.new(38, -4, 12),
+		Lifetime = NumberRange.new(1.6, 2.4),
+		Size = NumberSequence.new(0.26),
+		Squash = NumberSequence.new(-1.6),
+		Color = ColorSequence.new(Color3.fromHex("FFFFFF"), Color3.fromHex("CFE0FF")),
+		Transparency = NumberSequence.new(0.2),
+		LightInfluence = 0.4,
 	})
 	-- Пепел: серые хлопья падают медленно, кружатся.
 	emitter("ash", {

@@ -80,6 +80,9 @@ local Sounds: { [string]: SoundDef } = {
 	voice_eat = { id = rbx(1841185923), volume = 0.4, pitch = { 1.1, 1.3 }, group = "Creature", rolloff = 45, region = { 0, 1.1 }, maxInstances = 3 },
 	voice_attracted = { id = CREATURES_B, volume = 0.5, pitch = { 1.4, 1.5 }, group = "Creature", rolloff = 50, regions = { { 18.3, 0.6 } }, maxInstances = 2 },
 	voice_sleep = { id = CREATURES, volume = 0.3, pitch = { 0.6, 0.65 }, group = "Creature", rolloff = 35, regions = { { 48.5, 1.2 } }, maxInstances = 2 },
+	guide_talk = { id = CREATURES, volume = 0.22, pitch = { 1.5, 1.75 }, group = "UI", regions = { { 2.1, 0.12 }, { 9.4, 0.12 }, { 17.8, 0.13 }, { 26.2, 0.12 }, { 33.5, 0.12 } }, maxInstances = 3 },
+	guide_pop = { id = rbx(15675055424), volume = 0.4, pitch = { 1.2, 1.3 }, group = "UI", maxInstances = 2 },
+	guide_cheer = { id = CREATURES, volume = 0.5, pitch = { 1.35, 1.45 }, group = "UI", regions = { { 33.5, 0.9 }, { 41.2, 0.8 } }, maxInstances = 1 },
 	creature_hop = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.18, pitch = { 1.4, 1.8 }, group = "Creature", rolloff = 40, maxInstances = 4 },
 
 	-- ===== Из ui-v3-jelly (выстрел пылесоса, монеты, уведомления) =====
@@ -107,6 +110,18 @@ local Sounds: { [string]: SoundDef } = {
 	player_hit = { id = rbx(9047207931), volume = 0.5, pitch = { 0.7, 0.8 }, group = "SFX" }, -- APM Outrunning - Hit (ниже)
 	gnash_windup = { id = rbx(1845713466), volume = 0.45, pitch = { 1.2, 1.35 }, group = "SFX", rolloff = 70 }, -- APM Nervous Ghosts F
 	geyser = { id = rbx(12222095), volume = 0.5, pitch = { 0.9, 1 }, group = "SFX" }, -- Roblox Rocket whoosh 01
+	-- Голоса боссов (PROMPT 09): те же лицензированные источники, высота — по характеру босса (BossVisualController.STYLES).
+	boss_roar = { id = rbx(1841227716), volume = 0.55, pitch = { 1, 1.04 }, group = "SFX", rolloff = 180, region = { 0, 2.6 }, maxInstances = 2 },
+	boss_windup = { id = CREATURES_B, volume = 0.6, pitch = { 0.9, 1 }, group = "SFX", rolloff = 140, regions = { { 6.4, 0.7 }, { 15.1, 0.7 } }, maxInstances = 2 },
+	boss_strike = { id = rbx(1843023670), volume = 0.4, pitch = { 1.1, 1.3 }, group = "SFX", rolloff = 150, maxInstances = 2 },
+	boss_taunt = { id = CREATURES, volume = 0.6, pitch = { 0.95, 1.05 }, group = "SFX", rolloff = 140, regions = { { 33.5, 0.9 }, { 41.2, 0.8 } }, maxInstances = 1 },
+	boss_dazed = { id = CREATURES_B, volume = 0.5, pitch = { 1, 1.1 }, group = "SFX", rolloff = 120, regions = { { 3.2, 0.5 }, { 11.6, 0.5 } }, maxInstances = 1 },
+	boss_down = { id = rbx(1845713466), volume = 0.55, pitch = { 0.8, 0.9 }, group = "SFX", rolloff = 180, maxInstances = 1 },
+	boss_mumble = { id = CREATURES, volume = 0.4, pitch = { 0.8, 0.95 }, group = "Creature", rolloff = 110, regions = { { 2.1, 0.7 }, { 17.8, 0.8 }, { 48.5, 1.2 } }, maxInstances = 1 },
+	boss_step = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.3, pitch = { 0.5, 0.6 }, group = "SFX", rolloff = 80, maxInstances = 2 },
+	ice_crack = { id = rbx(9047207931), volume = 0.5, pitch = { 1.5, 1.8 }, group = "SFX", rolloff = 140, maxInstances = 3 },
+	ice_beam = { id = rbx(108306323478967), volume = 0.5, pitch = { 0.6, 0.7 }, group = "SFX", rolloff = 140, maxInstances = 1 },
+	boss_phase = { id = rbx(9044820101), volume = 0.5, pitch = { 0.85, 0.85 }, group = "SFX", maxInstances = 1 },
 	-- PvE-высасывание (PROMPT 04)
 	drain_start = { id = rbx(1841185923), volume = 0.45, pitch = { 1.1, 1.2 }, group = "SFX" }, -- APM Slurp and Slap
 	enemy_pop = { id = rbx(94467136212002), volume = 0.55, pitch = { 0.95, 1.1 }, group = "SFX" }, -- APM Boom Power Up
@@ -127,6 +142,7 @@ local Music: { [string]: { Track } } = {
 	gloomwood = { track(1837211641), track(1839883317), track(9039581164, 0.3), track(131046029665764, 0.4) }, -- The Enchanted Forest, Mystical Nature, Forest Light
 	ember = { track(1836031777), track(9045937895, 0.3), track(1836855069), track(100585407454746, 0.3) }, -- Volcano, Volcanoes On Mars (underscore), Blue Volcano
 	frostveil = { track(1839883317, 0.3), track(15675069601, 0.35), track(9039581164, 0.3) }, -- PROMPT 05: спокойные треки из уже используемых (Mystical Nature, Calm Loop, Forest Light)
+	everwinter = { track(15675069601, 0.34), track(9039581164, 0.26) }, -- спокойный цикл Roblox и Forest Light: тишина и холод
 	shop = { track(1842071889, 0.3), track(9046599262, 0.3) }, -- Whimsical Carousel, Pizzicato Spritz
 }
 
@@ -154,6 +170,17 @@ local Ambient: { [string]: { layers: { AmbientLayer }, emitters: { AmbientEmitte
 		layers = { { id = rbx(1837463526), volume = 0.1, pitch = 1.15 } }, -- APM Ethereal Drone (выше, «холоднее»)
 		emitters = {
 			{ id = rbx(1843285048), volume = 0.25, at = Vector3.new(-538, 2, 304), range = 50 }, -- горячие источники (APM Waterfall)
+		},
+	},
+	everwinter = {
+		layers = {
+			{ id = rbx(116565742544806), volume = 0.14, pitch = 0.82 }, -- APM The Wind: низкий далёкий ветер
+			{ id = rbx(1837463526), volume = 0.1, pitch = 1.4 }, -- Ethereal Drone выше: сияние «гудит»
+		},
+		emitters = {
+			{ id = rbx(1838853206), volume = 0.2, at = Vector3.new(-556, 4, -248), range = 60 }, -- Crystal Garden: стеклянный перезвон (Aquarium Celesta)
+			{ id = rbx(1838853206), volume = 0.14, at = Vector3.new(-650, 2, -212), range = 55 }, -- Starglass Lake
+			{ id = rbx(1837463526), volume = 0.3, at = Vector3.new(-478, 5, -196), range = 40 }, -- Echo Cavern
 		},
 	},
 	ember = {

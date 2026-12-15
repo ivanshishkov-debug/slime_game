@@ -160,6 +160,15 @@ local function render()
 			end
 		end
 	end
+	if section == "Gameplay" then
+		order += 1
+		local replay = Theme.button(list, "Replay the tour with Button", C.yellow, { Size = UDim2.fromOffset(260, 38), LayoutOrder = order })
+		replay.Activated:Connect(function()
+			SettingsController:Close()
+			local Guide = require(script.Parent:WaitForChild("GuideCompanionController")) :: any
+			Guide:Restart()
+		end)
+	end
 	order += 1
 	local reset = Theme.button(list, `Reset {section} to defaults`, C.panelDark, { Size = UDim2.fromOffset(260, 38), LayoutOrder = order })
 	reset.Activated:Connect(function()

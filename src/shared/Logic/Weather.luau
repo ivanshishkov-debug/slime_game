@@ -1,7 +1,7 @@
 --!strict
 --[[
 	Погода (чистая логика и конфиг; сервер — WeatherService, клиент — WeatherController).
-	Четыре погодных региона: meadow (хаб, участки ранчо, Mossmeadow), gloomwood, ember, frostveil.
+	Погодные регионы: meadow (хаб, участки ранчо, Mossmeadow), gloomwood, ember, frostveil, everwinter.
 	У каждого — набор состояний с весом выбора и длительностью; «ясно» возвращается между событиями.
 
 	Влияние на игру (сервер):
@@ -26,7 +26,7 @@ export type WeatherDef = {
 
 local Weather = {}
 
-Weather.REGIONS = { "meadow", "gloomwood", "ember", "frostveil" }
+Weather.REGIONS = { "meadow", "gloomwood", "ember", "frostveil", "everwinter" }
 
 local list: { WeatherDef } = {
 	-- Луг и ранчо
@@ -46,6 +46,11 @@ local list: { WeatherDef } = {
 	{ id = "clear", region = "frostveil", displayName = "Crisp", weight = 4, duration = { 240, 420 }, produceMult = 1, rareMult = 1, rainbowMult = 1, description = "" },
 	{ id = "snowfall", region = "frostveil", displayName = "Snowfall", weight = 3, duration = { 150, 240 }, produceMult = 1, rareMult = 1.5, rainbowMult = 1, description = "Snowfall in Frostveil: fluffy Mellows come out to play." },
 	{ id = "aurora", region = "frostveil", displayName = "Aurora", weight = 1, duration = { 90, 150 }, produceMult = 1, rareMult = 2.5, rainbowMult = 3, description = "Aurora over Frostveil! The rarest frost Mellows glow." },
+	-- Everwinter (PROMPT 09)
+	{ id = "clear", region = "everwinter", displayName = "Polar Night", weight = 4, duration = { 240, 420 }, produceMult = 1, rareMult = 1, rainbowMult = 1, description = "" },
+	{ id = "snowfall", region = "everwinter", displayName = "Soft Snow", weight = 3, duration = { 120, 200 }, produceMult = 1, rareMult = 1.3, rainbowMult = 1, description = "Soft snow in Everwinter. Listen: even your steps go quiet." },
+	{ id = "blizzard", region = "everwinter", displayName = "Blizzard", weight = 2, duration = { 80, 130 }, produceMult = 1, rareMult = 2, rainbowMult = 1, description = "A blizzard rolls in! Shy rare Mellows use the cover." },
+	{ id = "starfall", region = "everwinter", displayName = "Starfall", weight = 1, duration = { 80, 120 }, produceMult = 1, rareMult = 2.8, rainbowMult = 3, description = "Starfall! Wishmallows wake up for this." },
 }
 
 local byRegion: { [string]: { [string]: WeatherDef } } = {}
@@ -65,6 +70,7 @@ local ZONE_REGION: { [string]: string } = {
 	gloomwood = "gloomwood",
 	ember = "ember",
 	frostveil = "frostveil",
+	everwinter = "everwinter",
 }
 function Weather.regionOf(zoneId: string?): string
 	return ZONE_REGION[zoneId or ""] or "meadow"

@@ -68,6 +68,25 @@ local Zones: { [string]: Types.ZoneDef } = {
 		foodBudget = 20,
 		foods = { "snowroot", "frostberry", "glowmite" },
 	},
+	-- Everwinter (PROMPT 09): долина полярной ночи за Frostveil, награда за первое перерождение.
+	-- Слаймы с resist 1..7: со стартовым пылесосом уже есть кого ловить, а ресурсы дороже обычных.
+	everwinter = {
+		id = "everwinter",
+		displayName = "Everwinter",
+		resistCap = 7,
+		rebirths = 1,
+		habitats = {
+			hush_pines = { displayName = "Hush Pines", center = Vector3.new(-572, 0, -132), radius = 44 },
+			starglass = { displayName = "Starglass Lake", center = Vector3.new(-650, 0, -212), radius = 36 },
+			giants_rest = { displayName = "Giant's Rest", center = Vector3.new(-748, 0, -150), radius = 36 },
+			crystal_garden = { displayName = "Crystal Garden", center = Vector3.new(-556, 0, -248), radius = 38 },
+			skywatch = { displayName = "Skywatch Terrace", center = Vector3.new(-546, 0, -346), radius = 22 },
+			throne_edge = { displayName = "Edge of the Throne", center = Vector3.new(-650, 0, -320), radius = 22 },
+		},
+		creatureBudget = 28, -- 6 видов
+		foodBudget = 22,
+		foods = { "snowroot", "frostberry", "glowmite" },
+	},
 }
 
 return table.freeze(Zones)

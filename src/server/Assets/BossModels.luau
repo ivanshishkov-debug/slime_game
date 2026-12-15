@@ -16,6 +16,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CreatureModels = require(ReplicatedStorage.Shared.Visual.CreatureModels)
 
+local MeshLibrary = require(ReplicatedStorage.Shared.Visual.MeshLibrary)
+
 local MESH_IDS = CreatureModels.MESH_IDS
 local MESH_UNIT = CreatureModels.MESH_UNIT
 
@@ -59,6 +61,13 @@ local function meshed(model: Model, name: string, key: string, size: Vector3, of
 	mesh.MeshId = MESH_IDS[key]
 	mesh.Scale = size / MESH_UNIT
 	mesh.Parent = p
+	return p
+end
+
+-- Деталь с мешем из MeshLibrary (рога, друзы…).
+local function library(model: Model, name: string, key: string, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material?, transparency: number?): Part
+	local p = part(model, name, size, offset, color, material, transparency)
+	MeshLibrary.apply(p, key)
 	return p
 end
 
@@ -107,8 +116,22 @@ local function finish(model: Model, body: BasePart, def: any, rageLook: { body: 
 	model:SetAttribute("RageAccent", rageLook.accent)
 	model:SetAttribute("RageAccentMix", rageLook.accentMix)
 	model:SetAttribute("ProjectileColor", rageLook.projectile)
-	model.PrimaryPart = body
-	return model, body
+	-- Root — единственная деталь, которую двигает сервер; остальные ставит клиент (BossVisualController).
+	local root = Instance.new("Part")
+	root.Name = "Root"
+	root.Anchored = true
+	root.CanCollide = false
+	root.CanTouch = false
+	root.CanQuery = false
+	root.CastShadow = false
+	root.Transparency = 1
+	root.Size = Vector3.one * def.size * 0.8
+	root.Color = body.Color
+	root:SetAttribute("Offset", CFrame.identity)
+	root.CFrame = CFrame.identity
+	root.Parent = model
+	model.PrimaryPart = root
+	return model, root
 end
 
 local function newModel(def: any): Model
@@ -390,12 +413,90 @@ local function kilnmother(def: any): (Model, BasePart)
 	return finish(model, body, def, { body = Color3.fromHex("7A2E14"), bodyMix = 0.25, accent = Color3.fromHex("FFF1C0"), accentMix = 0.8, projectile = c.accent })
 end
 
+-- Hoarhorn: олень-слайм, Корона зимы. Хрустальные рога, белая грива из ледяных игл, борода из сосулек,
+-- снежная грудь, сонные тяжёлые веки; между рогами парит осколок северного сияния. Кидается сосульками (icicle).
+local function hoarhorn(def: any): (Model, BasePart)
+	local model = newModel(def)
+	local s = def.size
+	local c = def.colors
+	local W, H, D = 0.98, 0.84, 1.12
+	local cy = -0.42 + H / 2 + 0.05
+	local surface, frontZ = shape(s, W, H, D, cy)
+	local ice = Color3.fromHex("DDF7FF")
+	local night = Color3.fromHex("5C84C4")
+	local body = rage(meshed(model, "Shell", "body", Vector3.new(W, H, D) * s, CFrame.new(0, cy * s, 0), c.body), "body")
+	body.Reflectance = 0.06
+	-- Тёмная спина и белая пушистая грудь.
+	rage(meshed(model, "Mantle", "body", Vector3.new(W * 0.92, H * 0.6, D * 0.84) * s, CFrame.new(0, (cy + 0.16) * s, 0.1 * s), night), "body")
+	orb(model, "Chest", Vector3.new(0.56, 0.44, 0.3) * s, CFrame.new(0, (cy - 0.17) * s, frontZ(0, cy - 0.17) + 0.07 * s), Color3.fromHex("F3F9FF"), Enum.Material.Snow)
+	-- Грива: ледяные иглы вокруг шеи и по хребту.
+	local rng = Random.new(41)
+	for i = 1, 26 do
+		local ring = i <= 15
+		local yaw = if ring then math.pi * (0.04 + 0.92 * (i - 1) / 14) else 0
+		local dir
+		if ring then
+			dir = Vector3.new(math.cos(yaw) * 0.95, math.sin(yaw) * 0.75 + 0.1, -0.28)
+		else
+			local k = (i - 16) / 10
+			dir = Vector3.new(rng:NextNumber(-0.14, 0.14), 1 - k * 0.35, 0.1 + k * 1.1)
+		end
+		local at = surface(dir) - Vector3.new(0, 0, 0)
+		local length = s * (if ring then rng:NextNumber(0.2, 0.3) else rng:NextNumber(0.2, 0.34))
+		local out = (dir + Vector3.new(0, 0, 0.55)).Unit
+		rage(meshed(model, "Quill", "spike", Vector3.new(s * 0.1, length, s * 0.1), CFrame.lookAt(at, at + out) * CFrame.Angles(math.rad(-90), 0, 0) * CFrame.new(0, length * 0.3, 0), if i % 3 == 0 then c.accent else ice, if i % 3 == 0 then Enum.Material.Neon else Enum.Material.Glass, 0.08), "accent")
+	end
+	-- Рога: главное в силуэте.
+	local dims = MeshLibrary.size("antler", 0.86 * s)
+	for _, side in { -1, 1 } do
+		local at = CFrame.new(side * (0.13 * s + dims.X * 0.42), (cy + 0.34) * s + dims.Y * 0.42, -0.16 * s) * CFrame.Angles(0, if side > 0 then math.pi else 0, 0)
+		rage(library(model, "Antler", "antler", dims, at, ice, Enum.Material.Glass, 0.06), "accent")
+		rage(library(model, "Antler", "antler", dims * 0.93, at, c.accent, Enum.Material.Neon, 0.45), "accent")
+		meshed(model, "Ear", "leaf", Vector3.new(0.13, 0.3, 0.1) * s, CFrame.new(side * 0.4 * s, (cy + 0.26) * s, -0.2 * s) * CFrame.Angles(0, 0, math.rad(-side * 72)), night)
+	end
+	-- Осколок сияния между рогами.
+	rage(meshed(model, "Core", "crystal", Vector3.new(0.12, 0.26, 0.12) * s, CFrame.new(0, (cy + 0.82) * s, -0.14 * s), Color3.fromHex("8CFFD8"), Enum.Material.Neon), "accent")
+	for i = 0, 4 do
+		local a = i / 5 * math.pi * 2
+		library(model, "Crest", "star", Vector3.new(0.07, 0.07, 0.025) * s, CFrame.new(math.cos(a) * 0.3 * s, (cy + 0.84) * s, math.sin(a) * 0.3 * s), Color3.fromHex("FFF3C2"), Enum.Material.Neon)
+	end
+	-- Морда.
+	orb(model, "Muzzle", Vector3.new(0.36, 0.24, 0.26) * s, CFrame.new(0, (cy - 0.04) * s, frontZ(0, cy - 0.04) - 0.04 * s), Color3.fromHex("C7DDF6"))
+	orb(model, "Nose", Vector3.new(0.14, 0.09, 0.08) * s, CFrame.new(0, (cy + 0.04) * s, frontZ(0, cy - 0.04) - 0.15 * s), c.eye)
+	for _, side in { -1, 1 } do
+		local x, y = side * 0.21, cy + 0.13
+		local eye = CFrame.new(x * s, y * s, frontZ(x, y) + 0.01 * s)
+		orb(model, "Eye", Vector3.new(0.13, 0.16, 0.07) * s, eye, c.eye)
+		rage(orb(model, "Shine", Vector3.new(0.055, 0.06, 0.03) * s, eye * CFrame.new(-side * 0.02 * s, 0.035 * s, -0.035 * s), Color3.fromHex("BFF8FF"), Enum.Material.Neon), "eye")
+		orb(model, "Lid", Vector3.new(0.16, 0.075, 0.09) * s, CFrame.new(x * s, (y + 0.075) * s, frontZ(x, y + 0.075) + 0.008 * s), night)
+		block(model, "Brow", Vector3.new(0.17, 0.035, 0.05) * s, CFrame.new(x * s, (y + 0.135) * s, frontZ(x, y + 0.135) + 0.005 * s) * CFrame.Angles(0, 0, math.rad(side * 10)), ice)
+		for _, back in { -1, 1 } do
+			rage(orb(model, "Foot", Vector3.new(0.24, 0.16, 0.27) * s, CFrame.new(side * 0.3 * s, -0.35 * s, back * 0.3 * s), night), "body")
+			orb(model, "Foot", Vector3.new(0.2, 0.09, 0.22) * s, CFrame.new(side * 0.3 * s, -0.385 * s, (back * 0.3 - 0.02) * s), Color3.fromHex("24305E"))
+		end
+	end
+	for i = -1, 1 do
+		orb(model, "Mouth", Vector3.new(0.05, 0.022, 0.04) * s, CFrame.new(i * 0.045 * s, (cy - 0.075 + math.abs(i) * 0.012) * s, frontZ(0, cy - 0.04) - 0.155 * s), c.eye)
+	end
+	-- Борода из сосулек и хвостик.
+	for i = -2, 2 do
+		local length = (0.22 - math.abs(i) * 0.05) * s
+		meshed(model, "Beard", "spike", Vector3.new(0.055 * s, length, 0.055 * s), CFrame.new(i * 0.055 * s, (cy - 0.15) * s - length * 0.5, frontZ(0, cy - 0.16) - 0.07 * s) * CFrame.Angles(math.pi, 0, 0), ice, Enum.Material.Glass, 0.1)
+	end
+	orb(model, "Tail", Vector3.new(0.2, 0.22, 0.22) * s, CFrame.new(0, (cy + 0.1) * s, 0.58 * s), Color3.fromHex("F3F9FF"), Enum.Material.Snow)
+	model:SetAttribute("DustColor", Color3.fromHex("F4F9FF"))
+	model:SetAttribute("SteamColor", Color3.fromHex("DDF6FF"))
+	model:SetAttribute("RageEye", Color3.fromHex("5CF6FF"))
+	return finish(model, body, def, { body = Color3.fromHex("3E4FB0"), bodyMix = 0.4, accent = Color3.fromHex("7DFFF0"), accentMix = 0.7, projectile = Color3.fromHex("BDF3FF") })
+end
+
 local BUILDERS: { [string]: (any) -> (Model, BasePart) } = {
 	thistlehide = thistlehide,
 	mirebell = mirebell,
 	matriarch = matriarch,
 	slagback = slagback,
 	kilnmother = kilnmother,
+	hoarhorn = hoarhorn,
 }
 
 function BossModels.build(def: any): (Model?, BasePart?)

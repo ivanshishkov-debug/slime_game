@@ -3,7 +3,8 @@
 	ZoneAccess — чистая логика доступа к зонам (античит PROMPT 07a). Сервер (ZoneGuardService) решает по ней,
 	можно ли игроку быть и действовать в точке. Клиенту не доверяем: врата открываются у него локально.
 
-	Закрываемые зоны — у которых есть врата (Config/Zones.gateUpgrade): gloomwood, ember, frostveil.
+	Закрываемые зоны — у которых есть врата (Config/Zones.gateUpgrade): gloomwood, ember, frostveil,
+	и зоны за перерождение (Config/Zones.rebirths): everwinter.
 	Остальные (hub, plots, mossmeadow) открыты всегда.
 ]]
 
@@ -17,13 +18,17 @@ function ZoneAccess.isLockable(zoneId: string?): boolean
 		return false
 	end
 	local def = Zones[zoneId] :: any
-	return def ~= nil and def.gateUpgrade ~= nil
+	return def ~= nil and (def.gateUpgrade ~= nil or def.rebirths ~= nil)
 end
 
 -- Открыта ли зона игроку (data — профиль игрока).
 function ZoneAccess.allowed(data: any, zoneId: string?): boolean
 	if not ZoneAccess.isLockable(zoneId) then
 		return true
+	end
+	local needed = (Zones[zoneId :: string] :: any).rebirths
+	if data ~= nil and needed ~= nil and (data.rebirths or 0) < needed then
+		return false
 	end
 	return data ~= nil and data.unlockedZones ~= nil and data.unlockedZones[zoneId :: string] == true
 end
@@ -60,6 +65,16 @@ end
 function ZoneAccess.displayName(zoneId: string): string
 	local def = Zones[zoneId] :: any
 	return if def then def.displayName else zoneId
+end
+
+-- Почему закрыто — текст игроку.
+function ZoneAccess.lockedText(zoneId: string): string
+	local def = Zones[zoneId] :: any
+	local name = ZoneAccess.displayName(zoneId)
+	if def and def.rebirths then
+		return `{name} sleeps until your first Rebirth (Market, Special Items).`
+	end
+	return `{name} is locked. Buy its gate first.`
 end
 
 return ZoneAccess

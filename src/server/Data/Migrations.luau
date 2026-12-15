@@ -8,9 +8,11 @@ type Step = (data: { [string]: any }) -> ()
 
 local Settings = require(game:GetService("ReplicatedStorage").Shared.Config.Settings)
 
+local Rebirth = require(game:GetService("ReplicatedStorage").Shared.Logic.Rebirth)
+
 local Migrations = {}
 
-Migrations.CURRENT_VERSION = 7
+Migrations.CURRENT_VERSION = 8
 
 Migrations.STEPS = {
 	-- v1 → v2: пылесосы вместо улучшений палочки. Купленная вместимость превращается в модели того же уровня.
@@ -113,6 +115,20 @@ Migrations.STEPS = {
 		-- «High» раньше стояло у всех по умолчанию, даже на слабых телефонах: теперь «Auto» подбирает сам.
 		if type(data.settings) == "table" and data.settings.graphics == "High" then
 			data.settings.graphics = "Auto"
+		end
+	end,
+	-- v7 → v8 (PROMPT 09): скины рюкзака, обучение с гидом, земли за перерождение.
+	[7] = function(data)
+		if type(data.backpacks) ~= "table" then
+			data.backpacks = { owned = { explorer = true }, equipped = "explorer" }
+		end
+		-- Кто уже играл, обучение не увидит; пройти его можно из настроек.
+		local played = (data.guideStep or 1) > 3 or (type(data.stats) == "table" and (data.stats.caught or 0) > 5) or (data.rebirths or 0) > 0
+		if type(data.tutorial) ~= "table" or played then
+			data.tutorial = { step = 1, done = played, rewarded = played }
+		end
+		if type(data.unlockedZones) == "table" then
+			Rebirth.unlockZones(data)
 		end
 	end,
 } :: { [number]: Step }

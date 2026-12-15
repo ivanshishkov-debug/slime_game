@@ -53,6 +53,13 @@ local Items: { [string]: Types.ItemDef } = {
 	aurora_silk = { id = "aurora_silk", displayName = "Aurora Silk", kind = "Resource", basePrice = 55, color = Color3.fromHex("7DFFC4") },
 	yeti_tuft = { id = "yeti_tuft", displayName = "Yeti Tuft", kind = "Resource", basePrice = 80, color = Color3.fromHex("D9E4F2") },
 	polar_star = { id = "polar_star", displayName = "Polar Star", kind = "Resource", basePrice = 140, color = Color3.fromHex("BFE8FF") },
+	-- Everwinter (PROMPT 09)
+	hush_flake = { id = "hush_flake", displayName = "Hush Flake", kind = "Resource", basePrice = 42, color = Color3.fromHex("DDF1FF") },
+	warm_yarn = { id = "warm_yarn", displayName = "Warm Yarn", kind = "Resource", basePrice = 56, color = Color3.fromHex("FF7A6B") },
+	globe_glass = { id = "globe_glass", displayName = "Globe Glass", kind = "Resource", basePrice = 88, color = Color3.fromHex("9BE8FF") },
+	night_ribbon = { id = "night_ribbon", displayName = "Night Ribbon", kind = "Resource", basePrice = 120, color = Color3.fromHex("8C7BFF") },
+	velvet_tine = { id = "velvet_tine", displayName = "Velvet Tine", kind = "Resource", basePrice = 170, color = Color3.fromHex("6FE3D6") },
+	frozen_wish = { id = "frozen_wish", displayName = "Frozen Wish", kind = "Resource", basePrice = 240, color = Color3.fromHex("FFE9A8") },
 	-- Новые виды старых земель (PROMPT 05)
 	clover_leaf = { id = "clover_leaf", displayName = "Clover Leaf", kind = "Resource", basePrice = 12, color = Color3.fromHex("3FBF5A") },
 	wick_wax = { id = "wick_wax", displayName = "Wick Wax", kind = "Resource", basePrice = 38, color = Color3.fromHex("FFE7A8") },
@@ -62,6 +69,7 @@ local Items: { [string]: Types.ItemDef } = {
 	-- Chord Gems
 	sprout_spark_chord = { id = "sprout_spark_chord", displayName = "Sprout Spark Chord", kind = "ChordGem", basePrice = 55, color = Color3.fromHex("FFD166") },
 	dewdrop_chord = { id = "dewdrop_chord", displayName = "Dewdrop Chord", kind = "ChordGem", basePrice = 70, color = Color3.fromHex("A0F0E0") },
+	winter_chord = { id = "winter_chord", displayName = "Winter Chord", kind = "ChordGem", basePrice = 190, color = Color3.fromHex("B5F0FF") },
 	hearthstone_chord = { id = "hearthstone_chord", displayName = "Hearthstone Chord", kind = "ChordGem", basePrice = 110, color = Color3.fromHex("FFB347") },
 }
 

@@ -13,6 +13,8 @@ local Shared = script.Parent.Parent
 local Species = require(Shared.Config.Species)
 local Variants = require(Shared.Config.Variants)
 
+local MeshLibrary = require(script.Parent.MeshLibrary)
+
 local CreatureModels = {}
 
 local templates: { [string]: Model } = {}
@@ -62,6 +64,13 @@ local SIZES: { [string]: number } = {
 	glimmerfrost = 2.5,
 	yetling = 3.6,
 	polaris = 3,
+	-- PROMPT 09: Everwinter
+	flurrkin = 2.7,
+	mittlet = 2.6,
+	globelin = 2.9,
+	boreling = 2.5,
+	frostfawn = 3,
+	wishmallow = 2.6,
 	cloverkin = 2.6,
 	lumiwick = 2.5,
 	geyserling = 2.6,
@@ -214,7 +223,7 @@ local function build(speciesId: string): Model
 	shell.CastShadow = true
 	shell.Reflectance = 0.08
 	-- Желе: полупрозрачная глянцевая оболочка поверх плотного ядра (глубина цвета, как у мармелада).
-	local clear = { fizzpip = true, puddlepuff = true, glimmerwisp = true, boulderbub = true, dandelune = true, inkpuddle = true, veilshade = true, aurelith = true, ashling = true, magmallow = true, pyreheart = true, solflare = true, shardle = true, glimmerfrost = true, polaris = true, geyserling = true }
+	local clear = { fizzpip = true, puddlepuff = true, glimmerwisp = true, boulderbub = true, dandelune = true, inkpuddle = true, veilshade = true, aurelith = true, ashling = true, magmallow = true, pyreheart = true, solflare = true, shardle = true, glimmerfrost = true, polaris = true, geyserling = true, globelin = true, boreling = true, frostfawn = true, wishmallow = true }
 	if not clear[speciesId] then
 		shell.Material = Enum.Material.Glass
 		shell.Transparency = 0.18
@@ -715,6 +724,113 @@ local function build(speciesId: string): Model
 		glow.Color = Color3.fromHex("BFE8FF")
 		glow.Range = 16
 		glow.Brightness = 1.6
+		glow.Parent = shell
+		face(model, body, size)
+	-- ===== PROMPT 09: Everwinter =====
+	elseif speciesId == "flurrkin" then
+		-- Соня-сугроб: снежный ночной колпак с помпоном, сонные веки, снежинка на щеке.
+		shell.Material = Enum.Material.Snow
+		shell.Transparency = 0
+		orb(model, body, "Fluff", Vector3.new(0.86, 0.26, 0.86) * size, CFrame.new(0, top - 0.04 * size, 0.03 * size), WHITE, Enum.Material.Snow)
+		for k = 0, 3 do
+			orb(model, body, "Nightcap", Vector3.new(0.5 - k * 0.1, 0.2, 0.5 - k * 0.1) * size, CFrame.new((k * k * 0.035) * size, top + (0.08 + k * 0.1) * size, (0.06 + k * 0.05) * size), if k % 2 == 0 then Color3.fromHex("6E8FE0") else Color3.fromHex("B9CDFB"), Enum.Material.Fabric)
+		end
+		orb(model, body, "Pompom", Vector3.one * 0.2 * size, CFrame.new(0.42 * size, top + 0.36 * size, 0.24 * size), WHITE, Enum.Material.Snow)
+		face(model, body, size)
+		for _, side in { -1, 1 } do
+			local x, y = side * 0.19, 0.12
+			orb(model, body, "Lid", Vector3.new(0.19, 0.12, 0.09) * size, CFrame.new(x * size, y * size, surfaceZ(size, x, y) + 0.01 * size), Color3.fromHex("C3DAF2"))
+		end
+	elseif speciesId == "mittlet" then
+		-- Искатель рук: две вязаные варежки вместо ушей и полосатый шарф.
+		for _, side in { -1, 1 } do
+			local mitten = piece(model, body, "Mitten", MeshLibrary.size("mitten", 0.46 * size), CFrame.new(side * 0.4 * size, top - 0.02 * size, 0.04 * size) * CFrame.Angles(0, if side > 0 then math.pi else 0, 0) * CFrame.Angles(0, 0, math.rad(if side > 0 then 24 else 24)), Color3.fromHex("E8503F"), Enum.Material.Fabric)
+			MeshLibrary.apply(mitten, "mitten")
+			orb(model, body, "Cuff", Vector3.new(0.26, 0.1, 0.2) * size, CFrame.new(side * 0.33 * size, top - 0.2 * size, 0.04 * size) * CFrame.Angles(0, 0, math.rad(-side * 24)), Color3.fromHex("FFF1DC"), Enum.Material.Fabric)
+		end
+		orb(model, body, "Scarf", Vector3.new(1.02, 0.17, 1.02) * size, CFrame.new(0, -0.27 * size, 0), Color3.fromHex("FFF1DC"), Enum.Material.Fabric)
+		for i = 1, 8 do
+			local a = i / 8 * math.pi * 2
+			orb(model, body, "Stripe", Vector3.new(0.12, 0.185, 0.12) * size, CFrame.new(math.cos(a) * 0.46 * size, -0.27 * size, math.sin(a) * 0.46 * size), Color3.fromHex("E8503F"), Enum.Material.Fabric)
+		end
+		piece(model, body, "ScarfEnd", Vector3.new(0.18, 0.34, 0.07) * size, CFrame.new(0.26 * size, -0.38 * size, -0.45 * size) * CFrame.Angles(math.rad(8), 0, math.rad(10)), Color3.fromHex("FFF1DC"), Enum.Material.Fabric)
+		face(model, body, size, 0.08)
+	elseif speciesId == "globelin" then
+		-- Снежный шар: слайм внутри стеклянного купола на деревянной подставке, крошечная ёлка и снег.
+		shell.Material = Enum.Material.Glass
+		shell.Transparency = 0.12
+		shell.Color = Color3.fromHex("8FD9F5")
+		orb(model, body, "Dome", Vector3.new(1.32, 1.3, 1.32) * size, CFrame.new(0, 0.04 * size, 0), Color3.fromHex("E8FBFF"), Enum.Material.SmoothPlastic, 0.82).Reflectance = 0.12
+		local base = piece(model, body, "Stand", Vector3.new(0.16, 1.1, 1.1) * size, CFrame.new(0, -0.5 * size, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromHex("8A5A40"), Enum.Material.Wood)
+		base.Shape = Enum.PartType.Cylinder
+		orb(model, body, "SnowFloor", Vector3.new(1.04, 0.16, 1.04) * size, CFrame.new(0, -0.42 * size, 0), WHITE, Enum.Material.Snow)
+		local tree = piece(model, body, "TinyPine", Vector3.new(0.3, 0.42, 0.3) * size, CFrame.new(0.4 * size, -0.2 * size, 0.28 * size), Color3.fromHex("2F8F6B"))
+		MeshLibrary.apply(tree, "pine")
+		for index, offset in { Vector3.new(0.3, 0.42, -0.2), Vector3.new(-0.42, 0.28, 0.1), Vector3.new(0.1, 0.52, 0.2), Vector3.new(-0.2, 0.48, -0.25), Vector3.new(0.46, 0.12, 0.05), Vector3.new(-0.46, -0.05, -0.2) } do
+			orb(model, body, `Flake{index}`, Vector3.one * 0.06 * size, CFrame.new(offset * size), WHITE, Enum.Material.Neon)
+		end
+		face(model, body, size)
+	elseif speciesId == "boreling" then
+		-- Хвост сияния: тёмное ночное тело со звёздами, лента из трёх светящихся волн.
+		shell.Material = Enum.Material.Glass
+		shell.Transparency = 0.22
+		orb(model, body, "Core", Vector3.one * 0.5 * size, CFrame.new(0, -0.06 * size, 0.06 * size), Color3.fromHex("3E2FA0"), Enum.Material.SmoothPlastic, 0.1)
+		for k = 0, 6 do
+			local u = k / 6
+			local ribbon = piece(model, body, "Ribbon", Vector3.new(0.06, 0.34 - u * 0.16, 0.2) * size, CFrame.new(math.sin(k * 0.95) * 0.14 * size, (0.12 + math.sin(k * 0.7) * 0.08) * size, (0.46 + k * 0.15) * size) * CFrame.Angles(0, math.cos(k * 0.95) * 0.8, 0), Color3.fromHex("6BFFC4"):Lerp(Color3.fromHex("B48CFF"), u), Enum.Material.Neon, 0.1 + u * 0.4)
+			ribbon.CastShadow = false
+		end
+		for index, offset in { Vector3.new(0.3, 0.2, -0.24), Vector3.new(-0.34, 0.1, -0.18), Vector3.new(0.12, 0.34, 0.02), Vector3.new(-0.16, 0.32, 0.12), Vector3.new(0.38, -0.08, 0.1) } do
+			orb(model, body, `Star{index}`, Vector3.one * 0.05 * size, CFrame.new(offset * size), Color3.fromHex("FFF3C2"), Enum.Material.Neon)
+		end
+		for _, side in { -1, 1 } do
+			orb(model, body, "EarTip", Vector3.new(0.14, 0.3, 0.12) * size, CFrame.new(side * 0.24 * size, top + 0.07 * size, 0.04 * size) * CFrame.Angles(0, 0, math.rad(-side * 22)), Color3.fromHex("8C7BFF"))
+		end
+		local glow = Instance.new("PointLight")
+		glow.Color = Color3.fromHex("8CFFD8")
+		glow.Range = 13
+		glow.Brightness = 1.3
+		glow.Parent = shell
+		face(model, body, size)
+	elseif speciesId == "frostfawn" then
+		-- Оленёнок Короны: хрустальные рожки, пятнышки на спине, большие ушки.
+		shell.Material = Enum.Material.Glass
+		shell.Transparency = 0.15
+		orb(model, body, "Jelly2", Vector3.new(0.8, 0.66, 0.8) * size, CFrame.new(0, -0.08 * size, 0.02 * size), Color3.fromHex("7FD9CF"))
+		for _, side in { -1, 1 } do
+			local dims = MeshLibrary.size("antler", 0.62 * size)
+			local antler = piece(model, body, "Antler", dims, CFrame.new(side * (0.12 * size + dims.X * 0.42), top + dims.Y * 0.42, 0.06 * size) * CFrame.Angles(0, if side > 0 then math.pi else 0, 0), Color3.fromHex("E4FBFF"), Enum.Material.Glass, 0.08)
+			MeshLibrary.apply(antler, "antler")
+			orb(model, body, "FawnEar", Vector3.new(0.34, 0.16, 0.1) * size, CFrame.new(side * 0.44 * size, top - 0.1 * size, 0.04 * size) * CFrame.Angles(0, 0, math.rad(side * 14)), Color3.fromHex("A8EBDF"))
+		end
+		for index, offset in { Vector3.new(-0.2, 0.28, 0.26), Vector3.new(0.18, 0.3, 0.22), Vector3.new(0, 0.2, 0.4), Vector3.new(0.3, 0.12, 0.3), Vector3.new(-0.32, 0.1, 0.28) } do
+			orb(model, body, `Spot{index}`, Vector3.new(0.12, 0.09, 0.07) * size, CFrame.new(offset * size), WHITE, nil, 0.1)
+		end
+		local glow = Instance.new("PointLight")
+		glow.Color = Color3.fromHex("BFFFF5")
+		glow.Range = 12
+		glow.Brightness = 1.2
+		glow.Parent = shell
+		face(model, body, size)
+		orb(model, body, "Nose", Vector3.new(0.1, 0.07, 0.06) * size, CFrame.new(0, -0.015 * size, surfaceZ(size, 0, -0.015) - 0.01 * size), Color3.fromHex("2B5F73"))
+	elseif speciesId == "wishmallow" then
+		-- Упавшая звезда: тёплое сияющее тело, звезда-корона, шлейф искр.
+		shell.Material = Enum.Material.Neon
+		shell.Color = Color3.fromHex("FFE7A6")
+		shell.Transparency = 0.12
+		for i = 1, 5 do
+			local a = i / 5 * math.pi * 2
+			local ray = piece(model, body, "WishStar", MeshLibrary.size("star", (if i == 5 then 0.5 else 0.26) * size), CFrame.new(math.cos(a) * 0.3 * size, top + (if i == 5 then 0.2 else 0.04) * size, math.sin(a) * 0.3 * size) * CFrame.Angles(0, -a, math.rad(i * 14)), if i % 2 == 0 then Color3.fromHex("FFF6D8") else Color3.fromHex("FFD36B"), Enum.Material.Neon)
+			MeshLibrary.apply(ray, "star")
+		end
+		for k = 1, 5 do
+			local tail = piece(model, body, "WishTail", MeshLibrary.size("star", (0.3 - k * 0.04) * size), CFrame.new(math.sin(k * 1.4) * 0.16 * size, (0.06 + k * 0.05) * size, (0.5 + k * 0.17) * size) * CFrame.Angles(0, 0, k), Color3.fromHex("BDF6FF"):Lerp(Color3.fromHex("FFD36B"), k / 5), Enum.Material.Neon, 0.1 + k * 0.12)
+			MeshLibrary.apply(tail, "star")
+		end
+		local glow = Instance.new("PointLight")
+		glow.Color = Color3.fromHex("FFE7A6")
+		glow.Range = 20
+		glow.Brightness = 1.8
 		glow.Parent = shell
 		face(model, body, size)
 	elseif speciesId == "cloverkin" then

@@ -25,6 +25,8 @@ local Remotes: { [string]: RemoteKind } = table.freeze({
 	LoadoutAction = "Function", -- (action: "save"|"apply"|"clear", index) -> { ok, reason? } — наборы пылесоса (VacuumService)
 	CorralAction = "Function", -- (action: "take"|"collect"|"fill", corral, speciesId?, variant?) -> { ok, reason? } (RanchService)
 	GoalClaim = "Function", -- (achievementId) -> { ok, reason?, rewards? } — забрать ступень достижения (GoalsService)
+	BackpackAction = "Function", -- (action: "buy"|"equip", id) -> { ok, reason? } — скины рюкзака (BackpackService)
+	TutorialAction = "Event", -- (action: "next"|"skip"|"restart", step) — обучение с гидом (TutorialService)
 	DevCommand = "Event", -- только Studio: клиент шлёт dev-команду (сервер в опубликованной игре её игнорирует)
 	-- S → C
 	DataInit = "Event",

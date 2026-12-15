@@ -13,7 +13,9 @@
 export type Attack = {
 	-- "slam" | "ring" | "rain" | "charge" — общие; "roll" (катится шаром, отскакивает от края арены),
 	-- "dive" (ныряет и выныривает под игроком), "darkness" (гасит свет и сыплет фонарями),
-	-- "flood" (лава заливает арену, кроме островков) — свои у боссов.
+	-- "flood" (лава заливает арену, кроме островков) — свои у боссов;
+	-- "spokes" (трещины-лучи от босса в две волны, между лучами безопасно), "sweep" (низкий луч по кругу — перепрыгнуть),
+	-- "hide" (прячется в сугроб среди обманок: высоси тот, что дышит паром) — Hoarhorn.
 	kind: string,
 	telegraph: number, -- секунды предупреждения
 	radius: number?, -- slam: радиус круга; rain: радиус каждой капли
@@ -23,6 +25,9 @@ export type Attack = {
 	width: number?, -- charge: ширина полосы
 	duration: number?, -- roll: сколько катится; darkness: сколько длится темнота
 	islands: number?, -- flood: сколько безопасных островков
+	spokes: number?, -- spokes: сколько лучей в волне
+	mounds: number?, -- hide: сколько сугробов
+	turns: number?, -- sweep: сколько оборотов луча
 	-- После атаки босс открыт: столько секунд стоит оглушённый, слабое место светится, урон ×OPEN_MULT.
 	opening: number?,
 }
@@ -269,6 +274,49 @@ local list: { BossDef } = {
 		repeatCooldown = 30 * 60,
 		intro = "The Kiln Crown trembles. Kilnmother awakens!",
 	},
+	{
+		id = "hoarhorn",
+		displayName = "Hoarhorn",
+		title = "The Winter Crown",
+		kind = "boss",
+		zone = "everwinter",
+		area = "winter_throne",
+		access = "Everwinter opens after your first Rebirth: pass through Frostveil or use the Waystone in the Market square. Ring the ice altar at the Winter Throne.",
+		arenaRadius = 34,
+		summon = "altar",
+		hp = 2200,
+		minPower = 7,
+		hpPerExtraPlayer = 0.7,
+		size = 17,
+		colors = { body = Color3.fromHex("8FB8E8"), accent = Color3.fromHex("9FF5FF"), eye = Color3.fromHex("1B2450"), glow = Color3.fromHex("A8F4FF") },
+		respawn = 600,
+		attacks = {
+			icicles = { kind = "rain", telegraph = 1.25, radius = 6, count = 8, projectile = "icicle" },
+			crack = { kind = "spokes", telegraph = 1.25, spokes = 6, width = 6 },
+			sweep = { kind = "sweep", telegraph = 1.1, duration = 4.2, turns = 1.5, opening = 1.8 },
+			gallop = { kind = "charge", telegraph = 1.05, speed = 62, width = 9, opening = 1.6 },
+			snowdrift = { kind = "hide", telegraph = 1.0, duration = 9, mounds = 4, radius = 12, opening = 4 },
+		},
+		phases = {
+			{ from = 1, attacks = { "crack", "icicles", "gallop", "snowdrift" }, interval = 2.5 },
+			{ from = 0.65, attacks = { "sweep", "crack", "snowdrift", "icicles", "gallop" }, interval = 2.1, shieldCores = 4, line = "Hoarhorn calls the long night! Drain the ice cores!" },
+			{ from = 0.3, attacks = { "sweep", "gallop", "crack", "icicles", "snowdrift" }, interval = 1.6, summon = 2, line = "The Winter Crown burns blue. He is almost proud of you." },
+		},
+		firstRewards = {
+			{ kind = "relic", id = "winter_crown" },
+			{ kind = "backpack", id = "frost_lantern" },
+			{ kind = "material", id = "winter_heart", min = 1, max = 1 },
+			{ kind = "material", id = "ancient_gear", min = 3, max = 3 },
+			{ kind = "sparks", min = 3000, max = 3000 },
+		},
+		repeatRewards = {
+			{ kind = "sparks", min = 800, max = 1000 },
+			{ kind = "material", id = "winter_heart", min = 1, max = 1, chance = 0.25 },
+			{ kind = "material", id = "ancient_gear", min = 1, max = 2 },
+		},
+		repeatCooldown = 30 * 60,
+		intro = "The ice rings. Hoarhorn lifts his crown...",
+	},
 }
 
 local byId: { [string]: BossDef } = {}
@@ -281,7 +329,7 @@ return table.freeze({
 	byId = table.freeze(byId),
 	-- Урон по боссу от выстрела: Меллоу тяжелее предмета.
 	CORE_HP = 40, -- здоровье одного ядра щита (высасывается так же, как босс)
-	HIT_DAMAGE = table.freeze({ slam = 38, ring = 28, rain = 24, charge = 42, roll = 34, dive = 40, flood = 40 }),
+	HIT_DAMAGE = table.freeze({ slam = 38, ring = 28, rain = 24, charge = 42, roll = 34, dive = 40, flood = 40, spokes = 30, sweep = 26, hide = 34 }),
 	OPEN_MULT = 2.5, -- урон высасыванием, пока босс открыт (после ошибки или оглушения)
 	-- Снаряды залпа остаются на земле: втяни (зажми атаку на «патроне») и брось обратно (E).
 	AMMO = table.freeze({ life = 9, maxOnGround = 5, carry = 3, suck = 4, damage = 0.045, stun = 1.4, range = 50 }), -- урон атак по здоровью игрока (из 100)

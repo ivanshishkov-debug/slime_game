@@ -66,7 +66,7 @@ local function marketPosition(): Vector3?
 	return counter and counter.Position
 end
 
-local GATES: { [string]: string } = { gloomwood = "GloomwoodGate", frostveil = "FrostveilGate", ember = "EmberGate" }
+local GATES: { [string]: string } = { gloomwood = "GloomwoodGate", frostveil = "FrostveilGate", ember = "EmberGate", everwinter = "EverwinterGate" }
 local function gatePosition(zone: string): Vector3?
 	local world = workspace:FindFirstChild("World")
 	local gate = GATES[zone] and world and world:FindFirstChild(GATES[zone]) :: BasePart?
@@ -147,6 +147,23 @@ local function canBuySomething(data: any): boolean
 	return false
 end
 
+-- Место обучения (Config/Tutorial.place) для гида Button.
+function GuideController.PlacePosition(_self, place: string): Vector3?
+	if place == "corral" then
+		return corralPosition()
+	elseif place == "sell" then
+		return binPosition()
+	elseif place == "market" then
+		return marketPosition()
+	elseif place == "wild" then
+		local data = DataController:Get()
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		return if data and root then nearestWild(data, root.Position) else nil
+	end
+	return nil
+end
+
 local function mark(position: Vector3?, text: string): Goal?
 	return if position then { position = position, text = text } else nil
 end
@@ -185,6 +202,12 @@ local function stepGoal(data: any, origin: Vector3, step: any): Goal?
 	if area then
 		-- Врата ближе к цели, чем игрок, — значит, он ещё снаружи: сначала к вратам.
 		local gate = gatePosition(area.zone)
+		if area.zone == "everwinter" and origin.X > -470 then
+			-- Пешком далеко и через Frostveil: после перерождения ближе камень-портал на площади.
+			local world = workspace:FindFirstChild("World")
+			local stone = world and world:FindFirstChild("Waystone_hub") :: BasePart?
+			return mark(stone and stone.Position, "Waystone")
+		end
 		if gate then
 			local center = Vector3.new(area.center.X, 0, area.center.Z)
 			local fromGate = (Vector3.new(gate.X, 0, gate.Z) - center).Magnitude

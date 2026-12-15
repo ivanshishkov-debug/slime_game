@@ -234,6 +234,7 @@ local DUST: { [Enum.Material]: string } = {
 	[M.Limestone] = "B2A4E6",
 	[M.Concrete] = "9A9290",
 	[M.Snow] = "FFFFFF",
+	[M.Glacier] = "E6F7FF",
 	[M.CrackedLava] = "6A5A58",
 	[M.Asphalt] = "7A6C68",
 }

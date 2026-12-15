@@ -12,6 +12,8 @@
 	Rebirth.apply(data, template) -> data -- новая таблица; data не меняется
 ]]
 
+local Zones = require(script.Parent.Parent.Config.Zones)
+
 local Rebirth = {}
 
 Rebirth.BASE_COST = 15000
@@ -21,11 +23,20 @@ Rebirth.BONUS_PER_REBIRTH = 0.25
 -- Раньше забытые поля молча стирались: так пропадали сундуки, реликвии, победы над боссами и материалы.
 Rebirth.KEEP = {
 	"schemaVersion", "settings", "guideStep", "newsSeen", "redeemedCodes", "lastSeen",
-	"mellowdex", "lanterns", "stats", "skins", "achievements", "daily",
+	"mellowdex", "lanterns", "stats", "skins", "backpacks", "tutorial", "achievements", "daily",
 	"exploration", "materials", -- исследование мира и редкие материалы (PROMPT 08)
 	"store", "loadouts", -- покупки за Robux и история чеков (PROMPT 06)
 }
 Rebirth.RESET = { "sparks", "upgrades", "vacuums", "wandCapacity", "bubbles", "slimeBag", "unlockedZones", "ranch", "requests" }
+
+-- Земли за перерождения (Config/Zones.rebirths) открываются сами и больше не закрываются.
+function Rebirth.unlockZones(data: any)
+	for id, zone in Zones do
+		if zone.rebirths and (data.rebirths or 0) >= zone.rebirths then
+			data.unlockedZones[id] = true
+		end
+	end
+end
 
 function Rebirth.cost(n: number): number
 	return math.floor(Rebirth.BASE_COST * Rebirth.COST_GROWTH ^ n / 100 + 0.5) * 100
@@ -65,6 +76,7 @@ function Rebirth.apply(data: any, template: any): any
 		end
 	end
 	result.rebirths = (data.rebirths or 0) + 1
+	Rebirth.unlockZones(result)
 	return result
 end
 

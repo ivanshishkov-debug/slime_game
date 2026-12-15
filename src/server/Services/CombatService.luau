@@ -253,11 +253,11 @@ function CombatService.Heal(_self, player: Player)
 end
 
 -- Удар по игроку. from — откуда (направление отбрасывания); safePoint — куда переносить при нокауте
--- (nil — назад от источника, на 40 studs).
-function CombatService.HitPlayer(_self, player: Player, from: Vector3, damage: number, knockback: number, source: string, safePoint: Vector3?)
+-- (nil — назад от источника, на 40 studs). Возвращает true, если это был нокаут.
+function CombatService.HitPlayer(_self, player: Player, from: Vector3, damage: number, knockback: number, source: string, safePoint: Vector3?): boolean
 	local now = os.clock()
 	if now < (invulnerableUntil[player] or 0) or not alive(player) then
-		return
+		return false
 	end
 	-- Рывок в последний миг: удар проходит мимо — идеальный уворот, поток на время сильнее.
 	if now - (dashAt[player] or -math.huge) < P.dashInvulnerable then
@@ -265,12 +265,12 @@ function CombatService.HitPlayer(_self, player: Player, from: Vector3, damage: n
 		invulnerableUntil[player] = now + 0.6
 		powerUntil[player] = now + P.dodgeBuff
 		Net.fireClient("CombatEvent", player, "dodge", P.dodgeBuff)
-		return
+		return false
 	end
 	local root = rootOf(player)
 	local character = player.Character
 	if root == nil or character == nil then
-		return
+		return false
 	end
 	local data = DataService:Get(player)
 	local guarded = data ~= nil and data.upgrades.thistle_guard ~= nil
@@ -291,11 +291,12 @@ function CombatService.HitPlayer(_self, player: Player, from: Vector3, damage: n
 		character:PivotTo(CFrame.new((point :: Vector3) + Vector3.new(0, 4, 0)))
 		setHp(player, P.maxHp)
 		Net.fireClient("CombatEvent", player, "ko", source)
-		return
+		return true
 	end
 	setHp(player, left)
 	invulnerableUntil[player] = now + P.hitGrace
 	Net.fireClient("CombatEvent", player, "hit", away * push + Vector3.new(0, push * 0.45, 0), P.slowSeconds, source, left, P.maxHp)
+	return false
 end
 
 -- Замедление (лужа Gloopert): только клиенту, сервер не меняет WalkSpeed напрямую.

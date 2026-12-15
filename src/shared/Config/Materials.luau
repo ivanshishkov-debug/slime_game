@@ -15,6 +15,7 @@ local list: { MaterialDef } = {
 	{ id = "slag_core", displayName = "Slag Core", rarity = "Rare", icon = "core", color = Color3.fromHex("FF8A3D"), description = "Dropped by Slagback on the Obsidian Shelf." },
 	{ id = "matriarch_glass", displayName = "Matriarch Glass", rarity = "Epic", icon = "lantern", color = Color3.fromHex("FFD58A"), description = "A shard of the Lantern Matriarch's crown." },
 	{ id = "kiln_ember", displayName = "Kiln Ember", rarity = "Legendary", icon = "flame", color = Color3.fromHex("FF5A2A"), description = "A never-cooling ember from Kilnmother's heart." },
+	{ id = "winter_heart", displayName = "Winter Heart", rarity = "Legendary", icon = "winter_heart", color = Color3.fromHex("8FE9FF"), description = "It beats once a minute. Shed by Hoarhorn in Everwinter." },
 }
 
 local byId: { [string]: MaterialDef } = {}

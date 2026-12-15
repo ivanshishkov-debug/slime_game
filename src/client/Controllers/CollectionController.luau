@@ -1,6 +1,6 @@
 --!strict
 --[[
-	CollectionController — Vacuum Collection и Skin Collection (одно окно, две вкладки).
+	CollectionController — коллекции пылесосов, их скинов и рюкзаков (одно окно, три вкладки).
 	Слева — сетка карточек (миниатюра 3D, имя, рамка цвета редкости, состояние Owned / Locked / Equipped),
 	сверху — фильтры: Skins — по редкости и по наличию (All / Owned / Locked); Vacuums — All / Owned / Locked.
 	Справа — большой интерактивный 3D-просмотр (UI/Preview3D) выбранного предмета, имя, редкость, описание,
@@ -18,10 +18,12 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Vacuums = require(Config:WaitForChild("Vacuums"))
 local VacuumSkins = require(Config:WaitForChild("VacuumSkins"))
+local BackpackSkins = require(Config:WaitForChild("BackpackSkins"))
 local Rarity = require(Config:WaitForChild("Rarity"))
 local Net = require(Shared:WaitForChild("Net"))
 local Shop = require(Shared:WaitForChild("Logic"):WaitForChild("Shop"))
 local VacuumModels = require(Shared:WaitForChild("Visual"):WaitForChild("VacuumModels"))
+local BackpackModels = require(Shared:WaitForChild("Visual"):WaitForChild("BackpackModels"))
 
 local UI = script.Parent.Parent:WaitForChild("UI")
 local Theme = require(UI:WaitForChild("Theme"))
@@ -52,6 +54,7 @@ local rarityFilter = "All"
 local ownFilter = "All"
 local selectedVacuum = Vacuums.STARTER
 local selectedSkin = VacuumSkins.DEFAULT
+local selectedBackpack = BackpackSkins.DEFAULT
 local compareModel: string? = nil
 local busy = false
 local render: () -> ()
@@ -254,6 +257,54 @@ local function renderSkinDetail(data: any)
 	end)
 end
 
+-- Рюкзаки: превью с примером слаймов внутри, покупка за Sparks, «снять» возвращает Explorer Pack.
+local function backpackPreview(id: string): Model
+	local model = BackpackModels.demo(id)
+	-- Рюкзак «смотрит» наружу (+Z), а просмотр показывает −Z.
+	model:PivotTo(model:GetPivot() * CFrame.Angles(0, math.pi, 0))
+	return model
+end
+
+local function renderBackpackDetail(data: any)
+	local def = BackpackSkins.get(selectedBackpack)
+	local owned = data.backpacks.owned[def.id] == true
+	local equipped = data.backpacks.equipped == def.id
+	preview:setSilhouette(false)
+	preview:setModel(backpackPreview(def.id), def.rarity)
+	detailPanel(def.displayName, def.rarity, def.theme)
+	Theme.label(detail, "Looks only: bag size stays the same. Your newest Mellows ride inside.", 13, {
+		Position = UDim2.new(0, 0, 0.52, 78),
+		Size = UDim2.new(1, 0, 0, 34),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextWrapped = true,
+		TextColor3 = C.muted,
+	})
+	local caption, color, verb, id = "", C.gray, nil :: string?, def.id
+	if equipped and def.id ~= BackpackSkins.DEFAULT then
+		caption, color, verb, id = "Unequip", C.panelDark, "equip", BackpackSkins.DEFAULT
+	elseif equipped then
+		caption, color = "Equipped", C.panelDark
+	elseif owned then
+		caption, color, verb = "Equip", C.blue, "equip"
+	else
+		local ok, reason = BackpackSkins.check(data, def.id)
+		if ok then
+			caption, color, verb = `Buy · {def.cost} Sparks`, C.green, "buy"
+		elseif reason == "Not enough Sparks" then
+			caption = `{def.cost} Sparks needed`
+		else
+			caption = reason or "Locked"
+		end
+	end
+	local button = Theme.button(detail, caption, color, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 44) })
+	if verb then
+		button.Activated:Connect(function()
+			action("BackpackAction", verb :: string, id)
+		end)
+	end
+end
+
 local function renderFilters()
 	clear(filterRow)
 	local function chips(options: { string }, current: string, colorOf: (string) -> Color3, onPick: (string) -> ())
@@ -308,6 +359,19 @@ render = function()
 			end
 		end
 		renderVacuumDetail(data)
+	elseif activeTab == "Backpacks" then
+		for order, def in BackpackSkins.list do
+			local owned = data.backpacks.owned[def.id] == true
+			if ownFilter == "All" or (ownFilter == "Owned") == owned then
+				shown += 1
+				local state = if data.backpacks.equipped == def.id then "Equipped" elseif owned then "Owned" elseif def.cost then `{def.cost} Sparks` else "Boss trophy"
+				card(order, def.displayName, def.rarity, state, def.id == selectedBackpack, backpackPreview(def.id), function()
+					selectedBackpack = def.id
+					render()
+				end)
+			end
+		end
+		renderBackpackDetail(data)
 	else
 		local skins = table.clone(VacuumSkins.list)
 		table.sort(skins, function(a, b)
@@ -338,6 +402,11 @@ render = function()
 			total += 1
 			count += if data.vacuums.owned[def.id] then 1 else 0
 		end
+	elseif activeTab == "Backpacks" then
+		for _, def in BackpackSkins.list do
+			total += 1
+			count += if data.backpacks.owned[def.id] then 1 else 0
+		end
 	else
 		for _, skin in VacuumSkins.list do
 			total += 1
@@ -364,12 +433,12 @@ local function build()
 	if limit then
 		limit.MaxSize = Vector2.new(980, 600)
 	end
-	tabs = Widgets.tabs(body, { "Vacuums", "Skins" }, function(name)
+	tabs = Widgets.tabs(body, { "Vacuums", "Skins", "Backpacks" }, function(name)
 		activeTab = name
 		ownFilter = "All"
 		render()
-	end, { Vacuums = C.blue, Skins = C.purple })
-	tabs.row.Size = UDim2.new(0.45, 0, 0, 40)
+	end, { Vacuums = C.blue, Skins = C.purple, Backpacks = C.pink })
+	tabs.row.Size = UDim2.new(0.6, 0, 0, 40)
 	Theme.label(body, "", 16, {
 		Name = "Counter",
 		AnchorPoint = Vector2.new(1, 0),
@@ -434,7 +503,7 @@ end
 
 function CollectionController.Start(_self)
 	build()
-	for _, key in { "vacuums", "skins", "sparks", "unlockedZones" } do
+	for _, key in { "vacuums", "skins", "backpacks", "sparks", "unlockedZones" } do
 		DataController:Observe(key, function()
 			render()
 		end)

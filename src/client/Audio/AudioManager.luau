@@ -11,6 +11,7 @@
 	  setMusic(context)              — плейлист Config/Sounds.music[context]: случайный трек без повтора подряд,
 	                                   кроссфейд 2.5 с, по окончании трека — следующий из того же набора;
 	  pushMusic(context) / popMusic(context) — временная музыка (магазин, коллекции) поверх локации;
+	  setIntensity(k)                — темп музыки: выше с каждой фазой босса, плавно;
 	  sting(name)                    — короткое событие: музыка приглушается на время звука;
 	  setAmbient(zone)               — фон локации: 2D-слои + 3D-источники в мире (с затуханием по расстоянию);
 	  voice(model, kind)             — голос существа (kind: idle/happy/scared/angry/eat/attracted/sleep),
@@ -166,6 +167,7 @@ local musicSound: Sound? = nil
 local lastTrack: { [string]: string } = {}
 local musicToken = 0
 local duck = 1
+local intensity = 1 -- темп музыки (setIntensity)
 
 local function pickTrack(context: string): any
 	local list = Config.music[context]
@@ -202,6 +204,7 @@ local function startMusic(context: string)
 	sound.Volume = 0
 	sound.SoundGroup = groups.Music
 	sound.Parent = SoundService
+	sound.PlaybackSpeed = intensity
 	sound:SetAttribute("TargetVolume", def.volume)
 	sound:Play()
 	AudioManager.fade(sound, def.volume * duck, CROSSFADE)
@@ -252,6 +255,14 @@ function AudioManager.popMusic(context: string)
 	if top ~= musicContext then
 		musicContext = top
 		startMusic(top)
+	end
+end
+
+-- Напряжение текущей музыки: темп плавно растёт с фазами босса (1 — обычный). Новый трек начинается с него же.
+function AudioManager.setIntensity(value: number)
+	intensity = math.clamp(value, 0.8, 1.25)
+	if musicSound then
+		TweenService:Create(musicSound, TweenInfo.new(1.6, Enum.EasingStyle.Sine), { PlaybackSpeed = intensity }):Play()
 	end
 end
 

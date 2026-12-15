@@ -70,6 +70,7 @@ export type ZoneDef = {
 	id: string,
 	displayName: string,
 	gateUpgrade: string?, -- id улучшения, открывающего зону
+	rebirths: number?, -- зона открыта тем, кто переродился столько раз (Everwinter)
 	creatureBudget: number,
 	foods: { string }, -- id еды, которая появляется в зоне
 	foodBudget: number,
@@ -121,6 +122,8 @@ export type PlayerData = {
 	wandCapacity: number,
 	vacuums: { owned: { [string]: boolean }, equipped: string }, -- модели пылесосов (Config/Vacuums)
 	skins: { owned: { [string]: boolean }, equipped: string, opened: number }, -- косметика (Config/VacuumSkins), сохраняется при перерождении
+	backpacks: { owned: { [string]: boolean }, equipped: string }, -- скины рюкзака (Config/BackpackSkins), косметика
+	tutorial: { step: number, done: boolean, rewarded: boolean }, -- обучение с гидом (Config/Tutorial, TutorialService)
 	upgrades: { [string]: number },
 	unlockedZones: { [string]: boolean },
 	ranch: { corrals: { CorralData } },

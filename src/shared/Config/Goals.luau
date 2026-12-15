@@ -51,6 +51,10 @@ local JOURNEY: { Step } = {
 	{ id = "kinds_20", text = "Catch 20 kinds of Mellows", metric = "kinds", goal = 20, reward = 1500, guide = "newkind" },
 	{ id = "slagback", text = "Defeat Slagback on the Obsidian Shelf", metric = "boss_slagback", goal = 1, reward = 1250, guide = "area:obsidian_shelf" },
 	{ id = "kilnmother", text = "Open the Kiln Seals and defeat Kilnmother", metric = "boss_kilnmother", goal = 1, reward = 2500, guide = "area:kiln_crown" },
+	{ id = "rebirth", text = "Rebirth your ranch (Market, Special Items)", metric = "rebirths", goal = 1, reward = 1500, guide = "market" },
+	{ id = "everwinter", text = "Find Everwinter: use the Waystone by the Market", metric = "everwinter_visits", goal = 1, reward = 1000, guide = "area:everwinter_vale" },
+	{ id = "kinds_35", text = "Catch 35 kinds of Mellows", metric = "kinds", goal = 35, reward = 2500, guide = "newkind" },
+	{ id = "hoarhorn", text = "Ring the ice and defeat Hoarhorn", metric = "boss_hoarhorn", goal = 1, reward = 4000, guide = "area:winter_throne" },
 }
 
 local ACHIEVEMENTS: { Achievement } = {

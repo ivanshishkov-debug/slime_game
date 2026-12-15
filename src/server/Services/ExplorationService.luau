@@ -196,6 +196,7 @@ end
 local RITE_LOOK: { [string]: { color: Color3, glow: Color3 } } = {
 	signal_fires = { color = Color3.fromHex("6B5B4A"), glow = Color3.fromHex("FFB347") },
 	echo_stones = { color = Color3.fromHex("6E6A8C"), glow = Color3.fromHex("9FFFD0") },
+	cold_hearths = { color = Color3.fromHex("5E6C9C"), glow = Color3.fromHex("8FF3FF") },
 	kiln_seals = { color = Color3.fromHex("4A3A36"), glow = Color3.fromHex("FF8A3D") },
 }
 
@@ -208,7 +209,7 @@ local function buildRiteStep(rite: Exploration.RiteDef, step: any): Model
 	model.Name = `Rite_{step.id}`
 	local core: Part
 	local flame: Part
-	if rite.id == "signal_fires" then
+	if rite.id == "signal_fires" or rite.id == "cold_hearths" then
 		block(model, "Stand", Vector3.new(1.2, 3.2, 1.2), origin * CFrame.new(0, 1.6, 0), look.color, Enum.Material.Cobblestone).CanCollide = true
 		core = block(model, "Bowl", Vector3.new(3, 0.8, 3), origin * CFrame.new(0, 3.4, 0), Color3.fromHex("3E3A36"), Enum.Material.Metal)
 		core.Shape = Enum.PartType.Cylinder

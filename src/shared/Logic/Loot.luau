@@ -86,7 +86,7 @@ end
 
 function Loot.allRelics(relics: { [string]: boolean }): boolean
 	for _, relic in Exploration.RELICS do
-		if not relics[relic.id] then
+		if not relic.bonus and not relics[relic.id] then
 			return false
 		end
 	end

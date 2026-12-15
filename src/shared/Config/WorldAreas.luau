@@ -101,6 +101,39 @@ local areas: { [string]: Area } = {
 		},
 		description = "A burrow under the Elder Roots.",
 	},
+	-- ===== Everwinter (PROMPT 09) =====
+	everwinter_vale = {
+		id = "everwinter_vale",
+		zone = "everwinter",
+		displayName = "Everwinter",
+		rect = { -800, -500, -398, -70 },
+		corridor = { -660, -632, -80, -14 }, -- ущелье из Frostveil; ворота на z = -10
+		center = Vector3.new(-650, 0, -235),
+		radius = 150,
+		description = "A valley where night never ended. The aurora is close enough to hum.",
+	},
+	winter_throne = {
+		id = "winter_throne",
+		zone = "everwinter",
+		displayName = "The Winter Throne",
+		center = Vector3.new(-724, 0, -320),
+		radius = 40,
+		description = "A frozen amphitheatre under the aurora. Hoarhorn wakes when someone rings the ice.",
+	},
+	echo_cavern = {
+		id = "echo_cavern",
+		zone = "everwinter",
+		displayName = "Echo Cavern",
+		center = Vector3.new(-478, 0, -196),
+		radius = 14,
+		cave = {
+			path = { Vector3.new(-510, 4, -190), Vector3.new(-499, 4, -192), Vector3.new(-489, 5, -194) },
+			tunnelRadius = 7,
+			hall = Vector3.new(-478, 7, -196),
+			hallRadius = 13,
+		},
+		description = "Blue ice that remembers voices. Someone lived here once.",
+	},
 	-- ===== Ember Reach =====
 	obsidian_shelf = {
 		id = "obsidian_shelf",

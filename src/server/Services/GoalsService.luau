@@ -122,7 +122,7 @@ function GoalsService.Start(_self)
 		function(value)
 			return Guard.string(value, 24) and GoalsConfig.byId[value :: string] ~= nil
 		end,
-	}, { perSecond = 3, burst = 6 }, onClaim)
+	}, { perSecond = 5, burst = 14 }, onClaim)
 	task.spawn(function()
 		while true do
 			task.wait(CHECK_INTERVAL)

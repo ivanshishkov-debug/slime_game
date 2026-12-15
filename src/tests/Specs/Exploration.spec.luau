@@ -13,6 +13,7 @@ local Species = require(Config.Species)
 local Zones = require(Config.Zones)
 local VacuumSkins = require(Config.VacuumSkins)
 local Upgrades = require(Config.Upgrades)
+local BackpackSkins = require(Config.BackpackSkins)
 local Loot = require(ReplicatedStorage.Shared.Logic.Loot)
 local Capsule = require(ReplicatedStorage.Shared.Logic.Capsule)
 local Shop = require(ReplicatedStorage.Shared.Logic.Shop)
@@ -30,6 +31,9 @@ return function(t)
 		elseif reward.kind == "skin" then
 			local skin = VacuumSkins.byId[reward.id]
 			expect(skin ~= nil and skin.exclusive == true, `{where}: skin {reward.id} must exist and be exclusive`)
+		elseif reward.kind == "backpack" then
+			local pack = BackpackSkins.byId[reward.id]
+			expect(pack ~= nil and pack.cost == nil, `{where}: backpack {reward.id} must exist and not be for sale`)
 		elseif reward.kind == "relic" then
 			expect(Exploration.relics[reward.id] ~= nil, `{where}: unknown relic {reward.id}`)
 		else

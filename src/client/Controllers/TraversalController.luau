@@ -16,6 +16,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Tags = require(Shared:WaitForChild("Tags"))
 local Gameplay = require(Shared:WaitForChild("Config"):WaitForChild("Gameplay"))
 local Upgrades = require(Shared:WaitForChild("Config"):WaitForChild("Upgrades"))
+local ZoneAccess = require(Shared:WaitForChild("Logic"):WaitForChild("ZoneAccess"))
 
 local DataController = require(script.Parent.DataController)
 
@@ -28,6 +29,10 @@ local owned: { [string]: boolean } = {}
 local hasPufferPack = false
 
 local function ownsGate(gate: Instance): boolean
+	local zone = gate:GetAttribute("RequiresZone") -- врата за перерождение (Everwinter)
+	if type(zone) == "string" then
+		return ZoneAccess.allowed(DataController:Get(), zone)
+	end
 	local required = gate:GetAttribute("RequiresUpgrade")
 	if type(required) ~= "string" then
 		return false

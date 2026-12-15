@@ -28,6 +28,7 @@ local Tags = require(ReplicatedStorage.Shared.Tags)
 local Zones = require(ReplicatedStorage.Shared.Config.Zones)
 local Bosses = require(ReplicatedStorage.Shared.Config.Bosses)
 local WorldAreas = require(ReplicatedStorage.Shared.Config.WorldAreas)
+local Everwinter = require(script.Parent.Parent.Assets.Everwinter)
 
 export type PlotLayout = {
 	index: number,
@@ -97,6 +98,7 @@ local PLAYABLE = {
 	{ 380, 444, -GATE_HALF, GATE_HALF }, -- восточное ущелье к Ember Reach
 	{ FROST_MIN.X, FROST_MAX.X, FROST_MIN.Z, FROST_MAX.Z },
 	{ -480, -380, FROST_GATE_Z - GATE_HALF, FROST_GATE_Z + GATE_HALF }, -- западный перевал к Frostveil
+	{ -660, -632, -22, 52 }, -- северное ущелье из Frostveil к вратам Everwinter (дальше — WorldAreas.corridor)
 }
 -- Новые участки (PROMPT 03): свой прямоугольник и узкий проход к нему.
 for _, area in WorldAreas.list do
@@ -278,6 +280,9 @@ local function computeLayout()
 	table.insert(paths, { Vector3.new(-596, 0, FROST_GATE_Z), Vector3.new(-560, 0, 110) })
 	table.insert(paths, { Vector3.new(-596, 0, FROST_GATE_Z), Vector3.new(-690, 0, 130) })
 	table.insert(paths, { Vector3.new(-560, 0, 190), Vector3.new(-538, 0, 280) })
+	for _, segment in Everwinter.paths() do
+		table.insert(paths, segment)
+	end
 end
 
 local function pathDistance(point: Vector3): number
@@ -354,6 +359,7 @@ local function surface(x: number, z: number): (number, Enum.Material, boolean)
 	local point = Vector3.new(x, 0, z)
 	local gloom = z < -400
 	local ember = x > 404 and math.abs(z) < 300
+	local ever = x < -470 and z <= 0 and not gloom -- Everwinter (PROMPT 09)
 	local frost = x < -404 and z > 0 and z < 430
 	local inside = playableDistance(x, z)
 	local path = pathDistance(point)
@@ -362,7 +368,7 @@ local function surface(x: number, z: number): (number, Enum.Material, boolean)
 
 	if inside >= 0 then
 		local radius = math.sqrt(x * x + z * z)
-		local wild = if gloom or ember or frost then 1 else smooth((radius - FLAT_RADIUS) / 70)
+		local wild = if gloom or ember or frost or ever then 1 else smooth((radius - FLAT_RADIUS) / 70)
 		local rolling = math.clamp(noise(x, z, 150, 1.7) + 0.45, 0, 1) ^ 1.5 * 18 + noise(x, z, 45, 3.1) * 2.5
 		height = math.max(rolling, 0) * wild * pathFade
 		-- Предгорья у краёв (кроме троп).
@@ -383,6 +389,13 @@ local function surface(x: number, z: number): (number, Enum.Material, boolean)
 		height = -14 + (height + 14) * smooth(edge / 70)
 	end
 	height = math.min(height, MAX_HEIGHT)
+
+	if ever then
+		local h, material = Everwinter.surface(x, z, height, inside, path)
+		if h and material then
+			return h, material, false
+		end
+	end
 
 	-- ===== Новые участки (Config/WorldAreas) =====
 	local function inRectList(rect: { number }?): boolean
@@ -808,7 +821,7 @@ local function buildTerrain()
 end
 
 -- Пещеры (Config/WorldAreas.cave): туннель шарами по точкам, зал, ровный пол. Стены — камень своего биома.
-local CAVE_FLOOR: { [string]: Enum.Material } = { mossmeadow = M.Ground, gloomwood = M.Mud, ember = M.Slate }
+local CAVE_FLOOR: { [string]: Enum.Material } = { mossmeadow = M.Ground, gloomwood = M.Mud, ember = M.Slate, everwinter = M.Glacier }
 local function carveCaves()
 	local terrain = workspace.Terrain
 	for _, area in WorldAreas.list do
@@ -891,6 +904,21 @@ local function corridorGaps(axis: string, line: number): { { number } }
 				table.insert(gaps, { minX - 1, maxX + 1 })
 			elseif axis == "z" and line >= minX - 2 and line <= maxX + 2 then
 				table.insert(gaps, { minZ - 1, maxZ + 1 })
+			end
+		end
+		-- Входы в пещеры: туннель уходит за край зоны, и сплошная стена закрывала его (так был недоступен Mossy Grotto).
+		local cave = area.cave
+		if cave then
+			local points = table.clone(cave.path)
+			table.insert(points, cave.hall)
+			for i = 1, #points - 1 do
+				local a, b = points[i], points[i + 1]
+				local from, to = if axis == "x" then a.Z else a.X, if axis == "x" then b.Z else b.X
+				if (line - from) * (line - to) <= 0 and from ~= to then
+					local at = a:Lerp(b, (line - from) / (to - from))
+					local mid = if axis == "x" then at.X else at.Z
+					table.insert(gaps, { mid - cave.tunnelRadius - 1, mid + cave.tunnelRadius + 1 })
+				end
 			end
 		end
 	end
@@ -1513,8 +1541,7 @@ local function buildMeadow()
 	local cove = AREAS.sunset_cove.corridor :: { number }
 	wallAlongX(WORLD_HALF + 1, -WORLD_HALF, WORLD_HALF, { { cove[1] - 1, cove[2] + 1 } })
 	-- Западная стена — с проходом к перевалу Frostveil (PROMPT 05).
-	local southLen = FROST_GATE_Z - GATE_HALF + WORLD_HALF
-	wall(Vector3.new(-WORLD_HALF - 1, 100, -WORLD_HALF + southLen / 2), Vector3.new(2, 200, southLen))
+	wallAlongZ(-WORLD_HALF - 1, -WORLD_HALF, FROST_GATE_Z - GATE_HALF, corridorGaps("z", -WORLD_HALF - 1))
 	local northLen = WORLD_HALF - FROST_GATE_Z - GATE_HALF
 	wall(Vector3.new(-WORLD_HALF - 1, 100, WORLD_HALF - northLen / 2), Vector3.new(2, 200, northLen))
 	local side = (WORLD_HALF - GATE_HALF) / 2
@@ -1686,6 +1713,13 @@ local function gateway(at: Vector3, yaw: number, glow: Color3, theme: string)
 			local spot = frame * CFrame.new(side * (R - random:NextNumber(5, 8)), 0, random:NextNumber(-6, 10))
 			if theme == "gloom" then
 				glowMushroom(spot.Position)
+			elseif theme == "frost" then
+				-- Ледяные друзы вместо жерл с огнём.
+				local ground = onGround(spot.Position)
+				for _ = 1, 3 do
+					local h = random:NextNumber(1.6, 4)
+					deco({ Name = "GateIce", Size = Vector3.new(h * 0.3, h, h * 0.3), CFrame = CFrame.new(ground + Vector3.new(random:NextNumber(-1, 1), h * 0.35, random:NextNumber(-1, 1))) * CFrame.Angles(random:NextNumber(-0.35, 0.35), random:NextNumber(0, 3), random:NextNumber(-0.35, 0.35)), Color = glow, Material = M.Glass, Transparency = 0.2 }).CastShadow = false
+				end
 			else
 				emberVent(spot.Position)
 			end
@@ -1693,7 +1727,7 @@ local function gateway(at: Vector3, yaw: number, glow: Color3, theme: string)
 		local bushAt = frame * CFrame.new(side * (R - 7), 0, random:NextNumber(14, 22))
 		if theme == "gloom" then
 			placeAsset("Bush", bushAt.Position, 1.3, "none", GLOOM_HUE)
-		else
+		elseif theme ~= "frost" then
 			placeAsset("DryBush", bushAt.Position, 1.6, "none")
 		end
 	end
@@ -1931,7 +1965,7 @@ local function buildFrostveil()
 	local center = (FROST_MIN + FROST_MAX) / 2
 	local width = FROST_MAX.X - FROST_MIN.X
 	local depth = FROST_MAX.Z - FROST_MIN.Z
-	wall(Vector3.new(center.X, 100, FROST_MIN.Z - 1), Vector3.new(width, 200, 2))
+	wallAlongX(FROST_MIN.Z - 1, FROST_MIN.X, FROST_MAX.X, { { -661, -631 } }) -- проём к Everwinter
 	wall(Vector3.new(center.X, 100, FROST_MAX.Z + 1), Vector3.new(width, 200, 2))
 	wall(Vector3.new(FROST_MIN.X - 1, 100, center.Z), Vector3.new(2, 200, depth))
 	-- Восточная стенка долины — с проходом перевала.
@@ -2080,6 +2114,65 @@ local function buildFrostveil()
 	scatter(FROST_MIN.X + margin, FROST_MAX.X - margin, FROST_MIN.Z + margin, FROST_MAX.Z - margin, 18, function(position)
 		iceSpire(onGround(position), random:NextNumber(2, 4), random:NextNumber(0.8, 1.4), 0.5)
 	end, busy)
+end
+
+-- Everwinter (PROMPT 09): стены, врата за перерождение, камни-порталы, декор (Assets/Everwinter).
+local waystones: { [string]: Vector3 } = {}
+local function waystone(id: string, position: Vector3, yaw: number)
+	local base = onGround(position)
+	local frame = CFrame.new(base) * CFrame.Angles(0, yaw, 0)
+	local glow = Color3.fromHex("8FF3FF")
+	cylinder("WaystoneStep", base - Vector3.new(0, 0.4, 0), 0.9, 11, Color3.fromHex("6D74A6"), M.Slate, world)
+	local stone = part({ Name = `Waystone_{id}`, Size = Vector3.new(4.4, 9, 1.8), CFrame = frame * CFrame.new(0, 4.6, 0) * CFrame.Angles(math.rad(-3), 0, math.rad(2)), Color = Color3.fromHex("4A4E7E"), Material = M.Slate }, world)
+	for i, row in { 6.6, 5.2, 3.8, 2.4 } do
+		deco({ Name = "WaystoneRune", Size = Vector3.new(if i % 2 == 0 then 1.1 else 2.2, 0.28, 0.2), CFrame = frame * CFrame.new((i % 3 - 1) * 0.5, row, 0.98) * CFrame.Angles(0, 0, math.rad(i * 37)), Color = glow, Material = M.Neon })
+	end
+	for i = 1, 6 do
+		local a = i / 6 * math.pi * 2
+		local ice = deco({ Name = "GateIce", Size = Vector3.new(0.8, 2.6, 0.8), CFrame = CFrame.new(base + Vector3.new(math.cos(a) * 4.6, 0.9, math.sin(a) * 4.6)) * CFrame.Angles(math.sin(a) * 0.4, 0, -math.cos(a) * 0.4), Color = glow, Material = M.Glass, Transparency = 0.2 })
+		ice.CastShadow = false
+	end
+	local l = Instance.new("PointLight")
+	l.Color = glow
+	l.Range = 20
+	l.Brightness = 1.2
+	l.Parent = stone
+	stone:SetAttribute("Waystone", id)
+	waystones[id] = (frame * CFrame.new(0, 0, 8)).Position
+end
+
+local function buildEverwinter()
+	local rect = AREAS.everwinter_vale.rect :: { number }
+	local corridor = AREAS.everwinter_vale.corridor :: { number }
+	local glow = Color3.fromHex("8FF3FF")
+	wallAlongX(rect[4] + 1, rect[1], rect[2], corridorGaps("x", rect[4] + 1))
+	wallAlongX(rect[3] - 1, rect[1], rect[2], {})
+	wallAlongZ(rect[1] - 1, rect[3], rect[4], {})
+	wallAlongZ(rect[2] + 1, rect[3], rect[4], corridorGaps("z", rect[2] + 1))
+	for _, x in { corridor[1] - 1, corridor[2] + 1 } do
+		wall(Vector3.new(x, 100, -14), Vector3.new(2, 200, 112)) -- стенки ущелья
+	end
+	zoneVolume("everwinter", Vector3.new((rect[1] + rect[2]) / 2, 0, (rect[3] + rect[4]) / 2), rect[2] - rect[1] - 16, rect[4] - rect[3] - 16)
+
+	local at = Everwinter.GATE
+	local gate = part({ Name = "EverwinterGate", Size = Vector3.new(GATE_HALF * 2, 24, 2), Position = at + Vector3.new(0, 10, 0), Color = glow, Material = M.ForceField, Transparency = 0.2 }, world)
+	gate:SetAttribute("RequiresZone", "everwinter")
+	CollectionService:AddTag(gate, Tags.GATE)
+	gateway(at, 0, glow, "frost")
+	sign("Everwinter — opens after a Rebirth", at + Vector3.new(24, 0, 34), world)
+	sign("To Everwinter", Vector3.new(-622, 0, 112), world)
+
+	waystone("hub", Vector3.new(34, 0, 30), math.rad(-132))
+	waystone("everwinter", Everwinter.ARRIVAL + Vector3.new(20, 0, -14), math.rad(-60))
+
+	Everwinter.build({
+		world = world, decor = decor, random = random, part = part, deco = deco, blob = blob, cylinder = cylinder, light = light,
+		onGround = onGround, scatter = scatter, pathDistance = pathDistance, playableDistance = playableDistance,
+		roomForTree = roomForTree, sign = sign,
+		caveFloor = function(id: string): number
+			return MapService:CaveFloor(id) or 0
+		end,
+	})
 end
 
 local function buildGloomHabitats()
@@ -2695,6 +2788,7 @@ function MapService.Init(_self)
 	buildGloomwood()
 	buildEmber()
 	buildFrostveil()
+	buildEverwinter()
 	buildGloomHabitats()
 	buildEmberHabitats()
 	buildExpansion()
@@ -2728,6 +2822,11 @@ function MapService.CaveFloor(_self, areaId: string): number?
 	end
 	local cave = area.cave :: WorldAreas.Cave
 	return cave.hall.Y - cave.hallRadius * 0.45
+end
+
+-- Камни-порталы: где встаёт прибывший ("hub" | "everwinter"). Сам камень — деталь World.Waystone_<id>.
+function MapService.GetWaystone(_self, id: string): Vector3?
+	return waystones[id]
 end
 
 function MapService.GetHub(_self): Hub

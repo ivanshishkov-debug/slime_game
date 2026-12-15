@@ -20,6 +20,7 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared:WaitForChild("Net"))
 local Tags = require(Shared:WaitForChild("Tags"))
+local Sounds = require(Shared:WaitForChild("Config"):WaitForChild("Sounds"))
 local Bosses = require(Shared:WaitForChild("Config"):WaitForChild("Bosses"))
 
 local UI = script.Parent.Parent:WaitForChild("UI")
@@ -49,6 +50,7 @@ local barShield: TextLabel
 local activeBoss: string? = nil
 local fxFolder: Folder
 local shakeUntil, shakePower = 0, 0
+local bossPhase: number? = nil
 
 -- ===== Метки атак =====
 
@@ -172,6 +174,159 @@ local function puff(at: Vector3, color: Color3, count: number, size: number)
 	e:Emit(math.max(1, math.floor(count * ClientSettings.particleScale())))
 	task.delay(1.5, function()
 		holder:Destroy()
+	end)
+end
+
+-- Вспышка света, осколки и след на земле: удар босса меняет арену хотя бы на несколько секунд.
+local function impact(at: Vector3, radius: number, color: Color3)
+	local low = ClientSettings.graphicsLevel() == "Low"
+	local ground = at + Vector3.new(0, 0.12, 0)
+	local mark = disc(at, radius * 0.92, color:Lerp(Color3.new(0, 0, 0), 0.55), 0.45)
+	mark.Name = "Scorch"
+	mark.Material = Enum.Material.SmoothPlastic
+	mark.Size = Vector3.new(0.08, radius * 1.84, radius * 1.84)
+	mark.CFrame = CFrame.new(ground) * CFrame.Angles(0, 0, math.rad(90))
+	TweenService:Create(mark, TweenInfo.new(3.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 1 }):Play()
+	local parts = { mark }
+	local function bit(size: Vector3, cf: CFrame, tint: Color3, material: Enum.Material): Part
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Size = size
+		p.CFrame = cf
+		p.Color = tint
+		p.Material = material
+		p.Parent = fxFolder
+		table.insert(parts, p)
+		return p
+	end
+	-- Трещины от центра.
+	for i = 1, if low then 3 else 7 do
+		local a = i / 7 * math.pi * 2 + math.random() * 0.6
+		local length = radius * (0.5 + math.random() * 0.45)
+		local crack = bit(Vector3.new(0.28, 0.06, length), CFrame.new(ground + Vector3.new(0, 0.05, 0)) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -length / 2), color, Enum.Material.Neon)
+		TweenService:Create(crack, TweenInfo.new(1.6), { Transparency = 1, Size = Vector3.new(0.05, 0.06, length) }):Play()
+	end
+	-- Ударная волна низким кольцом.
+	local wave = disc(ground, radius * 0.4, color, 0.35)
+	TweenService:Create(wave, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(0.1, radius * 2.5, radius * 2.5), Transparency = 1 }):Play()
+	table.insert(parts, wave)
+	-- Комья летят и падают.
+	if not low and ClientSettings.particleScale() > 0 then
+		for _ = 1, 7 do
+			local a = math.random() * math.pi * 2
+			local size = 0.5 + math.random() * 0.9
+			local from = ground + Vector3.new(math.cos(a), 0, math.sin(a)) * radius * 0.5
+			local chunk = bit(Vector3.one * size, CFrame.new(from), color:Lerp(Color3.fromHex("8C8378"), 0.6), Enum.Material.SmoothPlastic)
+			local reach = radius * (0.6 + math.random() * 0.7)
+			local height = 4 + math.random() * 5
+			local started = os.clock()
+			local connection: RBXScriptConnection
+			connection = RunService.Heartbeat:Connect(function()
+				local k = (os.clock() - started) / 0.8
+				if k >= 1 or chunk.Parent == nil then
+					connection:Disconnect()
+					chunk:Destroy()
+					return
+				end
+				chunk.CFrame = CFrame.new(from + Vector3.new(math.cos(a) * reach * k, 4 * height * k * (1 - k), math.sin(a) * reach * k)) * CFrame.Angles(k * 9, k * 7, 0)
+			end)
+		end
+	end
+	local holder = bit(Vector3.one, CFrame.new(at + Vector3.new(0, 3, 0)), color, Enum.Material.SmoothPlastic)
+	holder.Transparency = 1
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = math.min(radius * 2.4, 40)
+	light.Brightness = 4
+	light.Shadows = false
+	light.Parent = holder
+	TweenService:Create(light, TweenInfo.new(0.5), { Brightness = 0 }):Play()
+	task.delay(3.6, function()
+		for _, p in parts do
+			p:Destroy()
+		end
+	end)
+end
+
+-- Лучи-трещины Hoarhorn: ледяные шипы вырастают от центра к краю.
+local function spokes(center: Vector3, angles: { number }, length: number, width: number, color: Color3)
+	AudioManager.play("ice_crack")
+	for _, angle in angles do
+		local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local count = math.floor(length / 5)
+		for i = 1, count do
+			task.delay(i * 0.018, function()
+				local h = 3 + math.random() * 4
+				local shard = Instance.new("Part")
+				shard.Anchored = true
+				shard.CanCollide = false
+				shard.CanQuery = false
+				shard.CanTouch = false
+				shard.CastShadow = false
+				shard.Material = Enum.Material.Glass
+				shard.Transparency = 0.15
+				shard.Color = color:Lerp(Color3.new(1, 1, 1), math.random() * 0.5)
+				shard.Size = Vector3.new(width * 0.28, h, width * 0.28)
+				local base = center + dir * (i * 5 - 1) + Vector3.new(0, -h / 2, 0)
+				local tilt = CFrame.Angles((math.random() - 0.5) * 0.7, math.random() * 3, (math.random() - 0.5) * 0.7)
+				shard.CFrame = CFrame.new(base) * tilt
+				shard.Parent = fxFolder
+				TweenService:Create(shard, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { CFrame = CFrame.new(base + Vector3.new(0, h * 0.86, 0)) * tilt }):Play()
+				task.delay(0.5 + math.random() * 0.25, function()
+					TweenService:Create(shard, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { CFrame = CFrame.new(base) * tilt, Transparency = 1 }):Play()
+					task.delay(0.4, function()
+						shard:Destroy()
+					end)
+				end)
+			end)
+		end
+	end
+end
+
+-- Вращающийся луч: низкая стена света, её перепрыгивают.
+local function sweepBeam(center: Vector3, start: number, turns: number, seconds: number, length: number, color: Color3)
+	AudioManager.play("ice_beam")
+	local pieces: { Part } = {}
+	for i, look in { { 1.5, 0.9, 0.1 }, { 0.6, 1.5, 0 } } do
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Material = Enum.Material.Neon
+		p.Color = if i == 1 then color else Color3.new(1, 1, 1)
+		p.Transparency = if i == 1 then 0.35 else 0.1
+		p.Size = Vector3.new(look[1], look[2], length)
+		p.Parent = fxFolder
+		pieces[i] = p
+	end
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = 22
+	light.Brightness = 2
+	light.Parent = pieces[1]
+	local started = os.clock()
+	local connection: RBXScriptConnection
+	connection = RunService.RenderStepped:Connect(function()
+		local k = (os.clock() - started) / seconds
+		if k >= 1 then
+			connection:Disconnect()
+			for _, p in pieces do
+				p:Destroy()
+			end
+			return
+		end
+		local angle = start + turns * math.pi * 2 * k
+		local dir = Vector3.new(math.cos(angle), 0, math.sin(angle))
+		local at = center + Vector3.new(0, 1.1 + math.sin(os.clock() * 30) * 0.08, 0)
+		for _, p in pieces do
+			p.CFrame = CFrame.lookAt(at + dir * length / 2, at + dir * length)
+		end
 	end)
 end
 
@@ -369,8 +524,10 @@ local function onCombatEvent(kind: string, ...: any)
 		barPhase.Text = ""
 		bar.Visible = true
 		Theme.pop(bar, 0.85)
+		bossPhase = nil
+		AudioManager.setIntensity(1)
 		if player:GetAttribute("InCombat") ~= true then
-			AudioManager.pushMusic("boss")
+			AudioManager.pushMusic(if Sounds.music[`boss_{args[1]}`] then `boss_{args[1]}` else "boss")
 		end
 		player:SetAttribute("InCombat", true)
 		AudioManager.sting("boss_intro")
@@ -391,6 +548,13 @@ local function onCombatEvent(kind: string, ...: any)
 			barValue.Text = `{math.ceil(hp)} / {math.ceil(maxHp)}`
 			local def = Bosses.byId[activeBoss :: string]
 			if def and type(phase) == "number" then
+				if bossPhase ~= nil and phase > bossPhase then
+					-- Новая фаза: акцент и более напряжённая музыка до конца боя.
+					AudioManager.sting("boss_phase")
+					AudioManager.setIntensity(1 + (phase - 1) * 0.06)
+					Theme.pop(bar, 1.12)
+				end
+				bossPhase = phase
 				barPhase.Text = `PHASE {phase} / {#def.phases}`
 			end
 		end
@@ -401,7 +565,9 @@ local function onCombatEvent(kind: string, ...: any)
 			activeBoss = nil
 			bar.Visible = false
 			player:SetAttribute("InCombat", false)
+			AudioManager.setIntensity(1)
 			AudioManager.popMusic("boss")
+			AudioManager.popMusic(`boss_{args[1]}`)
 			if args[2] == "left" then
 				HudController:Toast("info", "You left the fight. The guardian will rest if nobody stays.")
 			elseif args[2] == "reset" then
@@ -518,7 +684,13 @@ local function onFx(kind: string, ...: any)
 		elseif shape == "line" then
 			lineTelegraph(a, b.to, b.width, duration, color)
 		end
+	elseif kind == "spokes" then
+		spokes(args[1], args[2], args[3], args[4], args[5])
+		shake(0.45, 0.35)
+	elseif kind == "sweep" then
+		sweepBeam(args[1], args[2], args[3], args[4], args[5], args[6])
 	elseif kind == "slam" then
+		impact(args[1], args[2], args[3])
 		puff(args[1], Color3.fromHex("C9BBA8"), 24, 3)
 		AudioManager.play("boss_slam")
 		local character = player.Character
@@ -528,6 +700,7 @@ local function onFx(kind: string, ...: any)
 		end
 	elseif kind == "drop" then
 		puff(args[1], args[3], 12, 2)
+		impact(args[1], args[2], args[3])
 	elseif kind == "shatter" then
 		puff(args[1], args[2], 20, 1.5)
 		AudioManager.play("chest_rare")

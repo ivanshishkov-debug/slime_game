@@ -41,6 +41,7 @@ local BINDINGS: { [string]: Binding } = {
 	Attack = { inputs = { Enum.KeyCode.F, Enum.KeyCode.ButtonX } },
 	-- Бой с боссом (BossFightController): рывок-уворот и бросок подобранного снаряда обратно в босса.
 	Dash = { inputs = { Enum.KeyCode.Q, Enum.KeyCode.ButtonB } },
+	Talk = { inputs = { Enum.KeyCode.T, Enum.KeyCode.DPadDown } }, -- следующая реплика гида
 	Throw = { inputs = { Enum.KeyCode.E, Enum.KeyCode.DPadUp } },
 }
 
