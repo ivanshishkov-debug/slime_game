@@ -169,4 +169,12 @@ return function(t)
 			t.check(`cave {area.id} is not walled off`, not blocked)
 		end
 	end
+
+	-- Вход в Echo Cavern не засыпан: склон у стены был выше потолка туннеля.
+	local Everwinter = require(ServerScriptService.Server.Assets.Everwinter) :: any
+	local highest = 0
+	for x = -546, -510, 4 do
+		highest = math.max(highest, Everwinter.surface(x, -190, 22, 10, 20) or 99)
+	end
+	t.check("echo_cavern mouth is open", highest <= 5, tostring(highest))
 end

@@ -258,10 +258,15 @@ local function renderSkinDetail(data: any)
 end
 
 -- Рюкзаки: превью с примером слаймов внутри, покупка за Sparks, «снять» возвращает Explorer Pack.
-local function backpackPreview(id: string): Model
+local function backpackPreview(id: string, big: boolean?): Model
 	local model = BackpackModels.demo(id)
-	-- Рюкзак «смотрит» наружу (+Z), а просмотр показывает −Z.
-	model:PivotTo(model:GetPivot() * CFrame.Angles(0, math.pi, 0))
+	if big then
+		return model -- большой просмотр смотрит со стороны +Z, туда же смотрит и рюкзак
+	end
+	-- Миниатюра показывает −Z: разворачиваем саму точку опоры.
+	local rig = model.PrimaryPart :: BasePart
+	rig.PivotOffset = CFrame.Angles(0, math.pi, 0)
+	model:PivotTo(CFrame.identity)
 	return model
 end
 
@@ -270,7 +275,7 @@ local function renderBackpackDetail(data: any)
 	local owned = data.backpacks.owned[def.id] == true
 	local equipped = data.backpacks.equipped == def.id
 	preview:setSilhouette(false)
-	preview:setModel(backpackPreview(def.id), def.rarity)
+	preview:setModel(backpackPreview(def.id, true), def.rarity)
 	detailPanel(def.displayName, def.rarity, def.theme)
 	Theme.label(detail, "Looks only: bag size stays the same. Your newest Mellows ride inside.", 13, {
 		Position = UDim2.new(0, 0, 0.52, 78),
@@ -503,6 +508,21 @@ end
 
 function CollectionController.Start(_self)
 	build()
+	-- Studio: открыть вкладку без мыши (dev-команда «collectionui Backpacks orrery»).
+	if game:GetService("RunService"):IsStudio() then
+		Players.LocalPlayer:GetAttributeChangedSignal("DevOpenCollection"):Connect(function()
+			local value = Players.LocalPlayer:GetAttribute("DevOpenCollection")
+			local tab, id = string.match(if type(value) == "string" then value else "", "^(%a*)%s*(%S*)$")
+			if id and BackpackSkins.byId[id] then
+				selectedBackpack = id
+			end
+			if tab and tab ~= "" then
+				CollectionController:Open(tab)
+			else
+				CollectionController:Close()
+			end
+		end)
+	end
 	for _, key in { "vacuums", "skins", "backpacks", "sparks", "unlockedZones" } do
 		DataController:Observe(key, function()
 			render()

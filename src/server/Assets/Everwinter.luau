@@ -33,6 +33,8 @@ local GIANT = Vector3.new(-748, 0, -150)
 local GARDEN = Vector3.new(-556, 0, -248)
 local PINES = Vector3.new(-572, 0, -132)
 local SKYWATCH_TOP = 24
+-- Ложбина к Echo Cavern: склон у восточной стены поднимается до 15 studs и закапывал вход в пещеру.
+local MOUTH_FROM, MOUTH_TO, MOUTH_FLOOR = -560, -506, 3
 
 Everwinter.GATE = Vector3.new(-646, 0, -10)
 Everwinter.ARRIVAL = Vector3.new(-646, 0, -92) -- камень-портал и точка прибытия
@@ -52,6 +54,7 @@ function Everwinter.paths(): { { Vector3 } }
 		{ v(-722, -152), v(-716, -236) },
 		{ v(-716, -236), v(-690, -306) },
 		{ v(-590, -262), v(-574, -318) },
+		{ v(-594, -192), v(-514, -190) }, -- к Echo Cavern
 	}
 end
 
@@ -67,6 +70,15 @@ end
 function Everwinter.surface(x: number, z: number, height: number, inside: number, path: number): (number?, Enum.Material?)
 	if x > -470 or z > 0 or z <= -400 then
 		return nil, nil
+	end
+	if x > MOUTH_FROM - 14 and x < MOUTH_TO then
+		local along = smooth((x - (MOUTH_FROM - 14)) / 24)
+		local across = smooth((math.abs(z + 190) - 6) / 12)
+		local open = along * (1 - across)
+		if open > 0.02 then
+			local base = if inside < 0 then height else height * 0.7
+			return base * (1 - open) + MOUTH_FLOOR * open, if path < 4.5 then M.Rock else M.Snow
+		end
 	end
 	if inside < 0 then
 		-- Хребты: тёмный индиговый камень, снег на вершинах.
@@ -414,7 +426,7 @@ function Everwinter.build(kit: Kit)
 				local at = c + Vector3.new(math.cos(a) * 9, -0.3, math.sin(a) * 9)
 				local p = mesh("icecluster", at, random:NextNumber(3, 6), turn(), any(ICE), M.Glass, 0.15)
 				local heart = kit.deco({ Name = "IceHeart", Size = Vector3.one * 0.8, CFrame = p.CFrame, Color = p.Color, Material = M.Neon })
-				kit.light(heart, p.Color, 16, 1.2)
+				kit.light(heart, p.Color, 11, 0.45) -- восемь ярких ламп выбеливали лёд пещеры
 			end
 		end
 		kit.deco({ Name = "Bedroll", Size = Vector3.new(2.4, 0.5, 5), CFrame = CFrame.new(c + Vector3.new(2, 0.25, 4)) * CFrame.Angles(0, rad(70), 0), Color = hex("B5533F"), Material = M.Fabric })
@@ -423,7 +435,7 @@ function Everwinter.build(kit: Kit)
 			kit.blob("CampStone", c + Vector3.new(-1 + math.cos(a) * 1.3, 0.2, math.sin(a) * 1.3), Vector3.one * 0.9, hex("6D74A6"), M.Slate)
 		end
 		local ember = kit.blob("OldEmber", c + Vector3.new(-1, 0.3, 0), Vector3.new(1.4, 0.7, 1.4), hex("7DF3FF"), M.Neon)
-		kit.light(ember, hex("7DF3FF"), 18, 1.2)
+		kit.light(ember, hex("7DF3FF"), 16, 0.8)
 		for i = 0, 3 do
 			local at = c + Vector3.new(5 - i * 2.2, 4, -8.4)
 			kit.deco({ Name = "WallSlime", Size = Vector3.new(1.6, 1.2, 0.1), CFrame = CFrame.new(at), Color = any(BUDS), Material = M.Neon, Transparency = 0.3 })

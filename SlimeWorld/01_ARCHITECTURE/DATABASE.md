@@ -73,3 +73,9 @@ export type CorralData = {
 
 ## Хранилище Studio
 Studio пишет в `PlayerData_v1_studio`. При первом входе профиль копируется из `PlayerData_v1` только чтением, дальше они независимы. Живой прогресс из Studio не меняется. Команды: `profile fresh` (новичок) и `profile live` (снова копия), действуют со следующего Play. [[ADR-011-studio-store]]
+
+## v8 (PROMPT 09, 2026-12-16)
+- `backpacks = { owned, equipped }`, у всех есть `explorer`. Перерождение сохраняет.
+- `tutorial`: текущий шаг, пройден ли тур, выдана ли награда. Игрокам со старым прогрессом миграция ставит «пройден». Перерождение сохраняет.
+- `unlockedZones.everwinter` открывается при первом Rebirth. У тех, кто уже перерождался, доступ даёт миграция.
+- `profile live` в Studio теперь прогоняет копию через Reconcile, Migrate, Sanitize.

@@ -55,3 +55,9 @@
 Исходники: `art/store/store_sheet_white.png` (до вырезки), `art/store/burst_raw.png`.
 | `art/store/shop_sheet.png` | 130911836597064 | 16 иконок разделов магазина 4×4 (вкладки, капсула, перерождение, закрытый скин, загон, категории, буст) |
 Исходники: `art/store/shop_sheet_white.png` (от Figma), `art/store/shop_sheet_keyed.png` (фон вырезан, до выравнивания).
+
+## PROMPT 09
+| Файл | Asset ID | Что |
+|---|---|---|
+| `art/icons/atlas3.*` | 85958525866787 | 11 иконок: предметы Everwinter, Auto-Collector, Backpacks, Button |
+| `art/blender/world_models.fbx` | 91299491363541 | 19 мешей, ID каждого в `Visual/MeshLibrary` |

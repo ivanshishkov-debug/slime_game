@@ -939,7 +939,7 @@ local function build()
 		local info = TweenInfo.new(if animate then 0.18 else 0, Enum.EasingStyle.Back)
 		TweenService:Create(knob, info, { Position = if on then UDim2.new(1, -21, 0.5, 0) else UDim2.new(0, 3, 0.5, 0) }):Play()
 		TweenService:Create(trackOn, TweenInfo.new(if animate then 0.18 else 0), { BackgroundColor3 = if on then C.green else C.slot }):Play()
-		autoCaption.Text = if on then "AUTO ON" else "AUTO"
+		autoCaption.Text = "AUTO" -- состояние видно по цвету и ползунку
 		autoCaption.TextColor3 = if on then Theme.deep(C.green) else C.muted
 		if animate then
 			Theme.pop(trackOn, 1.12)

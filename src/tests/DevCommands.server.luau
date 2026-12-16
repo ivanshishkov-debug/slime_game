@@ -402,7 +402,7 @@ local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 			params.FilterDescendantsInstances = { workspace.Terrain }
 			params.IgnoreWater = true
 			local out = {}
-			for _, id in { "bramble_hollow", "whisperbog", "matriarch_hollow", "obsidian_shelf", "kiln_crown", "sunset_cove", "windy_bluffs", "mossy_grotto", "root_den", "lava_tube" } do
+			for _, id in { "bramble_hollow", "whisperbog", "matriarch_hollow", "obsidian_shelf", "kiln_crown", "sunset_cove", "windy_bluffs", "mossy_grotto", "root_den", "lava_tube", "everwinter_vale", "winter_throne", "echo_cavern" } do
 				local area: any = WorldAreas.byId[id]
 				local c = area.center
 				local hit = workspace:Raycast(Vector3.new(c.X, 250, c.Z), Vector3.new(0, -500, 0), params)
@@ -417,6 +417,84 @@ local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 				g.CanCollide = true
 			end
 			print(`[PathAudit] {table.concat(out, " ")}`)
+		end)
+		return true
+	end,
+	-- thawcheck — растопить три вмёрзшие находки Everwinter через Drain; затем то же без перерождения (должен быть отказ).
+	thawcheck = function(player)
+		task.spawn(function()
+			local rebirths = DataService:Get(player).rebirths
+			local function setAccess(n: number)
+				DataService:Update(player, { "rebirths" }, function()
+					return n
+				end)
+				DataService:Update(player, { "unlockedZones", "everwinter" }, function()
+					return if n >= 1 then true else nil
+				end)
+			end
+			local function melt(limit: number): string
+				for _, part in workspace.FrozenFinds:GetChildren() do
+					local kind = part:GetAttribute("Thaw")
+					local at = part.Position
+					local id = part:GetAttribute("CombatTarget")
+					local before = ItemService:Count() + CreatureService:Count()
+					local t0 = os.clock()
+					while part.Parent and os.clock() - t0 < limit do
+						if player.Character then
+							player.Character:PivotTo(CFrame.lookAt(at + Vector3.new(8, 3, 0), at))
+						end
+						CombatService:StartDrain(player, id)
+						task.wait(0.4)
+					end
+					local after = ItemService:Count() + CreatureService:Count()
+					CombatService:StartDrain(player, nil)
+					return `{kind} melted={part.Parent == nil} in {string.format("%.1f", os.clock() - t0)}s spawned={after - before}`
+				end
+				return "no finds"
+			end
+			setAccess(1)
+			task.wait(0.6)
+			for _ = 1, 3 do
+				print(`[ThawCheck] open: {melt(10)}`)
+			end
+			setAccess(0)
+			print(`[ThawCheck] locked: {melt(5)} (want melted=false)`)
+			setAccess(rebirths)
+			print(`[ThawCheck] done, rebirths={DataService:Get(player).rebirths}`)
+		end)
+		return true
+	end,
+	-- caveprobe <id> — профиль туннеля пещеры: высота пола/потолка, препятствия и путь из зала до каждой точки.
+	caveprobe = function(_player, arg)
+		task.spawn(function()
+			local area: any = WorldAreas.byId[arg or ""]
+			if area == nil or area.cave == nil then
+				return
+			end
+			local PFS = game:GetService("PathfindingService")
+			local points = table.clone(area.cave.path)
+			table.insert(points, 1, points[1] + (points[1] - points[2]).Unit * 14)
+			table.insert(points, area.cave.hall)
+			local hall = area.cave.hall - Vector3.new(0, area.cave.hallRadius * 0.45 - 2, 0)
+			for i = 1, #points - 1 do
+				for s = 0, 3 do
+					local p = points[i]:Lerp(points[i + 1], s / 4)
+					local down = workspace:Raycast(p + Vector3.new(0, 2, 0), Vector3.new(0, -60, 0))
+					local up = workspace:Raycast(p, Vector3.new(0, 60, 0))
+					local blockers = {}
+					for _, other in workspace:GetPartBoundsInRadius(p, 3) do
+						if other.CanCollide and not other:IsA("Terrain") then
+							table.insert(blockers, other.Name)
+						end
+					end
+					local path = PFS:CreatePath({ AgentRadius = 2, AgentHeight = 5, AgentCanJump = true })
+					local goal = if down then down.Position + Vector3.new(0, 2, 0) else p
+					pcall(function()
+						path:ComputeAsync(hall, goal)
+					end)
+					print(`[CaveProbe] ({math.floor(p.X)},{math.floor(p.Z)}) floor={if down then math.floor(down.Position.Y * 10) / 10 else "-"} {if down then down.Instance.Name else ""} ceil={if up then math.floor(up.Position.Y * 10) / 10 else "-"} path={path.Status.Name} {table.concat(blockers, ",")}`)
+				end
+			end
 		end)
 		return true
 	end,
@@ -701,6 +779,11 @@ local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 			return if (tonumber(arg) or 1) >= 1 then true else nil
 		end)
 	end,
+	-- collectionui Backpacks [id] — окно коллекции; без аргумента закрыть.
+	collectionui = function(player, arg)
+		player:SetAttribute("DevOpenCollection", arg or "")
+		return true
+	end,
 	-- event <star|flock|fish> — мелкое событие мира прямо сейчас.
 	event = function(player, arg)
 		player:SetAttribute("DevEvent", `{arg or ""}:{os.clock()}`)
@@ -884,10 +967,10 @@ workspace:GetAttributeChangedSignal("DevCommand"):Connect(function()
 	print(`[Dev] {raw} -> {command(player :: any, arg)}`)
 end)
 
--- Автозапуск для проверок: в Edit-режиме workspace:SetAttribute("DevAutorun", "sparks 30000;gate;rebirth"),
--- затем Play — команды выполнятся по очереди после входа первого игрока (атрибут потом убрать).
+-- Автозапуск для проверок: строка команд в src/tests/AutorunScript.luau (приходит через Rojo), затем Play —
+-- команды выполнятся по очереди после входа первого игрока. После проверки строку оставить пустой.
 task.spawn(function()
-	local script = workspace:GetAttribute("DevAutorun")
+	local script = require(ServerScriptService.Tests.AutorunScript) :: any
 	if type(script) ~= "string" or script == "" then
 		return
 	end

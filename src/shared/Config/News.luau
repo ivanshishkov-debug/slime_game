@@ -17,6 +17,15 @@ export type NewsItem = {
 
 local News: { NewsItem } = {
 	{
+		id = 7,
+		date = "2026-12-16",
+		category = "Update",
+		title = "Everwinter: a valley that opens after a Rebirth",
+		summary = "Six new Mellows, Hoarhorn, eleven backpacks and a guide named Button.",
+		body = "Rebirth once and the frozen gate in Frostveil lets you through. The sun never comes up in Everwinter. Walk across Starglass Lake, look for the cave in the eastern wall, and hold Drain on a block of ice to free whatever sleeps inside.\n\nHoarhorn waits on the Winter Throne. He hides in the snow, and only one mound is breathing.\n\nYour Mellows now ride in a backpack everyone can see: a picnic basket, a fishbowl, a snail shell... Find them in Collection, Backpacks. Looks only, the bag size stays the same.\n\nNew here? Button will show you around. You can replay the tour from Settings.",
+		banner = { kind = "creature", id = "frostfawn" },
+	},
+	{
 		id = 6,
 		date = "2026-12-16",
 		category = "Update",

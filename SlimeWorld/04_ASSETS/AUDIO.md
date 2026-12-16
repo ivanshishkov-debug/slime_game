@@ -74,3 +74,10 @@ ui_hover — пока встроенный щелчок, тихо. Музыку 
 - Отдельный звук «special» для каждого Mythic.
 
 Известное предупреждение в Output — `rbxassetid://4282172813 not approved`: это старый звук места, не из этой системы.
+
+## PROMPT 09: боссы, Button, Everwinter
+- `AudioManager.setIntensity` ускоряет и усиливает музыку боя с каждой фазой босса. На смене фазы звучит `boss_phase`.
+- Боссы: `boss_roar`, `boss_windup`, `boss_strike`, `boss_taunt`, `boss_dazed`, `boss_down`, `boss_mumble`, `boss_step`. Высота зависит от босса.
+- Button: `guide_talk`, `guide_pop`, `guide_cheer`.
+- Мир: `whale_song` и звуки живого мира. Everwinter: своя подложка и плейлист из двух спокойных треков.
+- Новых файлов нет, всё из прежних ID. На слух никто не проверял. Источники: [[AUDIO_ASSET_PIPELINE]].

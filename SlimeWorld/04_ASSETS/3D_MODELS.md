@@ -47,3 +47,11 @@ centered pivot at bottom, single mesh, game-ready.
 | flame | 130819496177131 | Flame, TailFlame |
 | leaf | 120002287474998 | Ear |
 | clover | 95799486596855 | Leaf |
+
+## PROMPT 09: 19 мешей мира
+Исходник `art/blender/world_models.py`, превью `art/blender/world_preview.png`, модель 91299491363541. ID и пропорции: `Visual/MeshLibrary`.
+antler, mitten, star, hat, snail, shroom, basket, satchel, flap, geode, cage, pine, pinesnow, frosttree, fern, icearch, icecluster, rib, drift.
+
+Импорт Roblox поворачивает меш на 180°: +X из Blender смотрит в −X.
+
+Meshy и другие генераторы 3D не использовались: нужен аккаунт владельца. Всё сделано в Blender.
