@@ -1,6 +1,7 @@
 --!strict
 --[[
 	WorldLifeController — мир «дышит» (только клиент, ничего не реплицируется):
+	  • прикосновение: цветы, кусты и ледяные папоротники расступаются перед идущими;
 	  • ветер: кроны деревьев и кусты рядом с камерой покачиваются (порывы, у каждого своя фаза);
 	    сила растёт с погодой (WeatherController:GetWind) — в бурю качаются заметно сильнее;
 	  • шаги: пыль из-под ног цвета земли под персонажем (трава, песок, снег, пепел), облачко при приземлении;
@@ -36,6 +37,21 @@ local WorldLifeController = {
 
 -- ===== Ветер =====
 
+type Feet = {
+	character: Model,
+	root: BasePart,
+	humanoid: Humanoid,
+	attach: Attachment,
+	dust: ParticleEmitter,
+	ripple: ParticleEmitter,
+	splash: ParticleEmitter,
+	last: Vector3,
+	travelled: number,
+	inWater: boolean,
+}
+
+local feet: { [Model]: Feet } = {}
+
 type Swayer = {
 	pivot: Vector3, -- точка у земли, вокруг которой наклоняется
 	parts: { BasePart },
@@ -43,6 +59,8 @@ type Swayer = {
 	amp: number, -- радиан при обычном ветре
 	freq: number,
 	phase: number,
+	soft: boolean, -- трава, цветы, кусты: расступаются перед игроком
+	push: Vector3, -- текущий наклон от прохожих (сглаженный)
 }
 
 local swayers: { Swayer } = {}
@@ -51,7 +69,7 @@ local active: { Swayer } = {}
 local wasActive: { [Swayer]: boolean } = {}
 local random = Random.new()
 
-local function makeSwayer(parts: { BasePart }, pivot: Vector3, amp: number, freq: number)
+local function makeSwayer(parts: { BasePart }, pivot: Vector3, amp: number, freq: number, soft: boolean?)
 	if #parts == 0 then
 		return
 	end
@@ -66,6 +84,8 @@ local function makeSwayer(parts: { BasePart }, pivot: Vector3, amp: number, freq
 		amp = amp,
 		freq = freq * random:NextNumber(0.85, 1.15),
 		phase = random:NextNumber(0, math.pi * 2),
+		soft = soft == true,
+		push = Vector3.zero,
 	})
 end
 
@@ -91,14 +111,14 @@ local function addModel(model: Model)
 	if tree then
 		makeSwayer(parts, pivot, math.rad(1.1), 0.55)
 	else
-		makeSwayer(parts, pivot, math.rad(2.6), 0.9)
+		makeSwayer(parts, pivot, math.rad(2.6), 0.9, true)
 	end
 end
 
 local function addLoose(part: BasePart)
 	-- Запасной декор из шаров: крона «Leaves» и кусты «Bush» качаются каждая сама по себе.
 	local bottom = part.Position - Vector3.new(0, part.Size.Y / 2 + (if part.Name == "Leaves" then 6 else 0), 0)
-	makeSwayer({ part }, bottom, if part.Name == "Leaves" then math.rad(1.2) else math.rad(2.4), 0.7)
+	makeSwayer({ part }, bottom, if part.Name == "Leaves" then math.rad(1.2) else math.rad(2.4), 0.7, part.Name ~= "Leaves")
 end
 
 local function scanDecor()
@@ -107,8 +127,23 @@ local function scanDecor()
 	if not decor then
 		return
 	end
-	for _, child in decor:GetChildren() do
-		if not known[child] then
+	local children = decor:GetChildren()
+	for index, child in children do
+		if not known[child] and child.Name == "Stem" and child:IsA("BasePart") then
+			-- Цветок: стебель, венчик и серединка созданы подряд (MapService.flowers).
+			known[child] = true
+			local parts: { BasePart } = { child }
+			for step = 1, 2 do
+				local near = children[index + step]
+				if near and near:IsA("BasePart") and (near.Name == "Flower" or near.Name == "FlowerCore") and (near.Position - child.Position).Magnitude < 2 then
+					table.insert(parts, near)
+				end
+			end
+			makeSwayer(parts, child.Position - Vector3.new(0, child.Size.Y / 2, 0), math.rad(5), 1.3, true)
+		elseif not known[child] and child.Name == "Winter_fern" and child:IsA("BasePart") then
+			known[child] = true
+			makeSwayer({ child }, child.Position - Vector3.new(0, child.Size.Y / 2, 0), math.rad(1.6), 0.8, true)
+		elseif not known[child] then
 			if child:IsA("Model") then
 				known[child] = true
 				addModel(child)
@@ -172,12 +207,33 @@ local function sway(now: number, dt: number)
 	local strength = windBlend * gust
 	table.clear(partsBuf)
 	table.clear(cfBuf)
+	local walkers: { Vector3 } = {}
+	for _, f in feet do
+		table.insert(walkers, f.root.Position)
+	end
 	local n = 0
 	for _, s in active do
 		local t = now * s.freq * (0.8 + 0.2 * windBlend) + s.phase
 		local a = s.amp * strength * (math.sin(t) + 0.35 * math.sin(t * 2.3 + 0.6))
 		local b = s.amp * strength * 0.45 * math.sin(t * 0.7 + 2.1)
 		-- Ветер в основном с запада (вдоль +X): наклон вокруг оси Z, чуть-чуть вокруг X.
+		-- Прохожий: растение отклоняется от него и упруго возвращается.
+		local lean = Vector3.zero
+		if s.soft then
+			for _, at in walkers do
+				local dx, dz = s.pivot.X - at.X, s.pivot.Z - at.Z
+				local d = math.sqrt(dx * dx + dz * dz)
+				if d < 4.2 and math.abs(at.Y - s.pivot.Y) < 7 then
+					local force = (1 - d / 4.2) * 0.85 / math.max(d, 0.35)
+					lean += Vector3.new(dx * force, 0, dz * force)
+				end
+			end
+			s.push = s.push:Lerp(lean, math.min(1, dt * (if lean.Magnitude > s.push.Magnitude then 16 else 5)))
+			if s.push.Magnitude > 0.01 then
+				b += math.clamp(s.push.Z, -0.9, 0.9)
+				a += math.clamp(s.push.X, -0.9, 0.9)
+			end
+		end
 		local rot = CFrame.new(s.pivot) * CFrame.Angles(b, 0, -a - s.amp * 0.4 * (strength - 1)) * CFrame.new(-s.pivot)
 		for i, p in s.parts do
 			n += 1
@@ -190,20 +246,6 @@ end
 
 -- ===== Шаги и вода =====
 
-type Feet = {
-	character: Model,
-	root: BasePart,
-	humanoid: Humanoid,
-	attach: Attachment,
-	dust: ParticleEmitter,
-	ripple: ParticleEmitter,
-	splash: ParticleEmitter,
-	last: Vector3,
-	travelled: number,
-	inWater: boolean,
-}
-
-local feet: { [Model]: Feet } = {}
 
 local function particle(parent: Instance, name: string, props: { [string]: any }): ParticleEmitter
 	local e = Instance.new("ParticleEmitter")

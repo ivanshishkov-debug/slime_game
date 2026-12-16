@@ -23,6 +23,7 @@ local Capsule = require(Shared:WaitForChild("Logic"):WaitForChild("Capsule"))
 local Vacuums = require(Config:WaitForChild("Vacuums"))
 local Materials = require(Config:WaitForChild("Materials"))
 local VacuumSkins = require(Config:WaitForChild("VacuumSkins"))
+local BackpackSkins = require(Config:WaitForChild("BackpackSkins"))
 local Rarity = require(Config:WaitForChild("Rarity"))
 local VacuumModels = require(Shared:WaitForChild("Visual"):WaitForChild("VacuumModels"))
 local Showcase = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Showcase"))
@@ -553,6 +554,35 @@ local function capsuleCard(data: any, wide: boolean?)
 	end
 end
 
+-- Карточка-вход в коллекцию рюкзаков.
+local function backpackPromo(data: any)
+	local card = Theme.panel(list, Theme.tint(C.pink), { LayoutOrder = 1 })
+	Theme.stroke(card, 3, C.pink)
+	local owned, total = 0, 0
+	for _, def in BackpackSkins.list do
+		total += 1
+		owned += if data.backpacks.owned[def.id] then 1 else 0
+	end
+	local art = Theme.itemIcon(card, "tab_backpacks", C.pink, 130)
+	art.AnchorPoint = Vector2.new(1, 0)
+	art.Position = UDim2.new(1, -40, 0, 14)
+	Theme.label(card, "Backpacks", 22, { FontFace = Theme.FONT_HEAVY, Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -190, 0, 26), TextXAlignment = Enum.TextXAlignment.Left })
+	Theme.label(card, `Your newest Mellows ride inside: some nap, some float, some race. {owned} of {total} collected.`, 15, {
+		Position = UDim2.fromOffset(12, 42),
+		Size = UDim2.new(1, -200, 0, 70),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextWrapped = true,
+		TextColor3 = C.muted,
+	})
+	local button = Theme.button(card, "Browse backpacks", C.pink, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -16, 0, 38) })
+	button.Activated:Connect(function()
+		ShopController:Close()
+		local Collection = require(script.Parent:WaitForChild("CollectionController")) :: any
+		Collection:Open("Backpacks")
+	end)
+end
+
 local function skinCard(skin: any, data: any, order: number)
 	local owned = data.skins.owned[skin.id] == true
 	local equipped = data.skins.equipped == skin.id
@@ -831,6 +861,7 @@ render = function()
 	end
 	if activeTab == "Special" then
 		capsuleCard(data, true)
+		backpackPromo(data)
 		rebirthCard(data)
 		return
 	end

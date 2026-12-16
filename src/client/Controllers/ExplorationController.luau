@@ -220,6 +220,8 @@ local function rewardLook(item: any): (string, string, string?, Color3?)
 		return "relic", amount, "RELIC", Color3.fromHex("5BD6B8")
 	elseif item.kind == "skin" then
 		return "capsule", amount, "SKIN", Color3.fromHex("FF86BD")
+	elseif item.kind == "backpack" then
+		return "tab_backpacks", amount, "BACKPACK", Color3.fromHex("FFB13D")
 	end
 	return "chest", amount, nil, nil
 end

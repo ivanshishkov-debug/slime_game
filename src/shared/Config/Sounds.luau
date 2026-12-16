@@ -110,6 +110,12 @@ local Sounds: { [string]: SoundDef } = {
 	player_hit = { id = rbx(9047207931), volume = 0.5, pitch = { 0.7, 0.8 }, group = "SFX" }, -- APM Outrunning - Hit (ниже)
 	gnash_windup = { id = rbx(1845713466), volume = 0.45, pitch = { 1.2, 1.35 }, group = "SFX", rolloff = 70 }, -- APM Nervous Ghosts F
 	geyser = { id = rbx(12222095), volume = 0.5, pitch = { 0.9, 1 }, group = "SFX" }, -- Roblox Rocket whoosh 01
+	-- Живой мир (PROMPT 09, LivingWorldController)
+	bird_flutter = { id = "rbxasset://sounds/action_swim.mp3", volume = 0.35, pitch = { 1.9, 2.2 }, group = "Ambient", rolloff = 70, maxInstances = 1 },
+	fish_splash = { id = "rbxasset://sounds/impact_water.mp3", volume = 0.3, pitch = { 1.2, 1.5 }, group = "Ambient", rolloff = 80, maxInstances = 1 },
+	shroom_chime = { id = rbx(17208361335), volume = 0.22, pitch = { 0.95, 1.05 }, group = "Ambient", rolloff = 45, maxInstances = 4 },
+	lava_pop = { id = rbx(12222152), volume = 0.25, pitch = { 0.55, 0.7 }, group = "Ambient", rolloff = 60, maxInstances = 2 },
+	whale_song = { id = rbx(1845713466), volume = 0.35, pitch = { 0.42, 0.5 }, group = "Ambient", maxInstances = 1 },
 	-- Голоса боссов (PROMPT 09): те же лицензированные источники, высота — по характеру босса (BossVisualController.STYLES).
 	boss_roar = { id = rbx(1841227716), volume = 0.55, pitch = { 1, 1.04 }, group = "SFX", rolloff = 180, region = { 0, 2.6 }, maxInstances = 2 },
 	boss_windup = { id = CREATURES_B, volume = 0.6, pitch = { 0.9, 1 }, group = "SFX", rolloff = 140, regions = { { 6.4, 0.7 }, { 15.1, 0.7 } }, maxInstances = 2 },

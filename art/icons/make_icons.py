@@ -799,6 +799,155 @@ ATLAS2 = [
 ]
 
 
+# ---------- PROMPT 09: Everwinter, backpacks, collector (ATLAS3) ----------
+def star_path(cx, cy, r, inner=0.45, points=5, turn=0.0):
+    import math as _m
+    pts = []
+    for k in range(points * 2):
+        a = -_m.pi / 2 + turn + k * _m.pi / points
+        q = r if k % 2 == 0 else r * inner
+        pts.append(f"{cx + q * _m.cos(a):.1f} {cy + q * _m.sin(a):.1f}")
+    return "M" + " L".join(pts) + " Z"
+
+
+@icon("hush_flake")
+def _(i):
+    i.glow(64, 62, 50, "#BFE6FF")
+    i.shadow(30)
+    for rot in range(0, 360, 60):
+        i.add(f'<g transform="rotate({rot} 64 60)">')
+        i.line("M64 60 V16", INK, 15)
+        i.line("M64 34 L50 22 M64 34 L78 22", INK, 12)
+        i.add("</g>")
+    for rot in range(0, 360, 60):
+        i.add(f'<g transform="rotate({rot} 64 60)">')
+        i.line("M64 60 V16", "#E8F7FF", 7)
+        i.line("M64 34 L50 22 M64 34 L78 22", "#A9DBFF", 5)
+        i.add("</g>")
+    i.circle(64, 60, 11, i.vol("#8FC8FF"), 5)
+    i.shine(60, 56, 4, 2.5)
+
+
+@icon("warm_yarn")
+def _(i):
+    i.shadow(42)
+    i.circle(60, 66, 42, i.vol("#FF7A6B"))
+    for d in ["M24 52 C46 36 78 40 98 60", "M20 70 C44 52 80 58 100 78", "M28 90 C50 72 78 78 90 94"]:
+        i.line(d, "#FFB3A8", 5, 0.9)
+    for d in ["M44 28 C34 52 38 84 54 106", "M72 26 C86 48 86 82 74 106"]:
+        i.line(d, dark("#FF7A6B", 0.25), 4, 0.7)
+    i.line("M96 92 C112 96 118 108 106 116", INK, 13)
+    i.line("M96 92 C112 96 118 108 106 116", "#FF7A6B", 6)
+    i.shine(42, 46, 10, 6)
+
+
+@icon("globe_glass")
+def _(i):
+    i.glow(64, 54, 50, "#9BE8FF")
+    i.shadow(38)
+    i.path("M34 96 H94 L102 114 H26 Z", i.vol("#B9784E"))
+    i.circle(64, 56, 42, i.radial("#FFFFFF", "#8FDCF8", 0.35, 0.3, 0.8))
+    i.path("M26 72 C42 62 56 70 70 64 C84 58 96 66 103 72 C98 88 82 98 64 98 C46 98 31 88 26 72 Z", "#FFFFFF", 0)
+    i.path("M66 34 L80 66 H52 Z", i.vol("#3FA07A"), 4)
+    for x, y in [(40, 40), (90, 44), (46, 58), (88, 62), (62, 24)]:
+        i.dot(x, y, 3)
+    i.shine(42, 34, 10, 6)
+
+
+@icon("night_ribbon")
+def _(i):
+    i.glow(64, 64, 54, "#8C7BFF")
+    i.shadow(38)
+    i.path("M16 40 C36 14 54 62 74 34 C88 16 104 22 114 34 L108 60 C94 44 86 48 76 62 C58 88 38 42 24 70 Z", i.grad("#7DFFC4", "#8C7BFF", "#7FB8FF", True))
+    i.path("M24 78 C42 52 58 98 78 72 C90 58 102 62 112 72 L104 98 C94 86 86 88 78 100 C62 120 44 84 32 106 Z", i.grad("#B48CFF", "#5A4BD0", "#8C7BFF", True))
+    i.line("M30 48 C46 34 56 66 74 46", "#FFFFFF", 4, 0.8)
+    i.sparkle(100, 20, 8, "#FFF3C2")
+    i.sparkle(22, 24, 6, "#FFF3C2")
+
+
+@icon("velvet_tine")
+def _(i):
+    i.glow(64, 60, 50, "#8FF3E6")
+    i.shadow(26)
+    d = "M62 114 C58 86 60 70 64 58 C52 56 38 48 34 26 C46 40 56 44 66 46 C66 32 62 22 70 10 C78 24 78 36 76 50 C86 46 94 38 98 24 C104 46 92 60 76 64 C74 80 76 96 78 114 Z"
+    i.path(d, i.grad("#F2FFFD", "#4FC8BC", "#A8F2E8"))
+    i.line("M68 108 C66 84 68 66 71 50", "#FFFFFF", 5, 0.8)
+    i.sparkle(106, 72, 7)
+
+
+@icon("frozen_wish")
+def _(i):
+    i.glow(64, 60, 58, "#FFE9A8")
+    i.shadow(34)
+    i.path("M64 8 L104 34 V88 L64 114 L24 88 V34 Z", i.grad("#F4FDFF", "#8FD8F5", "#CFF3FF"), 6, 'opacity="0.95"')
+    i.path(star_path(64, 62, 30), i.vol("#FFC93C"), 5)
+    i.line("M36 40 L54 28", "#FFFFFF", 6, 0.95)
+    i.line("M32 52 V70", "#FFFFFF", 5, 0.7)
+    i.shine(56, 52, 6, 4)
+
+
+chord("winter_chord", "#8FDFFF")
+
+
+@icon("winter_heart")
+def _(i):
+    i.glow(64, 62, 56, "#8FE9FF")
+    i.shadow(34)
+    i.path("M64 112 L22 66 C8 46 24 18 46 22 C56 24 62 32 64 40 C66 32 72 24 82 22 C104 18 120 46 106 66 Z", i.grad("#F2FFFF", "#4FA8E8", "#A8ECFF"))
+    i.line("M64 40 L52 62 L70 74 L60 100", "#FFFFFF", 5, 0.9)
+    i.line("M52 62 L32 58 M70 74 L92 64", "#FFFFFF", 4, 0.7)
+    i.shine(40, 40, 9, 6)
+    i.sparkle(104, 22, 8)
+
+
+@icon("up_auto_collector")
+def _(i):
+    i.shadow(46)
+    i.path("M40 10 H88 L80 34 H48 Z", i.vol("#FFC93C"))
+    i.path("M52 34 H76 V50 H52 Z", i.vol("#D9963C"), 5)
+    i.path("M18 56 H110 V108 C110 114 18 114 18 108 Z", i.vol("#C98A55"))
+    i.path("M12 48 H116 V62 H12 Z", i.vol("#8A5A33"))
+    i.line("M18 80 H110", dark("#C98A55", 0.3), 4, 0.6)
+    crystal(i, "#7FE3FF", 46, 106, 10, 34, -8, 4)
+    crystal(i, "#FF9AD5", 66, 108, 11, 42, 3, 4)
+    crystal(i, "#B8FF7D", 86, 106, 10, 32, 10, 4)
+
+
+@icon("tab_backpacks")
+def _(i):
+    i.shadow(42)
+    i.path("M44 26 C44 8 84 8 84 26", "none", 9)
+    i.path("M24 48 C24 28 40 22 64 22 C88 22 104 28 104 48 V100 C104 112 24 112 24 100 Z", i.vol("#E0A35A"))
+    i.path("M24 46 C24 28 40 22 64 22 C88 22 104 28 104 46 C92 58 36 58 24 46 Z", i.vol("#A8673A"))
+    i.circle(64, 80, 24, "#DFF6FF")
+    i.path("M44 86 C44 70 54 64 64 64 C74 64 84 70 84 86 C84 98 44 98 44 86 Z", i.vol("#7FD98A"), 4)
+    i.dot(57, 82, 3.6, INK)
+    i.dot(71, 82, 3.6, INK)
+    i.line("M60 90 C62 93 66 93 68 90", INK, 3)
+    i.shine(50, 66, 6, 4)
+
+
+@icon("guide_button")
+def _(i):
+    i.shadow(40)
+    i.path("M20 84 C20 54 40 42 64 42 C88 42 108 54 108 84 C108 112 92 114 64 114 C36 114 20 112 20 84 Z", i.vol("#FFD34D"))
+    i.path("M8 46 C24 36 104 36 120 46 C112 60 16 60 8 46 Z", i.vol("#A8703C"))
+    i.path("M36 42 C34 18 46 12 64 16 C82 12 94 18 92 42 Z", i.vol("#B9804A"))
+    i.line("M37 38 C52 44 76 44 91 38", "#D94F45", 8)
+    i.circle(64, 30, 8, "#8FE3FF", 4)
+    for x in (49, 79):
+        i.add(f'<ellipse cx="{x}" cy="80" rx="8" ry="11" fill="{INK}"/>')
+        i.dot(x - 2, 75, 3.4)
+    i.line("M57 94 C61 99 67 99 71 94", INK, 4)
+    i.add('<ellipse cx="36" cy="93" rx="7" ry="4" fill="#FF8F7A" opacity="0.8"/><ellipse cx="92" cy="93" rx="7" ry="4" fill="#FF8F7A" opacity="0.8"/>')
+
+
+ATLAS3 = [
+    "hush_flake", "warm_yarn", "globe_glass", "night_ribbon", "velvet_tine", "frozen_wish", "winter_chord", "winter_heart",
+    "up_auto_collector", "tab_backpacks", "guide_button",
+]
+
+
 def main():
     os.makedirs(SVG_DIR, exist_ok=True)
     for name, fn in ICONS.items():
@@ -827,6 +976,12 @@ def main():
         f.write('<html><body style="margin:0;background:transparent;width:512px;height:512px;position:relative">' + "".join(cells2) + "</body></html>")
     with open(os.path.join(ROOT, "preview2.html"), "w", encoding="utf-8") as f:
         f.write('<html><body style="margin:0;background:#FFF6E5;width:512px;height:512px;position:relative">' + "".join(cells2) + "</body></html>")
+    cells3 = []
+    for index, name in enumerate(ATLAS3):
+        x, y = (index % 4) * 128, (index // 4) * 128
+        cells3.append(f'<img src="svg/{name}.svg" style="position:absolute;left:{x + 4}px;top:{y + 4}px;width:120px;height:120px">')
+    with open(os.path.join(ROOT, "atlas3.html"), "w", encoding="utf-8") as f:
+        f.write('<html><body style="margin:0;background:transparent;width:512px;height:512px;position:relative">' + "".join(cells3) + "</body></html>")
     print(f"{len(ICONS)} generated, atlas {len(ATLAS)} cells, atlas2 {len(ATLAS2)} cells")
 
 

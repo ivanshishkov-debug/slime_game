@@ -94,7 +94,10 @@ function BackpackService.Start(_self)
 		while true do
 			task.wait(SYNC_EVERY)
 			for _, player in Players:GetPlayers() do
-				sync(player)
+				local ok, err = pcall(sync, player) -- сбой у одного игрока не должен остановить рюкзаки у всех
+				if not ok then
+					warn(`[SlimeWorld][BackpackService] sync failed for {player.Name}: {err}`)
+				end
 			end
 		end
 	end)

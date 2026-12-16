@@ -701,6 +701,11 @@ local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 			return if (tonumber(arg) or 1) >= 1 then true else nil
 		end)
 	end,
+	-- event <star|flock|fish> — мелкое событие мира прямо сейчас.
+	event = function(player, arg)
+		player:SetAttribute("DevEvent", `{arg or ""}:{os.clock()}`)
+		return true
+	end,
 	-- tour <skip|restart> — обучение с гидом.
 	tour = function(player, arg)
 		TutorialService:Action(player, if arg == "restart" then "restart" else "skip", 1)

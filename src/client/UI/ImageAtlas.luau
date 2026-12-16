@@ -58,6 +58,17 @@ for index, name in ITEMS2_ORDER do
 	cells[name] = { image = ITEMS2_IMAGE, x = (i % 4) * 128, y = (i // 4) * 128, size = 128 }
 end
 
+-- PROMPT 09: третий атлас 512x512 (4x4 по 128), make_icons.py ATLAS3.
+local ITEMS3_IMAGE = "rbxassetid://85958525866787"
+local ITEMS3_ORDER = {
+	"hush_flake", "warm_yarn", "globe_glass", "night_ribbon", "velvet_tine", "frozen_wish", "winter_chord", "winter_heart",
+	"up_auto_collector", "tab_backpacks", "guide_button",
+}
+for index, name in ITEMS3_ORDER do
+	local i = index - 1
+	cells[name] = { image = ITEMS3_IMAGE, x = (i % 4) * 128, y = (i // 4) * 128, size = 128 }
+end
+
 -- Старые имена UI/Icons (материалы и пр.) → ячейки атласа.
 local ALIASES: { [string]: string } = {
 	ore = "glimmer_ore",
@@ -134,7 +145,6 @@ for index, name in SHOP_ORDER do
 	cells[name] = { image = SHOP_IMAGE, x = (i % 4) * 256, y = (i // 4) * 256, size = 256 }
 end
 
-cells.up_auto_collector = cells.st_extra_storage -- ящик с добычей: тот же смысл, отдельной картинки нет
 ImageAtlas.NAMES = {}
 for name in cells do
 	table.insert(ImageAtlas.NAMES, name)

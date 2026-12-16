@@ -486,7 +486,7 @@ function GuideCompanionController.Start(_self)
 	InputController.ActionBegan:Connect(function(action)
 		if action == "Talk" then
 			GuideDialogue.advance()
-		elseif action == "Capture" and active ~= 0 and Tutorial.STEPS[active].goal.name == "Capture" then
+		elseif (action == "Capture" or action == "ToggleAuto") and active ~= 0 and Tutorial.STEPS[active].goal.name == "Capture" then
 			actionSeen = true
 		end
 	end)

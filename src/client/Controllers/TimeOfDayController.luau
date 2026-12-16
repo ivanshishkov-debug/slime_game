@@ -106,7 +106,7 @@ end
 
 local POLAR_CLOCK = 20.4 -- звёзды, луна и синие сумерки
 -- Свет Everwinter: лунный и почти нейтральный, чтобы снег был белым, а бирюза и сирень — от фонарей и сияния.
-local POLAR = key(0, 1.5, "8C92B4", "666A8C", "0A1418", "F3F0FF", 0.02, 0.06, 0, 0.8, "8D97C8", 4200)
+local POLAR = key(0, 1.5, "8C92B4", "666A8C", "0A1418", "F3F0FF", 0.02, 0.06, 0, 0.42, "8D97C8", 4200)
 local GREY = Color3.fromHex("9AA2AE")
 
 local function apply()

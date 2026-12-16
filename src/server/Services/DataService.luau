@@ -228,6 +228,10 @@ function DataService.ResetStudioProfile(_self, player: Player, kind: string): bo
 		end
 		replaceData(profile, copy(Template))
 	end
+	-- Копия живого профиля может быть старой схемы: сервисы этой же сессии ждут новую.
+	profile:Reconcile()
+	Migrations.run(profile.Data :: any)
+	Sanitize.run(profile.Data, Template)
 	return true
 end
 
