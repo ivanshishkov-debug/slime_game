@@ -118,6 +118,34 @@ function DevCameraController.Start(_self)
 		end
 	end)
 
+	-- Снимки для страницы игры: без интерфейса, меток и имён (dev-команда photo on|off).
+	player:GetAttributeChangedSignal("DevPhoto"):Connect(function()
+		local on = player:GetAttribute("DevPhoto") == true
+		game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.All, not on)
+		if on then
+			task.spawn(function()
+				while player:GetAttribute("DevPhoto") == true do
+					for _, root in { player:WaitForChild("PlayerGui") :: Instance, workspace } do
+						for _, item in root:GetDescendants() do
+							if item:IsA("LayerCollector") and item.Enabled then
+								item.Enabled = false
+							end
+						end
+					end
+					task.wait(0.5)
+				end
+			end)
+		else
+			for _, root in { player:WaitForChild("PlayerGui") :: Instance, workspace } do
+				for _, item in root:GetDescendants() do
+					if item:IsA("LayerCollector") then
+						item.Enabled = true
+					end
+				end
+			end
+		end
+	end)
+
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed then
 			return

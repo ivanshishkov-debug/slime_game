@@ -168,6 +168,13 @@ local function render()
 			local Guide = require(script.Parent:WaitForChild("GuideCompanionController")) :: any
 			Guide:Restart()
 		end)
+		order += 1
+		local codes = Theme.button(list, "Redeem a code", C.green, { Size = UDim2.fromOffset(260, 38), LayoutOrder = order })
+		codes.Activated:Connect(function()
+			SettingsController:Close()
+			local Codes = require(script.Parent:WaitForChild("CodesController")) :: any
+			Codes:Open()
+		end)
 	end
 	order += 1
 	local reset = Theme.button(list, `Reset {section} to defaults`, C.panelDark, { Size = UDim2.fromOffset(260, 38), LayoutOrder = order })

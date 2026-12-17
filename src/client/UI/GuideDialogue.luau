@@ -1,12 +1,16 @@
 --!strict
 --[[
-	GuideDialogue — окно реплик гида: живой портрет, имя, печатающийся текст, «дальше» и «пропустить».
-	  GuideDialogue.build({ onSkip })
+	GuideDialogue — окно гида вверху экрана, под счётчиком Sparks. Два вида:
+	  реплики  — портрет, название шага, полоса пути, печатающийся текст, Next, X и Skip;
+	  задание  — плашка: шаг, что сделать, полоса пути (нажать — повторить реплику).
+	  GuideDialogue.build({ onSkip, onRepeat })
+	  GuideDialogue.setStep(title, index, total) / setStep(nil) -- разговор вне обучения
 	  GuideDialogue.say(lines, onDone?)     -- реплики по очереди; onDone — после последней
-	  GuideDialogue.task(text | nil, progress?) -- маленькая карточка задания с лицом гида (клик — повторить реплику)
-	  GuideDialogue.advance() / .busy() / .hide() / .setSkippable(bool) / .step(dt)
-	Окно ничего не блокирует: реплика сама сменится через время чтения, T / D-pad вниз / касание — сразу.
-	На телефоне окно стоит между джойстиком и кнопками действий и не закрывает ни то, ни другое.
+	  GuideDialogue.task(text | nil, progress?, ratio?) -- ratio 0..1 — доля нынешнего шага
+	  GuideDialogue.advance() / .finish() / .busy() / .hide() / .step(dt)
+	Окно ничего не блокирует: реплика сама сменится через время чтения, T / D-pad вниз / касание — сразу,
+	X — закрыть разговор и перейти к заданию. Нижний край окна — атрибут игрока TourBottom: по нему HUD
+	прячет карточку цели и сдвигает уведомления.
 ]]
 
 local Players = game:GetService("Players")
@@ -32,9 +36,15 @@ local text: TextLabel
 local nextButton: TextButton
 local nextKey: TextLabel
 local skipButton: TextButton
+local titleLabel: TextLabel
+local stepLabel: TextLabel
+local pathFill: Frame
+local pathTrack: Frame
 local puppet: GuidePuppet.Puppet
 local card: TextButton
 local cardText: TextLabel
+local cardStep: TextLabel
+local cardFill: Frame
 local cardPuppet: GuidePuppet.Puppet
 local handlers: { onSkip: () -> (), onRepeat: () -> () }
 
@@ -46,6 +56,11 @@ local holdUntil = 0
 local finished: (() -> ())? = nil
 local lastBlip = 0
 local visible = false
+local stepIndex, stepTotal = 0, 0
+
+local TOP = 62
+local TEXT_X = 132
+local TASK_HEIGHT = 50
 
 local KEYS = {
 	Mouse = { move = "WASD", run = "Shift", jump = "Space", capture = "the left mouse button", release = "the right mouse button", bag = "Q", talk = "T" },
@@ -88,12 +103,42 @@ local function portrait(parent: Instance, props: { [string]: any }, size: number
 	return viewport, GuidePuppet.new(viewport, size)
 end
 
+local function publish()
+	local player = Players.LocalPlayer
+	local bottom = 0
+	if gui.Enabled then
+		bottom = if visible then TOP + box.Size.Y.Offset elseif card.Visible then TOP + TASK_HEIGHT else 0
+	end
+	player:SetAttribute("TourBottom", bottom)
+	player:SetAttribute("TourSpeaking", gui.Enabled and visible)
+end
+
 local function layout()
 	local compact = Theme.isCompact()
-	box.Size = if compact then UDim2.fromOffset(470, 112) else UDim2.fromOffset(620, 128)
-	box.Position = UDim2.new(0.5, 0, 1, if compact then -92 else -124)
-	text.TextSize = if compact then 18 else 19
-	card.Position = if compact then UDim2.new(0.5, 0, 0, 98) else UDim2.new(0.5, 0, 0, 112)
+	box.Size = if compact then UDim2.fromOffset(500, 126) else UDim2.fromOffset(620, 140)
+	text.TextSize = if compact then 17 else 19
+	publish()
+end
+
+-- Полоса пути: сколько обучения пройдено, с учётом доли нынешнего шага.
+local function fillPath(ratio: number)
+	local k = if stepTotal > 0 then math.clamp((stepIndex - 1 + ratio) / stepTotal, 0, 1) else 0
+	for _, fill in { pathFill, cardFill } do
+		if math.abs(fill.Size.X.Scale - k) > 0.001 then
+			TweenService:Create(fill, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromScale(k, 1) }):Play()
+		end
+	end
+end
+
+function GuideDialogue.setStep(title: string?, at: number?, count: number?)
+	stepIndex, stepTotal = at or 0, count or 0
+	local touring = title ~= nil
+	titleLabel.Text = title or "Button"
+	stepLabel.Text = if touring then `{stepIndex} / {stepTotal}` else ""
+	cardStep.Text = if touring then `{title} · {stepIndex}/{stepTotal}` else ""
+	pathTrack.Visible = touring
+	skipButton.Visible = touring
+	fillPath(0)
 end
 
 local function begin(line: Line)
@@ -116,6 +161,7 @@ local function setVisible(on: boolean)
 	end
 	visible = on
 	box.Visible = true
+	publish()
 	if on then
 		layout()
 		boxScale.Scale = 0.7
@@ -157,6 +203,17 @@ function GuideDialogue.hide()
 	puppet.talking = false
 	setVisible(false)
 	card.Visible = false
+	publish()
+end
+
+-- X: разговор закрыт, задание шага остаётся.
+function GuideDialogue.finish()
+	if not visible then
+		return
+	end
+	index = #queue
+	shown = total
+	GuideDialogue.advance()
 end
 
 -- Касание: допечатать текст, а если он уже весь — следующая реплика.
@@ -184,23 +241,24 @@ function GuideDialogue.advance()
 	end
 end
 
-function GuideDialogue.task(value: string?, progress: string?)
+function GuideDialogue.task(value: string?, progress: string?, ratio: number?)
 	if value == nil or visible then
-		card.Visible = false
+		if card.Visible then
+			card.Visible = false
+			publish()
+		end
 		return
 	end
+	fillPath(ratio or 0)
 	local content = if progress then `{value}  {progress}` else value
 	if not card.Visible then
 		card.Visible = true
 		Theme.pop(card, 0.8)
+		publish()
 	end
 	if cardText.Text ~= content then
 		cardText.Text = content
 	end
-end
-
-function GuideDialogue.setSkippable(on: boolean)
-	skipButton.Visible = on
 end
 
 function GuideDialogue.step(dt: number)
@@ -241,7 +299,8 @@ function GuideDialogue.build(callbacks: { onSkip: () -> (), onRepeat: () -> () }
 
 	box = Theme.panel(gui, C.panel, {
 		Name = "Dialogue",
-		AnchorPoint = Vector2.new(0.5, 1),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, TOP),
 		Visible = false,
 	})
 	boxScale = Instance.new("UIScale")
@@ -251,6 +310,7 @@ function GuideDialogue.build(callbacks: { onSkip: () -> (), onRepeat: () -> () }
 	touch.BackgroundTransparency = 1
 	touch.Text = ""
 	touch.Size = UDim2.fromScale(1, 1)
+	touch.Selectable = false
 	touch.Activated:Connect(GuideDialogue.advance)
 	touch.Parent = box
 
@@ -258,37 +318,87 @@ function GuideDialogue.build(callbacks: { onSkip: () -> (), onRepeat: () -> () }
 	disc.Name = "PortraitBack"
 	disc.BackgroundColor3 = Color3.fromHex("BFE9FF")
 	disc.BorderSizePixel = 0
-	disc.AnchorPoint = Vector2.new(0, 1)
-	disc.Position = UDim2.new(0, -18, 1, 8)
-	disc.Size = UDim2.fromOffset(134, 134)
+	disc.AnchorPoint = Vector2.new(0, 0.5)
+	disc.Position = UDim2.new(0, -14, 0.5, 2)
+	disc.Size = UDim2.fromOffset(130, 130)
 	disc.ZIndex = 3
-	Theme.corner(disc, 67)
+	Theme.corner(disc, 65)
 	Theme.stroke(disc, 4)
 	local shade = Instance.new("UIGradient")
 	shade.Rotation = 90
 	shade.Color = ColorSequence.new(Color3.fromHex("E9FAFF"), Color3.fromHex("9AD6F5"))
 	shade.Parent = disc
 	disc.Parent = box
-	local _, live = portrait(disc, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 4), Size = UDim2.fromOffset(170, 170), ZIndex = 4 }, 2)
+	local _, live = portrait(disc, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 2), Size = UDim2.fromOffset(164, 164), ZIndex = 4 }, 2)
 	puppet = live
 
 	local tag = Instance.new("Frame")
 	tag.Name = "Name"
 	tag.BackgroundColor3 = GUIDE_YELLOW
 	tag.BorderSizePixel = 0
-	tag.Position = UDim2.fromOffset(128, -16)
-	tag.Size = UDim2.fromOffset(104, 32)
+	tag.AnchorPoint = Vector2.new(0.5, 0.5)
+	tag.Position = UDim2.new(0.5, 0, 1, -2)
+	tag.Size = UDim2.fromOffset(84, 24)
 	tag.Rotation = -2
-	tag.ZIndex = 3
-	Theme.corner(tag, 12)
+	tag.ZIndex = 6
+	Theme.corner(tag, 10)
 	Theme.stroke(tag, 3)
-	Theme.label(tag, "Button", 19, { FontFace = Theme.FONT_HEAVY, ZIndex = 4 })
-	tag.Parent = box
+	Theme.label(tag, "Button", 15, { FontFace = Theme.FONT_HEAVY, ZIndex = 7 })
+	tag.Parent = disc
+
+	titleLabel = Theme.label(box, "", 19, {
+		Name = "Title",
+		Position = UDim2.fromOffset(TEXT_X, 8),
+		Size = UDim2.new(1, -TEXT_X - 110, 0, 24),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		FontFace = Theme.FONT_HEAVY,
+		ZIndex = 3,
+	})
+	stepLabel = Theme.label(box, "", 14, {
+		Name = "Step",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -48, 0, 10),
+		Size = UDim2.fromOffset(60, 20),
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextColor3 = C.muted,
+		FontFace = Theme.FONT_BODY_HEAVY,
+		ZIndex = 3,
+	})
+	local close = Theme.button(box, "X", C.red, {
+		Name = "Close",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -8, 0, 6),
+		Size = UDim2.fromOffset(32, 30),
+		ZIndex = 6,
+	})
+	close.Activated:Connect(GuideDialogue.finish)
+	local function bar(parent: Instance, props: { [string]: any }): (Frame, Frame)
+		local track = Instance.new("Frame")
+		track.Name = "Path"
+		track.BackgroundColor3 = C.panelDark
+		track.BorderSizePixel = 0
+		track.ZIndex = 3
+		for key, value in props do
+			(track :: any)[key] = value
+		end
+		Theme.corner(track, 3)
+		local fill = Instance.new("Frame")
+		fill.Name = "Fill"
+		fill.BackgroundColor3 = C.green
+		fill.BorderSizePixel = 0
+		fill.Size = UDim2.fromScale(0, 1)
+		fill.ZIndex = 4
+		Theme.corner(fill, 3)
+		fill.Parent = track
+		track.Parent = parent
+		return track, fill
+	end
+	pathTrack, pathFill = bar(box, { Position = UDim2.fromOffset(TEXT_X, 35), Size = UDim2.new(1, -TEXT_X - 48, 0, 6) })
 
 	text = Theme.label(box, "", 19, {
 		Name = "Line",
-		Position = UDim2.fromOffset(130, 20),
-		Size = UDim2.new(1, -150, 1, -52),
+		Position = UDim2.fromOffset(TEXT_X, 46),
+		Size = UDim2.new(1, -TEXT_X - 18, 1, -82),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Top,
 		TextWrapped = true,
@@ -299,7 +409,7 @@ function GuideDialogue.build(callbacks: { onSkip: () -> (), onRepeat: () -> () }
 	nextButton = Theme.button(box, "Next", C.green, {
 		Name = "Next",
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -12, 1, -9),
+		Position = UDim2.new(1, -10, 1, -7),
 		Size = UDim2.fromOffset(92, 32),
 		ZIndex = 5,
 		Visible = false,
@@ -307,7 +417,7 @@ function GuideDialogue.build(callbacks: { onSkip: () -> (), onRepeat: () -> () }
 	nextButton.Activated:Connect(GuideDialogue.advance)
 	nextKey = Theme.label(box, "", 13, {
 		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -112, 1, -16),
+		Position = UDim2.new(1, -110, 1, -14),
 		Size = UDim2.fromOffset(110, 18),
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextColor3 = C.muted,
@@ -317,8 +427,8 @@ function GuideDialogue.build(callbacks: { onSkip: () -> (), onRepeat: () -> () }
 	skipButton.Name = "Skip"
 	skipButton.BackgroundTransparency = 1
 	skipButton.AnchorPoint = Vector2.new(0, 1)
-	skipButton.Position = UDim2.new(0, 126, 1, -6)
-	skipButton.Size = UDim2.fromOffset(120, 34)
+	skipButton.Position = UDim2.new(0, TEXT_X, 1, -4)
+	skipButton.Size = UDim2.fromOffset(110, 34)
 	skipButton.Text = "Skip the tour"
 	skipButton.TextXAlignment = Enum.TextXAlignment.Left
 	skipButton.TextColor3 = C.muted
@@ -330,26 +440,40 @@ function GuideDialogue.build(callbacks: { onSkip: () -> (), onRepeat: () -> () }
 	end)
 	skipButton.Parent = box
 
-	-- Карточка задания под целью HUD.
+	-- Плашка задания на месте карточки цели HUD.
 	card = Instance.new("TextButton")
 	card.Name = "Task"
 	card.Text = ""
 	card.AutoButtonColor = false
 	card.AnchorPoint = Vector2.new(0.5, 0)
+	card.Position = UDim2.new(0.5, 14, 0, TOP)
 	card.AutomaticSize = Enum.AutomaticSize.X
-	card.Size = UDim2.fromOffset(0, 36)
-	card.BackgroundColor3 = GUIDE_YELLOW
+	card.Size = UDim2.fromOffset(0, TASK_HEIGHT)
+	card.BackgroundColor3 = C.panel
 	card.BorderSizePixel = 0
 	card.Visible = false
 	Theme.corner(card, 18)
 	Theme.stroke(card, 3)
+	local column = Instance.new("Frame")
+	column.Name = "Column"
+	column.BackgroundTransparency = 1
+	column.AutomaticSize = Enum.AutomaticSize.X
+	column.Size = UDim2.fromScale(0, 1)
+	local rows = Instance.new("UIListLayout")
+	rows.SortOrder = Enum.SortOrder.LayoutOrder
+	rows.Parent = column
 	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 46)
+	pad.PaddingLeft = UDim.new(0, 40)
 	pad.PaddingRight = UDim.new(0, 18)
-	pad.Parent = card
-	cardText = Theme.label(card, "", 16, { Size = UDim2.fromOffset(0, 36), AutomaticSize = Enum.AutomaticSize.X, FontFace = Theme.FONT_BODY_HEAVY })
-	local _, small = portrait(card, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, -23, 0.5, -4), Size = UDim2.fromOffset(58, 58) }, 2)
+	pad.PaddingTop = UDim.new(0, 4)
+	pad.Parent = column
+	cardStep = Theme.label(column, "", 12, { LayoutOrder = 1, Size = UDim2.fromOffset(0, 14), AutomaticSize = Enum.AutomaticSize.X, TextColor3 = C.muted, FontFace = Theme.FONT_BODY_HEAVY })
+	cardText = Theme.label(column, "", 17, { LayoutOrder = 2, Size = UDim2.fromOffset(0, 22), AutomaticSize = Enum.AutomaticSize.X, FontFace = Theme.FONT_BODY_HEAVY })
+	column.Parent = card
+	local _, small = portrait(card, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 4, 0.5, -4), Size = UDim2.fromOffset(74, 74) }, 2)
 	cardPuppet = small
+	local _, cardBar = bar(card, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 40, 1, -5), Size = UDim2.new(1, -58, 0, 4) })
+	cardFill = cardBar
 	card.Activated:Connect(function()
 		handlers.onRepeat()
 	end)
@@ -364,6 +488,7 @@ end
 function GuideDialogue.setEnabled(on: boolean)
 	if gui.Enabled ~= on then
 		gui.Enabled = on
+		publish()
 		if on then
 			holdUntil = math.max(holdUntil, os.clock() + 2)
 		end

@@ -15,6 +15,7 @@ local Remotes: { [string]: RemoteKind } = table.freeze({
 	VacuumAction = "Function", -- (action: "buy"|"equip", vacuumId) -> { ok, reason? }
 	SaveSettings = "Event", -- (changes: { [key]: value }) — Config/Settings, проверка на сервере
 	RedeemCode = "Function", -- (code) -> { ok, reason?, rewards? }
+	CommunityCheck = "Function", -- () -> { status: "member"|"guest"|"error"|"unset" } (CommunityService)
 	NewsSeen = "Event", -- (newsId)
 	SkinAction = "Function", -- (action: "equip"|"open", skinId?) -> { ok, reason?, skinId?, duplicate?, refund? }
 	Travel = "Event", -- (dest: "shop"|"sell"|"home") быстрый телепорт из HUD, кулдаун 4 с

@@ -3,6 +3,7 @@
 	Обучение с гидом Button (TUTORIAL_DESIGN.md). Порядок, реплики и условия шагов меняются только здесь.
 
 	Шаг:
+	  title — название шага в окне обучения;
 	  lines — реплики по порядку { text, mood }; в тексте подставляются кнопки устройства: {move} {run} {jump}
 	    {capture} {release} {bag} {talk};
 	  task  — короткое задание в карточке гида, пока условие не выполнено;
@@ -20,11 +21,12 @@
 
 export type Line = { text: string, mood: string }
 export type Goal = { kind: string, name: string?, count: number?, distance: number?, place: string? }
-export type Step = { id: string, lines: { Line }, task: string?, goal: Goal, hint: Line?, place: string? }
+export type Step = { id: string, title: string, lines: { Line }, task: string?, goal: Goal, hint: Line?, place: string? }
 
 local STEPS: { Step } = {
 	{
 		id = "hello",
+		title = "Hello!",
 		goal = { kind = "talk" },
 		lines = {
 			{ text = "Oh! You're early. Or I'm late. Let's say you're early.", mood = "surprised" },
@@ -34,6 +36,7 @@ local STEPS: { Step } = {
 	},
 	{
 		id = "move",
+		title = "A little walk",
 		task = "Take a walk with Button",
 		goal = { kind = "move", distance = 30 },
 		lines = {
@@ -43,6 +46,7 @@ local STEPS: { Step } = {
 	},
 	{
 		id = "vacuum",
+		title = "Your vacuum",
 		task = "Switch the vacuum on",
 		goal = { kind = "action", name = "Capture" },
 		lines = {
@@ -53,6 +57,7 @@ local STEPS: { Step } = {
 	},
 	{
 		id = "catch",
+		title = "First catch",
 		task = "Catch your first Mellow",
 		goal = { kind = "metric", name = "caught", count = 1 },
 		place = "wild",
@@ -63,6 +68,7 @@ local STEPS: { Step } = {
 	},
 	{
 		id = "bag",
+		title = "Your backpack",
 		goal = { kind = "talk" },
 		lines = {
 			{ text = "You did it! It's in your backpack now. Turn the camera around, I think it's waving.", mood = "joy" },
@@ -71,8 +77,9 @@ local STEPS: { Step } = {
 	},
 	{
 		id = "ranch",
+		title = "Way home",
 		task = "Walk back to your corral",
-		goal = { kind = "near", place = "corral", distance = 34 },
+		goal = { kind = "near", place = "corral", distance = 85 },
 		place = "corral",
 		lines = {
 			{ text = "Now let's get it home. Your corral is the fence with nobody in it. Yet.", mood = "happy" },
@@ -81,6 +88,7 @@ local STEPS: { Step } = {
 	},
 	{
 		id = "pen",
+		title = "Moving in",
 		task = "Put the Mellow in the corral",
 		goal = { kind = "metric", name = "penned", count = 1 },
 		place = "corral",
@@ -91,6 +99,7 @@ local STEPS: { Step } = {
 	},
 	{
 		id = "drop",
+		title = "Lunch time",
 		task = "Feed it and collect the drop",
 		goal = { kind = "resource" },
 		place = "corral",
@@ -102,6 +111,7 @@ local STEPS: { Step } = {
 	},
 	{
 		id = "sell",
+		title = "First Sparks",
 		task = "Sell the drop at the Sell Station",
 		goal = { kind = "metric", name = "sold", count = 1 },
 		place = "sell",
@@ -113,6 +123,7 @@ local STEPS: { Step } = {
 	},
 	{
 		id = "upgrades",
+		title = "The Market",
 		task = "Have a look inside the Market",
 		goal = { kind = "window", name = "ShopController" },
 		place = "market",
@@ -124,6 +135,7 @@ local STEPS: { Step } = {
 	},
 	{
 		id = "map",
+		title = "The Atlas",
 		task = "Open the Atlas",
 		goal = { kind = "window", name = "AtlasController" },
 		lines = {
@@ -134,6 +146,7 @@ local STEPS: { Step } = {
 	},
 	{
 		id = "dex",
+		title = "The Dex",
 		task = "Open the Dex",
 		goal = { kind = "window", name = "MellowdexController" },
 		lines = {
@@ -144,6 +157,7 @@ local STEPS: { Step } = {
 	},
 	{
 		id = "rarity",
+		title = "Rare Mellows",
 		goal = { kind = "talk" },
 		lines = {
 			{ text = "About the colours on those pages: grey is common, green and blue are special, purple makes people whisper.", mood = "thinking" },
@@ -151,7 +165,19 @@ local STEPS: { Step } = {
 		},
 	},
 	{
+		id = "goals",
+		title = "Your journey",
+		task = "Open Goals",
+		goal = { kind = "window", name = "GoalsController" },
+		lines = {
+			{ text = "Not sure what to do next? Goals knows. One step at a time, and every step pays in Sparks.", mood = "happy" },
+			{ text = "It goes all the way to a very large, very hot lady. No rush.", mood = "worried" },
+		},
+		hint = { text = "Goals, the checklist in the menu. The red dot means a reward is waiting.", mood = "happy" },
+	},
+	{
 		id = "solo",
+		title = "On your own",
 		task = "Catch 3 different kinds on your own",
 		goal = { kind = "metric", name = "kinds", count = 3 },
 		place = "wild",
@@ -162,6 +188,7 @@ local STEPS: { Step } = {
 	},
 	{
 		id = "goodbye",
+		title = "Good luck!",
 		goal = { kind = "talk" },
 		lines = {
 			{ text = "Three kinds! I'm not crying, I'm a slime, we're just damp.", mood = "proud" },

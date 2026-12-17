@@ -31,6 +31,7 @@ local list: { SettingDef } = {
 	{ key = "sensitivity", label = "Camera Sensitivity", section = "Camera", kind = "slider", default = 1, min = 0.3, max = 2.5, step = 0.05 },
 	{ key = "fov", label = "Field of View", section = "Camera", kind = "slider", default = 70, min = 55, max = 95, step = 1 },
 	{ key = "uiScale", label = "UI Scale", section = "Interface", kind = "slider", default = 1, min = 0.75, max = 1.3, step = 0.05 },
+	{ key = "compass", label = "Compass", section = "Interface", kind = "toggle", default = true, hint = "Directions and places at the top of the screen" },
 	{ key = "language", label = "Language", section = "Interface", kind = "choice", default = "English", options = { "English" }, hint = "More languages after localization" },
 	{ key = "autoVacuum", label = "Auto-Vacuum", section = "Gameplay", kind = "toggle", default = false, hint = "Pulls in nearby Mellows and items without holding the button (key V)" },
 }

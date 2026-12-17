@@ -3,32 +3,31 @@
 	ProfileService — личное пространство игрока:
 	  • SaveSettings(changes: { [key]: value }) — сервер проверяет каждое значение (Config/Settings) и сохраняет в data.settings;
 	  • RedeemCode(code) -> { ok, reason?, rewards? } — промокоды из server/Config/Codes (клиент их не видит):
-	      проверка (Logic/Codes), выдача наград только сервером, отметка data.redeemedCodes[id];
+	      сначала членство в сообществе (CommunityService), затем проверка (Logic/Codes), выдача наград только сервером, отметка data.redeemedCodes[id];
 	  • NewsSeen(id) — номер последней прочитанной новости (для значка «новое» на кнопке News).
 ]]
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Net = require(Shared.Net)
 local Guard = require(Shared.Util.Guard)
 local Settings = require(Shared.Config.Settings)
-local VacuumSkins = require(Shared.Config.VacuumSkins)
 local Items = require(Shared.Config.Items)
 local News = require(Shared.Config.News)
 local CodesLogic = require(Shared.Logic.Codes)
-local Capsule = require(Shared.Logic.Capsule)
 local Bubbles = require(Shared.Logic.Bubbles)
 local Capacity = require(Shared.Logic.Capacity)
 
 local Codes = require(script.Parent.Parent.Config.Codes)
+local CommunityService = require(script.Parent.CommunityService)
 local DataService = require(script.Parent.DataService)
+local RewardService = require(script.Parent.RewardService)
 
 local ProfileService = {
 	Name = "ProfileService",
 }
-
-local random = Random.new()
 
 local function notify(player: Player, kind: string, text: string)
 	Net.fireClient("Notify", player, kind, text)
@@ -57,44 +56,10 @@ end
 local function grant(player: Player, rewards: { any }): { { kind: string, text: string, id: string? } }
 	local given = {}
 	for _, reward in rewards do
-		if reward.kind == "sparks" and reward.amount then
-			DataService:Update(player, { "sparks" }, function(old: number)
-				return old + reward.amount
-			end)
-			table.insert(given, { kind = "sparks", text = `+{reward.amount} Sparks` })
-		elseif reward.kind == "skin" and reward.id and VacuumSkins.byId[reward.id] then
-			local data = DataService:Get(player)
-			local skin = VacuumSkins.get(reward.id)
-			if data and data.skins.owned[reward.id] then
-				-- Уже есть — компенсация как за повтор из капсулы.
-				local refund = Capsule.DUPLICATE_REFUND[skin.rarity] or 150
-				DataService:Update(player, { "sparks" }, function(old: number)
-					return old + refund
-				end)
-				table.insert(given, { kind = "sparks", text = `{skin.displayName} (owned) → +{refund} Sparks` })
-			else
-				DataService:Update(player, { "skins", "owned", reward.id }, function()
-					return true
-				end)
-				table.insert(given, { kind = "skin", id = reward.id, text = `Skin: {skin.displayName}` })
-			end
-		elseif reward.kind == "capsule" then
-			for _ = 1, reward.count or 1 do
-				local skinId = Capsule.roll(random:NextNumber(), random:NextNumber())
-				local data = DataService:Get(player)
-				local skin = VacuumSkins.get(skinId)
-				if data and data.skins.owned[skinId] then
-					local refund = Capsule.DUPLICATE_REFUND[skin.rarity] or 150
-					DataService:Update(player, { "sparks" }, function(old: number)
-						return old + refund
-					end)
-					table.insert(given, { kind = "sparks", text = `Capsule: {skin.displayName} (owned) → +{refund} Sparks` })
-				else
-					DataService:Update(player, { "skins", "owned", skinId }, function()
-						return true
-					end)
-					table.insert(given, { kind = "skin", id = skinId, text = `Capsule: {skin.displayName}` })
-				end
+		if reward.kind ~= "food" then
+			-- Всё, кроме еды, выдаёт общий RewardService (Sparks, материалы, скины, капсулы, рюкзаки).
+			for _, item in RewardService:Grant(player, { { kind = reward.kind, id = reward.id, amount = reward.amount or reward.count or 1 } } :: any) do
+				table.insert(given, item)
 			end
 		elseif reward.kind == "food" and reward.id and Items[reward.id] then
 			local data = DataService:Get(player)
@@ -122,7 +87,32 @@ local function grant(player: Player, rewards: { any }): { { kind: string, text: 
 	return given
 end
 
-local function onRedeem(player: Player, input: string): any
+-- Защита от перебора: WRONG_LIMIT неизвестных кодов подряд — пауза. Один запрос игрока за раз.
+local WRONG_LIMIT = 6
+local LOCK_SECONDS = 60
+local checking: { [Player]: boolean } = {}
+local wrong: { [Player]: { count: number, lockedUntil: number } } = {}
+
+local MEMBER_REASON = {
+	guest = "Join our community first, then try again",
+	error = "Roblox did not answer. Please try again in a moment",
+	unset = "Codes open together with our community. Soon!",
+}
+
+local function redeem(player: Player, input: string): any
+	local state = wrong[player] or { count = 0, lockedUntil = 0 }
+	wrong[player] = state
+	if os.clock() < state.lockedUntil then
+		return { ok = false, reason = `Too many tries. Wait {math.ceil(state.lockedUntil - os.clock())} s` }
+	end
+	if DataService:Get(player) == nil then
+		return { ok = false, reason = "Data not loaded" }
+	end
+	local membership = CommunityService:Status(player)
+	if membership ~= "member" then
+		return { ok = false, reason = (MEMBER_REASON :: any)[membership], membership = membership }
+	end
+	-- Проверка сообщества ждала ответа Roblox: данные берём заново, дальше до отметки пауз нет.
 	local data = DataService:Get(player)
 	if data == nil then
 		return { ok = false, reason = "Data not loaded" }
@@ -131,8 +121,16 @@ local function onRedeem(player: Player, input: string): any
 	local def = Codes.byId[code]
 	local ok, reason = CodesLogic.check(def, data, os.time())
 	if not ok then
+		if def == nil then
+			state.count += 1
+			if state.count >= WRONG_LIMIT then
+				state.count = 0
+				state.lockedUntil = os.clock() + LOCK_SECONDS
+			end
+		end
 		return { ok = false, reason = reason }
 	end
+	state.count = 0
 	-- Отметка до выдачи: двойной запрос не даст награду дважды.
 	DataService:Update(player, { "redeemedCodes", (def :: any).id }, function()
 		return true
@@ -142,7 +140,30 @@ local function onRedeem(player: Player, input: string): any
 	return { ok = true, rewards = given }
 end
 
+local function onRedeem(player: Player, input: string): any
+	if checking[player] then
+		return { ok = false, reason = "Still checking the last code" }
+	end
+	checking[player] = true
+	local ok, result = pcall(redeem, player, input)
+	checking[player] = nil
+	if not ok then
+		warn(`[SlimeWorld][Codes] {result}`)
+		return { ok = false, reason = "Something went wrong. Try again" }
+	end
+	return result
+end
+
+-- Dev-проверки Studio: тот же путь, что и Remote.
+function ProfileService.Redeem(_self, player: Player, input: string): any
+	return onRedeem(player, input)
+end
+
 function ProfileService.Start(_self)
+	Players.PlayerRemoving:Connect(function(player)
+		checking[player] = nil
+		wrong[player] = nil
+	end)
 	Net.onServerEvent("SaveSettings", {
 		function(value)
 			return type(value) == "table"

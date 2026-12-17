@@ -39,6 +39,8 @@ local caption: TextLabel
 local diamond: Frame
 
 type Goal = { position: Vector3, text: string }
+local current: Goal? = nil
+local tour: { place: string, text: string }? = nil -- обучение: пока идёт, метка ведёт по его шагам
 
 local function ranchFolder(): Instance?
 	local index = player:GetAttribute("PlotIndex")
@@ -220,7 +222,20 @@ local function stepGoal(data: any, origin: Vector3, step: any): Goal?
 	return nil
 end
 
+-- Куда ведёт метка сейчас (для компаса).
+function GuideController.GetTarget(_self): Goal?
+	return current
+end
+
+-- Шаг обучения с местом: метка показывает туда же, куда и гид. nil — обычный путь.
+function GuideController.SetTour(_self, place: string?, text: string?)
+	tour = if place then { place = place, text = text or "" } else nil
+end
+
 local function goal(data: any, origin: Vector3): Goal?
+	if tour then
+		return mark(GuideController:PlacePosition(tour.place), tour.text)
+	end
 	local step = Goals.currentStep(data)
 	if step then
 		return stepGoal(data, origin, step)
@@ -278,10 +293,12 @@ function GuideController.Start(_self)
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if data == nil or root == nil then
+			current = nil
 			billboard.Enabled = false
 			return
 		end
 		local target = goal(data, root.Position)
+		current = target
 		if target == nil then
 			billboard.Enabled = false
 			return

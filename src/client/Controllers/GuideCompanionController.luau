@@ -180,12 +180,17 @@ local function goalDone(data: any, step: Tutorial.Step): boolean
 	return true
 end
 
-local function progressText(data: any, step: Tutorial.Step): string?
+-- Счёт «1/3» и доля шага для полосы пути.
+local function progress(data: any, step: Tutorial.Step): (string?, number)
 	local goal = step.goal
 	if goal.kind == "metric" and (goal.count or 1) > 1 then
-		return `{math.min(Goals.metric(data, goal.name :: string), goal.count :: number)}/{goal.count}`
+		local count = goal.count :: number
+		local done = math.min(Goals.metric(data, goal.name :: string), count)
+		return `{done}/{count}`, done / count
+	elseif goal.kind == "move" then
+		return nil, math.clamp(walked / (goal.distance or 20), 0, 1)
 	end
-	return nil
+	return nil, 0
 end
 
 local function begin(index: number)
@@ -198,15 +203,18 @@ local function begin(index: number)
 	actionSeen = false
 	windowSeen = nil
 	local step = Tutorial.STEPS[index]
-	GuideDialogue.setSkippable(true)
+	GuideDialogue.setStep(step.title, index, #Tutorial.STEPS)
+	GuideController:SetTour(nil)
 	GuideDialogue.say(step.lines, function()
 		spoken = true
 		nextHintAt = os.clock() + Tutorial.HINT_AFTER
+		GuideController:SetTour(step.place, step.title)
 	end)
 end
 
 local function stopTutorial()
 	active = 0
+	GuideController:SetTour(nil)
 	GuideDialogue.hide()
 end
 
@@ -320,7 +328,7 @@ local function setPrompt(on: boolean)
 				end
 			end
 			lastChat = options[math.random(1, #options)]
-			GuideDialogue.setSkippable(false)
+			GuideDialogue.setStep(nil)
 			GuideDialogue.say({ Tutorial.CHATS[lastChat] })
 		end)
 		prompt = created
@@ -375,7 +383,7 @@ local function think(data: any, root: BasePart)
 		return
 	end
 	if spoken and not GuideDialogue.busy() then
-		GuideDialogue.task(step.task, progressText(data, step))
+		GuideDialogue.task(step.task, progress(data, step))
 		if step.hint and os.clock() > nextHintAt and opened == nil then
 			nextHintAt = os.clock() + Tutorial.HINT_REPEAT
 			GuideDialogue.say({ step.hint })

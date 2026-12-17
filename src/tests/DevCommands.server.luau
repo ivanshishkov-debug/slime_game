@@ -420,6 +420,67 @@ local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 		end)
 		return true
 	end,
+	-- member yes|no|error|off — имитировать ответ проверки сообщества; codesui <код>|open — окно кодов (без аргумента закрыть).
+	member = function(player, arg)
+		player:SetAttribute("DevMember", if arg == "off" then nil else arg)
+		return true
+	end,
+	codesui = function(player, arg)
+		if arg and arg ~= "" and arg ~= "open" then
+			DataService:Update(player, { "redeemedCodes", string.upper(arg) }, function()
+				return nil -- чтобы одно и то же окно можно было посмотреть снова
+			end)
+		end
+		player:SetAttribute("DevOpenCodes", arg or "")
+		return true
+	end,
+	-- codecheck — промокоды по всем веткам; отметки и Sparks после проверки возвращаются.
+	codecheck = function(player)
+		task.spawn(function()
+			local ProfileService = require(Services.ProfileService) :: any
+			local data = DataService:Get(player)
+			local before = table.clone(data.redeemedCodes)
+			local sparks = data.sparks
+			local simulated = player:GetAttribute("DevMember")
+			DataService:Update(player, { "redeemedCodes" }, function()
+				return {}
+			end)
+			local function try(label: string, member: string?, code: string)
+				player:SetAttribute("DevMember", member)
+				local result = ProfileService:Redeem(player, code)
+				local texts = {}
+				for _, reward in result.rewards or {} do
+					table.insert(texts, reward.text)
+				end
+				print(`[CodeCheck] {label}: ok={result.ok} {result.reason or ""} {table.concat(texts, ", ")} | marked={DataService:Get(player).redeemedCodes[string.upper(code)] == true}`)
+			end
+			try("community not set", nil, "WELCOME")
+			try("not a member", "no", "WELCOME")
+			try("roblox down", "error", "WELCOME")
+			try("member", "yes", "welcome")
+			try("twice", "yes", "WELCOME")
+			-- Два запроса в один кадр: награда только одна.
+			local start = DataService:Get(player).sparks
+			for _ = 1, 2 do
+				task.spawn(try, "parallel", "yes", "GLOOMWOOD")
+			end
+			task.wait(0.5)
+			print(`[CodeCheck] parallel sparks +{DataService:Get(player).sparks - start} (want 1500)`)
+			for _ = 1, 7 do
+				try("guess", "yes", "NOPE")
+			end
+			try("locked out", "yes", "EVERWINTER")
+			player:SetAttribute("DevMember", simulated)
+			DataService:Update(player, { "redeemedCodes" }, function()
+				return before
+			end)
+			DataService:Update(player, { "sparks" }, function()
+				return sparks
+			end)
+			print("[CodeCheck] done")
+		end)
+		return true
+	end,
 	-- thawcheck — растопить три вмёрзшие находки Everwinter через Drain; затем то же без перерождения (должен быть отказ).
 	thawcheck = function(player)
 		task.spawn(function()
@@ -790,7 +851,18 @@ local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 		return true
 	end,
 	-- tour <skip|restart> — обучение с гидом.
+	-- tour step <n> — сразу к шагу n; photo on|off — спрятать весь интерфейс для снимков страницы игры.
+	photo = function(player, arg)
+		player:SetAttribute("DevPhoto", arg ~= "off")
+		return true
+	end,
 	tour = function(player, arg)
+		local step = tonumber(string.match(arg or "", "^step (%d+)$") or "")
+		if step then
+			return DataService:Update(player, { "tutorial" }, function(old)
+				return { step = step, done = false, rewarded = old.rewarded }
+			end)
+		end
 		TutorialService:Action(player, if arg == "restart" then "restart" else "skip", 1)
 		return true
 	end,

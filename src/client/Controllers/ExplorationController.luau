@@ -342,7 +342,7 @@ local function banner(kicker: string, title: string, text: string, accent: Color
 	local frame = Theme.panel(gui, C.panel, {
 		Name = "Banner",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 64),
+		Position = UDim2.new(0.5, 0, 0, math.max(64, (player:GetAttribute("TourBottom") or 0) + 8)),
 		Size = UDim2.fromOffset(420, if text ~= "" then 86 else 62),
 	})
 	local band = Instance.new("Frame")
@@ -617,8 +617,15 @@ end
 
 local waypoint: BillboardGui? = nil
 local waypointAnchor: Part? = nil
+local route: { position: Vector3, text: string, color: Color3 }? = nil
+
+-- Маршрут для компаса (CompassController).
+function ExplorationController.GetWaypoint(_self): { position: Vector3, text: string, color: Color3 }?
+	return route
+end
 
 function ExplorationController.ClearWaypoint(_self)
+	route = nil
 	if waypoint then
 		waypoint:Destroy()
 		waypoint = nil
@@ -646,6 +653,7 @@ function ExplorationController.SetWaypoint(self, at: Vector3, label: string, col
 	anchor.Position = Vector3.new(at.X, (if hit then hit.Position.Y else at.Y) + 8, at.Z)
 	anchor.Parent = workspace
 	waypointAnchor = anchor
+	route = { position = anchor.Position, text = label, color = color or C.red }
 	local board = Instance.new("BillboardGui")
 	board.Size = UDim2.fromOffset(170, 58)
 	board.AlwaysOnTop = true

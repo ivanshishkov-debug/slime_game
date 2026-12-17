@@ -168,7 +168,7 @@ local areas: { [string]: Area } = {
 			hall = Vector3.new(540, 9, -336),
 			hallRadius = 13,
 		},
-		description = "A cooled lava tube under the southern ridge, lit by sun crystals.",
+		description = "A cooled lava tube under the northern ridge, lit by sun crystals.",
 	},
 }
 

@@ -111,6 +111,10 @@ function RewardService.Grant(_self, player: Player, grants: { Loot.Grant }): { G
 					return true
 				end)
 				table.insert(given, { kind = "backpack", id = def.id, amount = 1, text = `Backpack: {def.displayName}` })
+			elseif data and def.cost then
+				local refund = math.floor(def.cost / 2)
+				addSparks(player, refund)
+				table.insert(given, { kind = "sparks", amount = refund, text = `{def.displayName} (owned) → +{refund} Sparks` })
 			end
 		elseif grant.kind == "relic" and grant.id then
 			giveRelic(player, grant.id :: string, given)

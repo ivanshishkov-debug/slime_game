@@ -1039,6 +1039,21 @@ local function renderVacuum()
 	tankText.Text = if ratio >= 1 then "TANK FULL" else `Tank {used} / {#data.bubbles}`
 end
 
+-- Обучение занимает место карточки цели (TourBottom — нижний край его окна): цель прячем, тосты сдвигаем ниже.
+local function applyTour()
+	local bottom = player:GetAttribute("TourBottom") or 0
+	local card = gui:FindFirstChild("Objective") :: GuiObject?
+	if card then
+		card.Visible = bottom == 0 and player:GetAttribute("InCombat") ~= true
+	end
+	toastStack.Position = UDim2.new(0.5, 0, 0, math.max(112, bottom + 10))
+	-- На телефоне строка меню стоит там же, где окно реплик: пока гид говорит, меню уступает место.
+	local dock = gui:FindFirstChild("Menu") :: GuiObject?
+	if dock then
+		dock.Visible = player:GetAttribute("InCombat") ~= true and not (Theme.isCompact() and player:GetAttribute("TourSpeaking") == true)
+	end
+end
+
 -- Режим боя (атрибут InCombat ставит CombatController): прячем всё, что не нужно в схватке, —
 -- меню, карточку цели, Sparks, подсказки, погоду, старые тосты. Остаются слоты, здоровье и полоса босса.
 local COMBAT_HIDE = { "Menu", "Objective", "Sparks" }
@@ -1058,6 +1073,7 @@ local function applyCombat()
 			other.Enabled = not on
 		end
 	end
+	applyTour()
 	if on then
 		for _, child in toastStack:GetChildren() do
 			if child:IsA("GuiObject") then
@@ -1069,6 +1085,8 @@ end
 
 function HudController.Start(_self)
 	build()
+	player:GetAttributeChangedSignal("TourBottom"):Connect(applyTour)
+	player:GetAttributeChangedSignal("TourSpeaking"):Connect(applyTour)
 	player:GetAttributeChangedSignal("InCombat"):Connect(applyCombat)
 	for _, key in { "vacuums", "skins", "bubbles" } do
 		DataController:Observe(key, renderVacuum)

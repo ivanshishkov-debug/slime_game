@@ -255,7 +255,7 @@ local RITES: { RiteDef } = {
 			{ id = "seal_tube", at = Vector3.new(546, 0, -332), cave = "lava_tube", label = "Unlock the seal" },
 			{ id = "seal_terrace", at = Vector3.new(708, 0, 96), label = "Unlock the seal" },
 		},
-		done = "The Kiln Seals are open. The path to Kilnmother awaits north.",
+		done = "The Kiln Seals are open. The path to Kilnmother awaits south.",
 	},
 }
 

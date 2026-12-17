@@ -90,7 +90,7 @@ local function toast(text: string, color: Color3)
 	end
 	local frame = Theme.panel(toastGui :: ScreenGui, Theme.COLORS.panel, {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 150),
+		Position = UDim2.new(0.5, 0, 0, math.max(150, (Players.LocalPlayer:GetAttribute("TourBottom") or 0) + 46)),
 		Size = UDim2.fromOffset(300, 40),
 	})
 	Theme.stroke(frame, 3, color)
