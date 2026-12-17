@@ -40,12 +40,12 @@ local CATEGORY_COLOR: { [string]: Color3 } = {
 local HELP = {
 	{ title = "Catching", text = "Hold the left mouse button (or tap Catch) while aiming at a Mellow. Your vacuum locks onto the closest Mellow it can catch. A red outline means it is too strong — buy a stronger vacuum in the Shop." },
 	{ title = "Vacuums", text = "Each model has its own power, tank size, suction speed and range. Power decides which Mellows you can catch. The 5th model (Aether Relic) catches everything in Mossmeadow and opens Gloomwood." },
-	{ title = "Ranch", text = "Release Mellows (right mouse) into your corrals. Feed them: hungry Mellows droop, fed ones get happy and drop resources. Mixed corrals with friends make them happier." },
+	{ title = "Ranch", text = "Release Mellows (G) into your corrals. Feed them: hungry Mellows droop, fed ones get happy and drop resources. Mixed corrals with friends make them happier." },
 	{ title = "Selling", text = "Bring resources to the Sell Station in the hub. Prices change with demand — check the Prices tab of the Shop." },
 	{ title = "Habitats", text = "Every Mellow lives in its own place: Moonpool, Lantern Glade, Lava Fields, Volcano Slopes... The Mellowdex shows where. Mythic Mellows hide in hard-to-reach spots." },
 	{ title = "Moods", text = "Icons above Mellows show how they feel: ! scared, ? curious, ... hungry, heart happy, z Z asleep. Most Mellows sleep at night." },
 	{ title = "Skins", text = "Skins change how your vacuum looks and fit every model. Open Skin Capsules in the Shop, compare them in the Skin Collection." },
-	{ title = "Controls", text = "PC: LMB catch, RMB/G release, 1-8 food slots, Q slime bag, F attack, Shift sprint, E use, Ctrl free cursor, M menu. Gamepad: RT catch, LT release, Start menu." },
+	{ title = "Controls", text = "PC: LMB catch, G release, hold RMB to turn the camera, wheel to zoom, 1-8 slots, Q slime bag, F attack, Shift sprint, E use, Ctrl aim camera, M menu. Gamepad: RT catch, LT release, Start menu." },
 }
 
 local NewsController = {

@@ -3,14 +3,19 @@
 	AimController — камера и прицел палочки.
 
 	Режимы (по последнему устройству ввода):
-	  Mouse   — камера через плечо, курсор зафиксирован в центре, прицел-точка, персонаж смотрит по камере;
-	  Gamepad — камера через плечо без фиксации курсора;
+	  Mouse   — обычная камера Roblox: курсор свободен, ПКМ с движением мыши вращает камеру, колесо приближает и отдаляет.
+	            Целимся курсором: цель — то, на что он наведён. Персонаж бежит куда идёт, а когда пылесос работает
+	            или что-то выпускают — поворачивается к курсору. Ctrl — камера через плечо с прицелом в центре и обратно;
+	  Gamepad — камера через плечо, прицел в центре;
 	  Touch   — обычная камера, авто-прицел по направлению камеры в широком конусе.
 	Цель — объект с тегом WandTarget в конусе и дальности палочки, с прямой видимостью; подсвечивается Highlight.
+	Поворот делает AlignOrientation. Запись root.CFrame каждый кадр сбивала физику прыжка: он выходил ниже и рывками.
 
 	API:
 		AimController.TargetChanged: Signal<Instance?>
 		AimController:GetTarget() -> Instance?
+		AimController:GetAimRay() -> Ray                   -- куда целимся (курсор, прицел или центр экрана)
+		AimController:FaceAim(seconds)                     -- повернуться к прицелу на время (бросок)
 		AimController:PushCursorUnlock(reason) / :PopCursorUnlock(reason)  -- для открытых окон UI
 ]]
 
@@ -35,6 +40,7 @@ type AimMode = "Mouse" | "Gamepad" | "Touch"
 
 local W = Gameplay.Wand
 local RENDER_STEP_NAME = "SlimeWorld_Aim"
+local IS_STUDIO = RunService:IsStudio()
 local AIM_INTERVAL = 1 / W.AIM_UPDATE_HZ
 
 local AimController = {
@@ -46,6 +52,11 @@ local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local mode: AimMode = if UserInputService.TouchEnabled and not UserInputService.MouseEnabled then "Touch" else "Mouse"
 local unlockReasons: { [string]: boolean } = {}
+local shoulderMode = false -- Ctrl: камера через плечо с зажатым курсором
+local wasLocked = false
+local faceUntil = 0
+local align: AlignOrientation? = nil
+local ZOOM_MIN, ZOOM_MAX = 6, 60
 local vacuum = Vacuums.get(nil)
 local range = vacuum.range
 local targetCatchable = true
@@ -118,7 +129,7 @@ local function modeFromInput(inputType: Enum.UserInputType): AimMode?
 end
 
 local function cursorLocked(): boolean
-	return mode == "Mouse" and next(unlockReasons) == nil
+	return mode == "Mouse" and shoulderMode and next(unlockReasons) == nil
 end
 
 local function buildCrosshair()
@@ -164,6 +175,30 @@ local function hasLineOfSight(origin: Vector3, candidate: Instance, position: Ve
 	return result == nil or result.Instance:IsDescendantOf(candidate) or result.Instance == candidate
 end
 
+-- Свободный курсор: объект прямо под ним (или в полшаге — лучом потолще), если пылесос до него достаёт.
+local POINT_RADIUS = 1.2
+local function underCursor(ray: Ray, root: BasePart, character: Model): Instance?
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	local reach = (ray.Origin - root.Position).Magnitude + range + 4
+	local direction = ray.Direction.Unit * reach
+	for _, hit in { workspace:Raycast(ray.Origin, direction, params) or false, workspace:Spherecast(ray.Origin, POINT_RADIUS, direction, params) or false } do
+		local node: Instance? = if hit then (hit :: RaycastResult).Instance else nil
+		while node and node ~= workspace do
+			if CollectionService:HasTag(node, Tags.WAND_TARGET) then
+				local position = targetPosition(node)
+				if node:GetAttribute("State") ~= "Penned" and position and (position - root.Position).Magnitude <= range then
+					return node
+				end
+				break
+			end
+			node = node.Parent
+		end
+	end
+	return nil
+end
+
 local function setTarget(newTarget: Instance?)
 	local ok = newTarget == nil or catchable(newTarget)
 	if newTarget == target and ok == targetCatchable then
@@ -190,17 +225,8 @@ local function setTarget(newTarget: Instance?)
 end
 
 local function selectTarget(character: Model, root: BasePart)
-	local origin: Vector3
-	local direction: Vector3
-	if mode == "Touch" then
-		origin = camera.CFrame.Position
-		direction = camera.CFrame.LookVector
-	else
-		local viewport = camera.ViewportSize
-		local ray = camera:ViewportPointToRay(viewport.X / 2, viewport.Y / 2)
-		origin = ray.Origin
-		direction = ray.Direction
-	end
+	local ray = AimController:GetAimRay()
+	local origin, direction = ray.Origin, ray.Direction
 
 	local candidates: { AimMath.Candidate } = {}
 	for _, instance in CollectionService:GetTagged(Tags.WAND_TARGET) do
@@ -225,6 +251,13 @@ local function selectTarget(character: Model, root: BasePart)
 			end
 		end
 	end
+	if mode == "Mouse" and not cursorLocked() then
+		local pointed = underCursor(ray, root, character)
+		if pointed then
+			setTarget(pointed)
+			return
+		end
+	end
 	local ranked = AimMath.rank(origin, direction, root.Position, candidates, cone, range)
 	local fallback: Instance? = nil
 	for index = 1, math.min(#ranked, W.AIM_MAX_LOS_CHECKS + 3) do
@@ -241,34 +274,75 @@ local function selectTarget(character: Model, root: BasePart)
 	setTarget(fallback)
 end
 
+-- Поворот к прицелу: крутит физика, позиция и вертикальная скорость персонажа не трогаются.
+local function turn(root: BasePart, on: boolean)
+	local current = align
+	if current == nil or current.Parent ~= root then
+		local attachment = root:FindFirstChild("AimAttachment") :: Attachment? or Instance.new("Attachment")
+		attachment.Name = "AimAttachment"
+		attachment.Parent = root
+		current = Instance.new("AlignOrientation")
+		current.Name = "AimAlign"
+		current.Mode = Enum.OrientationAlignmentMode.OneAttachment
+		current.Attachment0 = attachment
+		current.MaxTorque = 1e6
+		current.Responsiveness = 60
+		current.Enabled = false
+		current.Parent = root
+		align = current
+	end
+	local constraint = current :: AlignOrientation
+	if on then
+		local ray = AimController:GetAimRay()
+		local flat: Vector3
+		if mode == "Mouse" and not cursorLocked() then
+			-- К точке под курсором: плоскость на высоте персонажа, для неба — просто направление взгляда.
+			local t = if math.abs(ray.Direction.Y) > 1e-3 then (root.Position.Y - ray.Origin.Y) / ray.Direction.Y else -1
+			flat = if t > 0 and t < 400 then ray.Origin + ray.Direction * t - root.Position else ray.Direction
+		else
+			flat = ray.Direction
+		end
+		flat *= Vector3.new(1, 0, 1)
+		if flat.Magnitude > 1e-3 then
+			constraint.CFrame = CFrame.lookAt(Vector3.zero, flat)
+		end
+	end
+	constraint.Enabled = on
+end
+
 local function update(dt: number)
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	-- Курсор — до раннего выхода: в главном меню (MenuOpen) он должен освободиться.
-	-- Раньше выход был выше, мышь оставалась зажатой в центре экрана, и в меню нажималась только Play (по центру).
+	-- Без прицела MouseBehavior не трогаем каждый кадр: им управляет камера Roblox, пока зажата ПКМ.
 	local locked = cursorLocked() and player:GetAttribute("MenuOpen") ~= true
-	UserInputService.MouseBehavior = if locked then Enum.MouseBehavior.LockCenter else Enum.MouseBehavior.Default
-	UserInputService.MouseIconEnabled = not locked
+	if locked then
+		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+	elseif wasLocked then
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+	end
+	if locked ~= wasLocked then
+		UserInputService.MouseIconEnabled = not locked
+	end
+	wasLocked = locked
 	if character == nil or humanoid == nil or root == nil or humanoid.Health <= 0 or player:GetAttribute("MenuOpen") == true then
 		setTarget(nil)
+		if crosshair then
+			crosshair.Visible = false
+		end
 		return
 	end
 
-	local shoulder = mode ~= "Touch" and next(unlockReasons) == nil
+	local shoulder = locked or (mode == "Gamepad" and next(unlockReasons) == nil)
 	humanoid.CameraOffset = if shoulder then W.SHOULDER_OFFSET else Vector3.zero
-	humanoid.AutoRotate = not shoulder or humanoid.Sit
 	if crosshair then
 		crosshair.Visible = shoulder
 	end
-
-	if shoulder and not humanoid.Sit then
-		local look = camera.CFrame.LookVector
-		local flat = Vector3.new(look.X, 0, look.Z)
-		if flat.Magnitude > 1e-3 then
-			root.CFrame = CFrame.lookAt(root.Position, root.Position + flat)
-		end
-	end
+	local busy = InputController:IsHeld("Capture") or InputController:IsHeld("Attack") or os.clock() < faceUntil
+	local facing = not humanoid.Sit and (shoulder or (mode == "Mouse" and busy and next(unlockReasons) == nil))
+	humanoid.AutoRotate = not facing
+	turn(root, facing)
 
 	aimAccumulator += dt
 	if aimAccumulator >= AIM_INTERVAL then
@@ -280,14 +354,12 @@ end
 function AimController.Start(_self)
 	buildCrosshair()
 
-	-- Ctrl: свободный курсор (выход из режима прицела) и обратно.
+	player.CameraMinZoomDistance = ZOOM_MIN
+	player.CameraMaxZoomDistance = ZOOM_MAX
+
 	InputController.ActionBegan:Connect(function(action)
 		if action == "ToggleCursor" then
-			if unlockReasons.ToggleCursor then
-				unlockReasons.ToggleCursor = nil
-			else
-				unlockReasons.ToggleCursor = true
-			end
+			shoulderMode = not shoulderMode
 		end
 	end)
 
@@ -304,6 +376,25 @@ function AimController.Start(_self)
 	end)
 
 	RunService:BindToRenderStep(RENDER_STEP_NAME, Enum.RenderPriority.Camera.Value + 1, update)
+end
+
+function AimController.GetAimRay(_self): Ray
+	if mode == "Mouse" and not cursorLocked() then
+		local mouse = UserInputService:GetMouseLocation()
+		local simulated = IS_STUDIO and player:GetAttribute("DevMouse")
+		if typeof(simulated) == "Vector2" then
+			mouse = simulated
+		end
+		if mouse.X > 0 and mouse.Y > 0 then -- мышь ещё не двигали: целимся в центр
+			return camera:ViewportPointToRay(mouse.X, mouse.Y)
+		end
+	end
+	local viewport = camera.ViewportSize
+	return camera:ViewportPointToRay(viewport.X / 2, viewport.Y / 2)
+end
+
+function AimController.FaceAim(_self, seconds: number)
+	faceUntil = os.clock() + seconds
 end
 
 function AimController.GetTarget(_self): Instance?

@@ -63,9 +63,9 @@ local TEXT_X = 132
 local TASK_HEIGHT = 50
 
 local KEYS = {
-	Mouse = { move = "WASD", run = "Shift", jump = "Space", capture = "the left mouse button", release = "the right mouse button", bag = "Q", talk = "T" },
-	Gamepad = { move = "Left stick", run = "L3", jump = "A", capture = "R2", release = "L2", bag = "D-pad up", talk = "D-pad down" },
-	Touch = { move = "The left thumb pad", run = "the sneaker button", jump = "the arrow", capture = "the green vacuum button", release = "the purple button", bag = "The round slot", talk = "Tap" },
+	Mouse = { move = "WASD", look = "Holding the right mouse button", run = "Shift", jump = "Space", capture = "the left mouse button", release = "G", bag = "Q", talk = "T" },
+	Gamepad = { move = "Left stick", look = "The right stick", run = "L3", jump = "A", capture = "R2", release = "L2", bag = "D-pad up", talk = "D-pad down" },
+	Touch = { move = "The left thumb pad", look = "A finger on the right side", run = "the sneaker button", jump = "the arrow", capture = "the green vacuum button", release = "the purple button", bag = "The round slot", talk = "Tap" },
 }
 
 local function device(): string

@@ -290,11 +290,9 @@ local function update(dt: number)
 			else
 				-- ЛКМ: только если прицел на противнике (агрессивный в прицеле или цель почти по центру).
 				local aimed = AimController:GetTarget()
-				if UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter and UserInputService.MouseEnabled then
+				if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse and UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
 					-- Свободный курсор: цель — противник под мышью (луч из камеры), конус чуть шире прицела.
-					local mouse = UserInputService:GetMouseLocation()
-					local ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
-					target = pickTarget(0.93, ray.Direction)
+					target = pickTarget(0.93, AimController:GetAimRay().Direction)
 				elseif aimed and aimed:GetAttribute("CombatTarget") ~= nil then
 					target = aimed
 				else

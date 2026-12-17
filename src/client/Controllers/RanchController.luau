@@ -263,7 +263,7 @@ local function render()
 		return a.speciesId < b.speciesId or (a.speciesId == b.speciesId and (a.variant or "") < (b.variant or ""))
 	end)
 	if #order == 0 then
-		Widgets.empty(grid, "Nobody lives here yet. Pick a Mellow from your slime bag (Q), face the corral and release it (RMB or G).")
+		Widgets.empty(grid, "Nobody lives here yet. Pick a Mellow from your slime bag (Q), face the corral and release it (G).")
 		return
 	end
 	for i, group in order do

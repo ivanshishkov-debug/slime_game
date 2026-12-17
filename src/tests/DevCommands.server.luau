@@ -851,6 +851,23 @@ local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 		return true
 	end,
 	-- tour <skip|restart> — обучение с гидом.
+	-- jumpcheck — измерить прыжок на клиенте (DevCameraController).
+	jumpcheck = function(player)
+		player:SetAttribute("DevJump", os.clock())
+		return true
+	end,
+	-- aimcheck — выпуск к курсору и ловля курсором (клиент); слаймы из сумки.
+	aimcheck = function(player)
+		player:SetAttribute("DevAim", os.clock())
+		return true
+	end,
+	jumpwatch = function(player)
+		DataService:Update(player, { "upgrades", "puffer_pack" }, function()
+			return 1
+		end)
+		player:SetAttribute("DevJumpWatch", os.clock())
+		return true
+	end,
 	-- tour step <n> — сразу к шагу n; photo on|off — спрятать весь интерфейс для снимков страницы игры.
 	photo = function(player, arg)
 		player:SetAttribute("DevPhoto", arg ~= "off")

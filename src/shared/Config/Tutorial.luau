@@ -4,7 +4,7 @@
 
 	Шаг:
 	  title — название шага в окне обучения;
-	  lines — реплики по порядку { text, mood }; в тексте подставляются кнопки устройства: {move} {run} {jump}
+	  lines — реплики по порядку { text, mood }; в тексте подставляются кнопки устройства: {move} {look} {run} {jump}
 	    {capture} {release} {bag} {talk};
 	  task  — короткое задание в карточке гида, пока условие не выполнено;
 	  goal  — когда шаг пройден:
@@ -41,6 +41,7 @@ local STEPS: { Step } = {
 		goal = { kind = "move", distance = 30 },
 		lines = {
 			{ text = "Let's stretch. {move} to walk, {run} to hurry, {jump} to jump. I mostly wobble.", mood = "happy" },
+			{ text = "And look around! {look} turns the camera.", mood = "joy" },
 		},
 		hint = { text = "Any direction is fine. I'm not picky. {move}, remember?", mood = "thinking" },
 	},

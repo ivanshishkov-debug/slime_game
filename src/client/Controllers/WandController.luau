@@ -41,7 +41,6 @@ local WandController = {
 }
 
 local player = Players.LocalPlayer
-local camera = workspace.CurrentCamera
 local activeSlot = 1
 local holdTarget: Instance? = nil
 local holdTime = 0
@@ -271,16 +270,27 @@ local function updateCapture(dt: number)
 	progressOn(autoTarget, dt)
 end
 
+-- Куда бросать: от персонажа к точке под прицелом или курсором (в небо — по лучу).
 local function aimDirection(): Vector3
-	local viewport = camera.ViewportSize
-	local ray = camera:ViewportPointToRay(viewport.X / 2, viewport.Y / 2)
-	return ray.Direction.Unit
+	local ray = AimController:GetAimRay()
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if root == nil or character == nil then
+		return ray.Direction.Unit
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { character }
+	local hit = workspace:Raycast(ray.Origin, ray.Direction.Unit * 300, params)
+	local offset = if hit then hit.Position - root.Position else ray.Direction
+	return if offset.Magnitude > 1 then offset.Unit else ray.Direction.Unit
 end
 
 function WandController.Start(_self)
 	InputController.ActionBegan:Connect(function(action, slot)
 		if action == "Release" then
 			releasedAt = os.clock()
+			AimController:FaceAim(0.5)
 			Net.fireServer("WandRelease", activeSlot, aimDirection())
 		elseif action == "SelectSlot" and slot then
 			if slot <= capacity() then

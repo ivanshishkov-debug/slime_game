@@ -12,7 +12,7 @@ local Upgrades: { [string]: Types.UpgradeDef } = {
 	high_walls = { id = "high_walls", displayName = "High Walls", category = "Ranch", cost = 350, perCorral = true, description = "Grumpy Mellows can no longer escape" },
 
 	stamina_plus = { id = "stamina_plus", displayName = "Stamina+", category = "Gear", cost = 300, perCorral = false, description = "Sprint 50% longer" },
-	puffer_pack = { id = "puffer_pack", displayName = "Puffer Pack", category = "Gear", cost = 800, perCorral = false, description = "Hold jump in the air to glide" },
+	puffer_pack = { id = "puffer_pack", displayName = "Puffer Pack", category = "Gear", cost = 800, perCorral = false, description = "Press jump again in the air and hold it to glide" },
 	-- Сумка для слаймов за Sparks (PROMPT 06): бесплатный путь 24 → 32 места. Gamepasses дают сверху (Config/Store).
 	bag_stitch_1 = { id = "bag_stitch_1", displayName = "Bag Stitching", category = "Bag", cost = 2000, perCorral = false, bagSlots = 4, description = "Slime bag +4 slots (24 → 28)" },
 	bag_stitch_2 = { id = "bag_stitch_2", displayName = "Bag Stitching II", category = "Bag", cost = 6000, perCorral = false, bagSlots = 4, description = "Slime bag +4 more slots (28 → 32)", requires = { upgrades = { "bag_stitch_1" } } },

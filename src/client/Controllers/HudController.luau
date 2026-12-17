@@ -850,7 +850,7 @@ local function build()
 			Size = UDim2.new(1, 0, 0, 20),
 			TextXAlignment = Enum.TextXAlignment.Left,
 		})
-		Theme.label(help, "Hold LMB — catch · F — attack\nRMB / G — release / throw\n1–8 — food slots · Q — slime bag\nTab — inventory · Shift — sprint\nCtrl — free cursor · M — menu\nE — use · Space in air — glide", 13, {
+		Theme.label(help, "Hold LMB — catch · F — attack\nG — release / throw · RMB — camera\n1–8 — slots · Q — bag · Wheel — zoom\nTab — inventory · Shift — sprint\nCtrl — aim camera · M — menu\nE — use · Space twice — glide", 13, {
 			Position = UDim2.fromOffset(0, 22),
 			Size = UDim2.new(1, 0, 1, -22),
 			TextColor3 = C.muted,

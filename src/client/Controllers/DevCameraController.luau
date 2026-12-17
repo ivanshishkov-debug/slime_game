@@ -118,6 +118,144 @@ function DevCameraController.Start(_self)
 		end
 	end)
 
+	-- jumpwatch: время в воздухе каждого настоящего прыжка, зум и угол камеры раз в 2 с (проверка ввода).
+	player:GetAttributeChangedSignal("DevJumpWatch"):Connect(function()
+		local started = os.clock()
+		local wheel = UserInputService.InputChanged:Connect(function(input, processed)
+			if input.UserInputType == Enum.UserInputType.MouseWheel then
+				print(`[JumpWatch] wheel {input.Position.Z} processed={processed}`)
+			end
+		end)
+		local right = UserInputService.InputBegan:Connect(function(input, processed)
+			if input.UserInputType == Enum.UserInputType.MouseButton2 then
+				print(`[JumpWatch] right button processed={processed}`)
+			end
+		end)
+		task.delay(60, function()
+			wheel:Disconnect()
+			right:Disconnect()
+		end)
+		local airSince: number? = nil
+		local top, from, lastPrint = 0, 0, 0
+		while os.clock() - started < 120 do
+			local dt = RunService.Heartbeat:Wait()
+			local character = player.Character
+			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if humanoid and root then
+				local air = humanoid.FloorMaterial == Enum.Material.Air
+				if air and airSince == nil then
+					airSince, from, top = os.clock(), root.Position.Y, root.Position.Y
+				elseif air then
+					top = math.max(top, root.Position.Y)
+				elseif airSince then
+					print(string.format("[JumpWatch] air %.2fs height %.1f", os.clock() - airSince, top - from))
+					airSince = nil
+				end
+				lastPrint += dt
+				if lastPrint > 1 then
+					lastPrint = 0
+					local _, yaw = camera.CFrame:ToOrientation()
+					local aimed = (require(script.Parent:WaitForChild("AimController")) :: any):GetTarget()
+					local suction = (require(script.Parent:WaitForChild("WandController")) :: any):GetSuction()
+					local held = (require(script.Parent:WaitForChild("InputController")) :: any):IsHeld("Capture")
+					local at = UserInputService:GetMouseLocation()
+					print(`[JumpWatch] mouse={math.floor(at.X)},{math.floor(at.Y)} view={math.floor(camera.ViewportSize.X)}x{math.floor(camera.ViewportSize.Y)} held={held} target={if aimed then aimed.Name else "-"} active={suction.active} progress={suction.progress}`)
+					print(string.format("[JumpWatch] zoom %.1f yaw %.0f mouse %s", (camera.CFrame.Position - root.Position).Magnitude, math.deg(yaw), UserInputService.MouseBehavior.Name))
+				end
+			end
+		end
+	end)
+
+	-- aimcheck: выпустить слайма к «курсору», навести курсор на край его тела и поймать обратно.
+	player:GetAttributeChangedSignal("DevAim"):Connect(function()
+		local Aim = require(script.Parent:WaitForChild("AimController")) :: any
+		local Input = require(script.Parent:WaitForChild("InputController")) :: any
+		local Wand = require(script.Parent:WaitForChild("WandController")) :: any
+		local Data = require(script.Parent:WaitForChild("DataController")) :: any
+		local CollectionService = game:GetService("CollectionService")
+		local root = (player.Character :: Model):WaitForChild("HumanoidRootPart") :: BasePart
+		for _, side in { 0.5, 0.65, 0.35, 0.75, 0.25 } do
+			local known = {}
+			for _, item in CollectionService:GetTagged("WandTarget") do
+				known[item] = true
+			end
+			local bag = #Data:Get().slimeBag
+			local point = camera.ViewportSize * Vector2.new(side, 0.6)
+			player:SetAttribute("DevMouse", point)
+			Wand:SetActiveSlot(101)
+			task.wait(0.3)
+			Input:DevHold("Release", true)
+			task.wait(0.1)
+			Input:DevHold("Release", false)
+			task.wait(2.5)
+			local best: PVInstance?, near = nil, 40
+			for _, item in CollectionService:GetTagged("WandTarget") do
+				if not known[item] and item:IsA("Model") and item:GetAttribute("SpeciesId") and item:GetAttribute("State") ~= "Penned" then
+					local d = (item:GetPivot().Position - root.Position).Magnitude
+					if d < near then
+						best, near = item, d
+					end
+				end
+			end
+			if best == nil then
+				print("[AimCheck] no slime nearby")
+				continue
+			end
+			local thrown = camera:WorldToViewportPoint(best:GetPivot().Position)
+			print(string.format("[AimCheck] cursor x %.0f, slime landed x %.0f, bag %d -> %d", point.X, thrown.X, bag, #Data:Get().slimeBag))
+			local hits, frames = 0, 0
+			Input:DevHold("Capture", true)
+			local started = os.clock()
+			while os.clock() - started < 4 and best:IsDescendantOf(workspace) do
+				local at = camera:WorldToViewportPoint(best:GetPivot().Position + camera.CFrame.RightVector * 1.1) -- не центр, а бок
+				player:SetAttribute("DevMouse", Vector2.new(at.X, at.Y))
+				frames += 1
+				hits += if Aim:GetTarget() == best then 1 else 0
+				RunService.Heartbeat:Wait()
+			end
+			local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+			local to = (best:GetPivot().Position - root.Position) * Vector3.new(1, 0, 1)
+			print(string.format("[AimCheck] on target %d%% of frames, facing off by %.0f deg, held %s", hits / math.max(frames, 1) * 100, math.deg(look.Unit:Angle(to.Unit)), tostring(Input:IsHeld("Capture"))))
+			Input:DevHold("Capture", false)
+			task.wait(1)
+			print(`[AimCheck] caught back in {string.format("%.1f", os.clock() - started - 1)}s: bag={#Data:Get().slimeBag}`)
+		end
+		player:SetAttribute("DevMouse", nil)
+		print("[AimCheck] done")
+	end)
+
+	-- jumpcheck: высота и время прыжка — обычного, с поворотом к прицелу и «как раньше» (CFrame каждый кадр).
+	player:GetAttributeChangedSignal("DevJump"):Connect(function()
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if humanoid == nil or root == nil then
+			return
+		end
+		local Aim = require(script.Parent:WaitForChild("AimController")) :: any
+		for _, kind in { "plain", "facing", "old", "plain" } do
+			task.wait(1)
+			if kind == "facing" then
+				Aim:FaceAim(2)
+			elseif kind == "old" then
+				RunService:BindToRenderStep("SlimeWorld_OldTurn", Enum.RenderPriority.Camera.Value + 1, function()
+					local look = camera.CFrame.LookVector * Vector3.new(1, 0, 1)
+					root.CFrame = CFrame.lookAt(root.Position, root.Position + look)
+				end)
+			end
+			local from, top, started = root.Position.Y, root.Position.Y, os.clock()
+			humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+			task.wait(0.15)
+			while humanoid.FloorMaterial == Enum.Material.Air and os.clock() - started < 4 do
+				top = math.max(top, root.Position.Y)
+				RunService.Heartbeat:Wait()
+			end
+			RunService:UnbindFromRenderStep("SlimeWorld_OldTurn")
+			print(string.format("[JumpCheck] %s: height %.2f, air %.2fs (JumpHeight %.1f, JumpPower %.0f, gravity %.0f)", kind, top - from, os.clock() - started, humanoid.JumpHeight, humanoid.JumpPower, workspace.Gravity))
+		end
+	end)
+
 	-- Снимки для страницы игры: без интерфейса, меток и имён (dev-команда photo on|off).
 	player:GetAttributeChangedSignal("DevPhoto"):Connect(function()
 		local on = player:GetAttribute("DevPhoto") == true

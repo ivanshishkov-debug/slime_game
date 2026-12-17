@@ -174,7 +174,7 @@ local function render()
 	if shown == 0 then
 		Widgets.empty(grid, if category == "Ranch" then "No Mellows on your ranch yet." else "Your vacuum tank is empty. Catch Mellows or pick up food!")
 	end
-	info.Text = `Tank {used} / {#data.bubbles}   ·   click an item to make it active (RMB releases it)`
+	info.Text = `Tank {used} / {#data.bubbles}   ·   click an item to make it active (G releases it)`
 end
 
 local function build()

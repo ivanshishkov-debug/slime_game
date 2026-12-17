@@ -17,6 +17,15 @@ export type NewsItem = {
 
 local News: { NewsItem } = {
 	{
+		id = 9,
+		date = "2026-12-17",
+		category = "Update",
+		title = "A freer camera",
+		summary = "Right mouse turns the camera, the wheel zooms, jumps feel right again.",
+		body = "On a computer the mouse is free now. Point at a Mellow and hold the left button to catch it.\n\nHold the right button to turn the camera and use the wheel to zoom. Pick slots with the keys 1 to 8, release with G.\n\nPrefer the old view over the shoulder? Press Ctrl.\n\nJumps are back to normal. To glide with the Puffer Pack, press jump a second time in the air and hold it.",
+		banner = { kind = "creature", id = "hopskip" },
+	},
+	{
 		id = 8,
 		date = "2026-12-17",
 		category = "Update",

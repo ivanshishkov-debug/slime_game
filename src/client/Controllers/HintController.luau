@@ -30,7 +30,7 @@ local CORRAL_RADIUS = 30
 
 type Device = "Mouse" | "Gamepad" | "Touch"
 local BUTTONS: { [Device]: { capture: string, release: string, bag: string } } = {
-	Mouse = { capture = "LMB", release = "RMB", bag = "Q" },
+	Mouse = { capture = "LMB", release = "G", bag = "Q" },
 	Gamepad = { capture = "R2", release = "L2", bag = "D-pad up" },
 	Touch = { capture = "the green button", release = "the purple button", bag = "Tap the slime slot" },
 }
