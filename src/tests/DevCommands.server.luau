@@ -454,7 +454,7 @@ local COMMANDS: { [string]: (player: Player, arg: string?) -> boolean } = {
 				end
 				print(`[CodeCheck] {label}: ok={result.ok} {result.reason or ""} {table.concat(texts, ", ")} | marked={DataService:Get(player).redeemedCodes[string.upper(code)] == true}`)
 			end
-			try("community not set", nil, "WELCOME")
+			try("community not set", nil, "SLIMEWORLD")
 			try("not a member", "no", "WELCOME")
 			try("roblox down", "error", "WELCOME")
 			try("member", "yes", "welcome")

@@ -80,7 +80,7 @@ local function grant(player: Player, rewards: { any }): { { kind: string, text: 
 				if player.Character then
 					player.Character:SetAttribute("Bubbles", Bubbles.encode(bubbles))
 				end
-				table.insert(given, { kind = "food", text = if placed > 0 then `{placed} × {Items[reward.id].displayName}` else "Tank is full: the food did not fit" })
+				table.insert(given, { kind = "food", id = reward.id, text = if placed > 0 then `{placed} × {Items[reward.id].displayName}` else "Tank is full: the food did not fit" })
 			end
 		end
 	end
@@ -96,7 +96,6 @@ local wrong: { [Player]: { count: number, lockedUntil: number } } = {}
 local MEMBER_REASON = {
 	guest = "Join our community first, then try again",
 	error = "Roblox did not answer. Please try again in a moment",
-	unset = "Codes open together with our community. Soon!",
 }
 
 local function redeem(player: Player, input: string): any
@@ -109,7 +108,8 @@ local function redeem(player: Player, input: string): any
 		return { ok = false, reason = "Data not loaded" }
 	end
 	local membership = CommunityService:Status(player)
-	if membership ~= "member" then
+	-- Сообщества ещё нет (unset) — условия вступления тоже нет: коды открыты всем.
+	if membership ~= "member" and membership ~= "unset" then
 		return { ok = false, reason = (MEMBER_REASON :: any)[membership], membership = membership }
 	end
 	-- Проверка сообщества ждала ответа Roblox: данные берём заново, дальше до отметки пауз нет.

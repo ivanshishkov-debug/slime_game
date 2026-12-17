@@ -20,7 +20,7 @@
 >
 > New here? Button the slime will show you around.
 >
-> Play on PC, phone, tablet or console. Join our community to redeem codes.
+> Play on PC, phone or tablet. Try the code WELCOME: Menu, Codes.
 >
 > Updates: check News in the main menu.
 

@@ -1,10 +1,11 @@
 --!strict
 --[[
 	CodesController — окно Redeem Code.
-	  1) карточка сообщества: статус, Join (окно вступления Roblox прямо в игре), Check again;
-	  2) поле кода и Redeem; 3) итог: награды картинками или причина отказа; 4) просьба оценить игру (без награды).
+	  0) первый раз за вход — просьба о лайке (askLike). Roblox не сообщает игре, кто поставил лайк, поэтому это
+	     просьба, а не проверка: поле открывается после любого ответа, награды за лайк нет;
+	  1) карточка сообщества — только когда оно создано (Config/Community.GROUP_ID): статус, Join, Check again;
+	  2) поле кода и Redeem; 3) итог: награды картинками или причина отказа.
 	Членство, код и награды проверяет только сервер (CommunityService, ProfileService). Здесь — показ ответа.
-	Лайк игры Roblox проверить не даёт, поэтому ничего не обещаем и коды от него не зависят.
 ]]
 
 local GroupService = game:GetService("GroupService")
@@ -17,6 +18,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local Community = require(Shared:WaitForChild("Config"):WaitForChild("Community"))
 
 local UI = script.Parent.Parent:WaitForChild("UI")
+local Icons = require(UI:WaitForChild("Icons"))
 local Theme = require(UI:WaitForChild("Theme"))
 local Widgets = require(UI:WaitForChild("Widgets"))
 local AudioManager = require(script.Parent.Parent:WaitForChild("Audio"):WaitForChild("AudioManager"))
@@ -40,6 +42,8 @@ local card: Frame
 local cardStroke: UIStroke
 local cardText: TextLabel
 local join: TextButton
+local likePanel: Frame
+local likeAsked = false
 local busy = false
 local membership = "unknown"
 
@@ -50,7 +54,7 @@ local CARD = {
 	again = { text = "Joined already? Roblox may need a minute to notice.", button = "Check again", color = C.yellow },
 	pending = { text = "Your join request is waiting for approval.", button = "Check again", color = C.yellow },
 	error = { text = "Roblox did not answer. Try once more.", button = "Check again", color = C.red },
-	unset = { text = "Our community is not open yet. Codes will start working together with it.", button = nil, color = C.gray },
+	unset = { text = "Codes are our thank-you to everyone who plays. New ones come with updates.", button = nil, color = C.green },
 }
 
 local function renderCard(state: string)
@@ -151,7 +155,7 @@ local function redeem()
 	busy = false
 	Theme.setButton(submit, "Redeem", C.green)
 	if type(result) == "table" and result.ok then
-		renderCard("member")
+		renderCard(if Community.GROUP_ID > 0 then "member" else "unset")
 		setStatus("Redeemed! It is already yours:", C.green)
 		showRewards(result.rewards or {})
 		AudioManager.sting("code_ok")
@@ -188,7 +192,7 @@ local function build()
 	local art = Theme.itemIcon(card, "guide_button", C.yellow, 58)
 	art.AnchorPoint = Vector2.new(0, 0.5)
 	art.Position = UDim2.new(0, 8, 0.5, 0)
-	Theme.label(card, `{Community.NAME} community`, 17, { FontFace = Theme.FONT_HEAVY, Position = UDim2.fromOffset(74, 8), Size = UDim2.new(1, -220, 0, 22), TextXAlignment = Enum.TextXAlignment.Left })
+	Theme.label(card, if Community.GROUP_ID > 0 then `{Community.NAME} community` else "A gift from Button", 17, { FontFace = Theme.FONT_HEAVY, Position = UDim2.fromOffset(74, 8), Size = UDim2.new(1, -220, 0, 22), TextXAlignment = Enum.TextXAlignment.Left })
 	cardText = Theme.label(card, "", 15, { Position = UDim2.fromOffset(74, 30), Size = UDim2.new(1, -220, 0, 38), TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextColor3 = C.muted })
 	join = Theme.button(card, "Join", C.green, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(124, 42), Visible = false })
 	join.Activated:Connect(onJoin)
@@ -251,6 +255,54 @@ local function build()
 		-- Открыть страницу игры из самой игры Roblox не позволяет: говорим, где кнопка.
 		rateText.Text = "Press the thumbs-up on our game page after you play. No reward, just our thanks!"
 	end)
+
+	-- 0. Просьба о лайке поверх окна.
+	likePanel = Instance.new("Frame")
+	likePanel.Name = "Like"
+	likePanel.BackgroundColor3 = C.panel
+	likePanel.BorderSizePixel = 0
+	likePanel.Position = UDim2.fromOffset(-8, -8)
+	likePanel.Size = UDim2.new(1, 16, 1, 16)
+	likePanel.ZIndex = 30
+	likePanel.Active = true
+	likePanel.Visible = false
+	Theme.corner(likePanel, 14)
+	local thumb = Instance.new("Frame")
+	thumb.Name = "Thumb"
+	thumb.BackgroundTransparency = 1
+	thumb.AnchorPoint = Vector2.new(0.5, 0)
+	thumb.Position = UDim2.new(0.5, 0, 0, 6)
+	thumb.Size = UDim2.fromOffset(104, 104)
+	thumb.ZIndex = 31
+	Icons.draw(thumb, "like")
+	thumb.Parent = likePanel
+	Theme.label(likePanel, "Enjoying SlimeWorld?", 26, { FontFace = Theme.FONT_HEAVY, Position = UDim2.fromOffset(0, 118), Size = UDim2.new(1, 0, 0, 32), ZIndex = 31 })
+	Theme.label(likePanel, "Give us a like! Press the thumbs-up on the game page. It helps other ranchers find us, and it keeps Button dancing.", 17, {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 154),
+		Size = UDim2.new(0.86, 0, 0, 66),
+		TextWrapped = true,
+		TextYAlignment = Enum.TextYAlignment.Top,
+		TextColor3 = C.muted,
+		ZIndex = 31,
+	})
+	local function answered(thanks: string?)
+		likeAsked = true
+		likePanel.Visible = false
+		if thanks then
+			setStatus(thanks, C.green)
+			AudioManager.play("guide_cheer")
+		end
+	end
+	local yes = Theme.button(likePanel, "I left a like!", C.green, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0.5, -6, 1, -14), Size = UDim2.fromOffset(190, 50), ZIndex = 32 })
+	yes.Activated:Connect(function()
+		answered("Thank you! Now, about those codes...")
+	end)
+	local later = Theme.button(likePanel, "Maybe later", C.panelDark, { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.5, 6, 1, -14), Size = UDim2.fromOffset(190, 50), ZIndex = 32 })
+	later.Activated:Connect(function()
+		answered(nil)
+	end)
+	likePanel.Parent = body
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 end
 
@@ -258,6 +310,7 @@ function CodesController.Open(_self)
 	status.Text = ""
 	boxStroke.Color = C.ink
 	clearRewards()
+	likePanel.Visible = not likeAsked
 	Widgets.openWindow(window)
 	AimController:PushCursorUnlock(UNLOCK_REASON)
 	if membership ~= "member" then
@@ -289,6 +342,8 @@ function CodesController.Start(_self)
 			CodesController:Open()
 			if type(code) == "string" and code ~= "open" then
 				task.wait(1.2)
+				likeAsked = true
+				likePanel.Visible = false
 				box.Text = code
 				redeem()
 			end
