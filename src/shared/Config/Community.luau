@@ -9,7 +9,7 @@ local GROUP_ID = 0
 
 return table.freeze({
 	GROUP_ID = GROUP_ID,
-	NAME = "Mellow Keepers",
+	NAME = "SlimeWorld Keepers",
 	URL = if GROUP_ID > 0 then `roblox.com/communities/{GROUP_ID}` else "",
 	PERKS = "Members can redeem codes and hear about updates first.",
 })

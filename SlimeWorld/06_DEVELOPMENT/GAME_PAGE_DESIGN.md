@@ -3,7 +3,7 @@
 Картинки: [[THUMBNAIL_DESIGN]]. Порядок действий: [[RELEASE_CHECKLIST]].
 
 ## Название
-Совет: **Mellow Keepers**. Короткое, про суть игры, в поиске Roblox свободно. В меню игры пока стоит *SlimeWorld*. Выбирает владелец. Меняется в одном месте: `MenuController`, логотип.
+**SlimeWorld** (решение владельца, 2026-12-17). Так же стоит в меню игры. Игры с точно таким именем в поиске Roblox не видно, но похожих про слизь много, поэтому узнавать нас будут по иконке и превью. Запасной вариант для поиска: *SlimeWorld: Catch & Ranch*.
 
 ## Description (EN)
 > Grab your vacuum, rancher. The Mellows are waiting!

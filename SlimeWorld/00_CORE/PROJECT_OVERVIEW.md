@@ -1,7 +1,7 @@
 # PROJECT OVERVIEW
 
 **Кодовое имя:** SlimeWorld
-**Рабочее название игры:** *Mellow Drift* (может быть изменено до релиза)
+**Название игры:** SlimeWorld (раньше рабочее: Mellow Drift)
 **Платформа:** Roblox (PC, Mobile, Console-ready)
 **Жанр:** Creature Collecting · Farming Sim · Exploration · Resource Management
 **Вдохновение:** ощущения от Slime Rancher 2 (исследование → поимка → ферма → экономика). Контент, названия, мир, существа и механики — оригинальные.

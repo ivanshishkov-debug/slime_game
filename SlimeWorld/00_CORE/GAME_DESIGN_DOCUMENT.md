@@ -1,4 +1,4 @@
-# GAME DESIGN DOCUMENT — Mellow Drift
+# GAME DESIGN DOCUMENT — SlimeWorld
 
 > Версия 0.1 (Pre-production, 2026-12-08). Детальные числа и таблицы — в профильных документах (ссылки в каждом разделе), здесь — дизайн-намерение.
 

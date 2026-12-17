@@ -1,6 +1,6 @@
 # COMMUNITY SETUP
 
-Проверено 2026-12-17: у аккаунта владельца сообществ нет. Имя **Mellow Keepers** не нашлось среди сообществ и игр в поиске Roblox. Рабочее имя *Mellow Drift* не советую: поиск выдаёт сплошь игры про дрифт машин.
+Проверено 2026-12-17: у аккаунта владельца сообществ нет. Имя `slimeworld` уже занято чужим сообществом (42 участника), поэтому наше называется **SlimeWorld Keepers**. Если сайт скажет, что и оно занято, взять другое и поменять `NAME` в `Config/Community.luau`.
 
 ## Что сделать владельцу
 1. [ ] roblox.com, Communities, Create. Создание платное: посмотри цену на странице. На счету сейчас 34 Robux.
@@ -12,7 +12,7 @@
 7. [ ] Решить, переносить ли саму игру в сообщество. Делать это до релиза: потом сложнее.
 
 ## Name
-Mellow Keepers
+SlimeWorld Keepers
 
 ## Description (EN)
 > The home of SlimeWorld, a cozy adventure about catching, raising and spoiling Mellows.
