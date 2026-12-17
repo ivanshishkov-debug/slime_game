@@ -32,7 +32,7 @@ type Device = "Mouse" | "Gamepad" | "Touch"
 local BUTTONS: { [Device]: { capture: string, release: string, bag: string } } = {
 	Mouse = { capture = "LMB", release = "RMB", bag = "Q" },
 	Gamepad = { capture = "R2", release = "L2", bag = "D-pad up" },
-	Touch = { capture = "Catch", release = "Release", bag = "Tap the slime slot" },
+	Touch = { capture = "the green button", release = "the purple button", bag = "Tap the slime slot" },
 }
 
 local HintController = {

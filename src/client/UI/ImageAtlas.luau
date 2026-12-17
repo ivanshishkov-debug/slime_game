@@ -69,6 +69,13 @@ for index, name in ITEMS3_ORDER do
 	cells[name] = { image = ITEMS3_IMAGE, x = (i % 4) * 128, y = (i // 4) * 128, size = 128 }
 end
 
+-- PROMPT 10: иконки тач-кнопок, 1024x512 (4x2 по 256), make_icons.py ATLAS4.
+local ACTIONS_IMAGE = "rbxassetid://72864889019768"
+for index, name in { "act_catch", "act_release", "act_drain", "act_sprint", "act_dash", "act_throw" } do
+	local i = index - 1
+	cells[name] = { image = ACTIONS_IMAGE, x = (i % 4) * 256, y = (i // 4) * 256, size = 256 }
+end
+
 -- Старые имена UI/Icons (материалы и пр.) → ячейки атласа.
 local ALIASES: { [string]: string } = {
 	ore = "glimmer_ore",

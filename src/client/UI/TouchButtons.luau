@@ -3,7 +3,7 @@
 	TouchButtons — экранные кнопки действий для телефона и планшета.
 
 	Встроенные кнопки ContextActionService не подошли: они ставятся по своей сетке, налезают на прыжок
-	и слоты, а подписи в них переносятся («Bubbl-e»). Здесь кнопки стоят дугой вокруг кнопки прыжка Roblox,
+	и слоты, а подписи в них переносятся («Bubbl-e»). На кнопке — нарисованная иконка (ImageAtlas act_*), без текста. Здесь кнопки стоят дугой вокруг кнопки прыжка Roblox,
 	где бы она ни была: положение считается от неё в долях её размера.
 
 	TouchButtons.build(onPress, onRelease) — один раз, из InputController
@@ -15,19 +15,20 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
+local ImageAtlas = require(script.Parent.ImageAtlas)
 local Theme = require(script.Parent.Theme)
 local C = Theme.COLORS
 
-type Def = { title: string, color: Color3, at: Vector2, size: number, hidden: boolean? }
+type Def = { art: string, title: string, color: Color3, at: Vector2, size: number, hidden: boolean? }
 
 -- at — смещение центра от центра прыжка, size — диаметр; всё в долях «единицы» (кнопка прыжка, но не больше MAX_UNIT).
 local DEFS: { [string]: Def } = {
-	Capture = { title = "Catch", color = C.green, at = Vector2.new(-1.05, -1.25), size = 1.1 },
-	Attack = { title = "Drain", color = Color3.fromHex("FF5C8A"), at = Vector2.new(0.15, -1.4), size = 1, hidden = true },
-	Release = { title = "Release", color = C.purple, at = Vector2.new(-2.15, -0.75), size = 0.85 },
-	Dash = { title = "Dash", color = C.blue, at = Vector2.new(-2.15, -0.75), size = 0.85, hidden = true },
-	Sprint = { title = "Sprint", color = C.yellow, at = Vector2.new(-2.2, -1.75), size = 0.8 },
-	Throw = { title = "Throw", color = C.yellow, at = Vector2.new(-3.15, -1.2), size = 0.85, hidden = true },
+	Capture = { art = "act_catch", title = "Catch", color = C.green, at = Vector2.new(-1.05, -1.25), size = 1.1 },
+	Attack = { art = "act_drain", title = "Drain", color = Color3.fromHex("FF5C8A"), at = Vector2.new(0.15, -1.4), size = 1, hidden = true },
+	Release = { art = "act_release", title = "Release", color = C.purple, at = Vector2.new(-2.15, -0.75), size = 0.85 },
+	Dash = { art = "act_dash", title = "Dash", color = C.blue, at = Vector2.new(-2.15, -0.75), size = 0.85, hidden = true },
+	Sprint = { art = "act_sprint", title = "Sprint", color = C.yellow, at = Vector2.new(-2.2, -1.75), size = 0.8 },
+	Throw = { art = "act_throw", title = "Throw", color = C.yellow, at = Vector2.new(-3.15, -1.2), size = 0.85, hidden = true },
 }
 local MAX_UNIT = 90
 local DEFAULT_JUMP = { x = 60, y = 55, size = 70 } -- если TouchGui ещё нет: отступы центра от правого нижнего угла
@@ -66,10 +67,6 @@ local function place()
 		local at = center - origin + def.at * unit
 		button.Position = UDim2.fromOffset(at.X, at.Y)
 		button.Size = UDim2.fromOffset(def.size * unit, def.size * unit)
-		local label = button:FindFirstChild("Title") :: TextLabel?
-		if label then
-			label.TextSize = math.floor(def.size * unit * 0.25)
-		end
 	end
 end
 
@@ -117,20 +114,20 @@ function TouchButtons.build(onPress: (string) -> (), onRelease: (string) -> ())
 		Theme.stroke(button, 3)
 		local scale = Instance.new("UIScale")
 		scale.Parent = button
-		local label = Instance.new("TextLabel")
-		label.Name = "Title"
-		label.BackgroundTransparency = 1
-		label.AnchorPoint = Vector2.new(0.5, 0.5)
-		label.Position = UDim2.fromScale(0.5, 0.5)
-		label.Size = UDim2.fromScale(0.86, 0.46)
-		label.FontFace = Theme.FONT_HEAVY
-		label.TextColor3 = C.white
-		label.Text = def.title
-		local outline = Instance.new("UIStroke")
-		outline.Thickness = 2
-		outline.Color = C.ink
-		outline.Parent = label
-		label.Parent = button
+		button:SetAttribute("Title", def.title) -- название действия: для чтения в Studio, на экране только иконка
+		-- Блик сверху: кнопка объёмная, как остальные.
+		local shade = Instance.new("UIGradient")
+		shade.Rotation = 90
+		shade.Color = ColorSequence.new(C.white, Color3.fromHex("DED8E8"))
+		shade.Parent = button
+		local art = Instance.new("Frame")
+		art.Name = "Art"
+		art.BackgroundTransparency = 1
+		art.AnchorPoint = Vector2.new(0.5, 0.5)
+		art.Position = UDim2.fromScale(0.5, 0.5)
+		art.Size = UDim2.fromScale(0.78, 0.78)
+		art.Parent = button
+		ImageAtlas.apply(art, def.art)
 		button.InputBegan:Connect(function(input)
 			if input.UserInputType ~= Enum.UserInputType.Touch and input.UserInputType ~= Enum.UserInputType.MouseButton1 then
 				return

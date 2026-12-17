@@ -948,6 +948,81 @@ ATLAS3 = [
 ]
 
 
+# ---------- Touch buttons (ATLAS4, cells of 256 px): shapes are bold, they are shown at ~50 px ----------
+def nozzle(i, c="#8F6BFF"):
+    """Vacuum muzzle in the lower left corner, opening to the upper right."""
+    i.add('<g transform="rotate(45 64 64)">')
+    i.add(f'<rect x="50" y="98" width="28" height="30" rx="7" fill="{i.vol("#5B3FC4")}" stroke="{INK}" stroke-width="6"/>')
+    i.add(f'<path d="M51 102 L36 72 H92 L77 102 Z" fill="{i.vol(c)}" stroke="{INK}" stroke-width="6" stroke-linejoin="round"/>')
+    i.add(f'<rect x="30" y="60" width="68" height="16" rx="8" fill="{i.vol("#FFC93C")}" stroke="{INK}" stroke-width="6"/>')
+    i.add('<path d="M46 80 L54 96" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="5" stroke-linecap="round"/></g>')
+
+
+def blob(i, cx, cy, r, c, happy=True):
+    i.add(f'<path d="M{cx - r} {cy + r * 0.45} C{cx - r} {cy - r * 1.15} {cx + r} {cy - r * 1.15} {cx + r} {cy + r * 0.45} C{cx + r} {cy + r * 0.95} {cx - r} {cy + r * 0.95} {cx - r} {cy + r * 0.45} Z" fill="{i.vol(c)}" stroke="{INK}" stroke-width="6" stroke-linejoin="round"/>')
+    for s in (-1, 1):
+        i.add(f'<ellipse cx="{cx + s * r * 0.36}" cy="{cy + r * 0.08}" rx="{r * 0.15}" ry="{r * 0.24}" fill="{INK}"/>')
+        i.add(f'<circle cx="{cx + s * r * 0.36 - r * 0.04}" cy="{cy - r * 0.02}" r="{r * 0.07}" fill="#FFF"/>')
+    i.add(f'<path d="M{cx - r * 0.16} {cy + r * 0.42} Q{cx} {cy + r * 0.64} {cx + r * 0.16} {cy + r * 0.42}" stroke="{INK}" stroke-width="4" fill="none" stroke-linecap="round"/>')
+    i.add(f'<ellipse cx="{cx - r * 0.42}" cy="{cy - r * 0.42}" rx="{r * 0.2}" ry="{r * 0.11}" fill="#FFF" fill-opacity="0.75" transform="rotate(-32 {cx - r * 0.42} {cy - r * 0.42})"/>')
+
+
+def outlined(i, d, color, w=9):
+    i.add(f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="{w + 8}" stroke-linecap="round" stroke-linejoin="round"/>')
+    i.add(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round"/>')
+
+
+@icon("act_catch")
+def _(i):
+    outlined(i, "M66 40 Q44 20 72 12", "#BFF6FF", 7)
+    outlined(i, "M90 64 Q112 84 118 54", "#BFF6FF", 7)
+    blob(i, 88, 38, 25, "#FF8FC7")
+    nozzle(i)
+
+
+@icon("act_release")
+def _(i):
+    nozzle(i)
+    blob(i, 70, 60, 22, "#7FD957")
+    outlined(i, "M86 42 L112 16 M92 14 H114 V36", "#FFFFFF", 9)
+
+
+@icon("act_drain")
+def _(i):
+    nozzle(i, "#FF6B9A")
+    i.add(f'<path d="M92 8 L60 48 H80 L70 78 L110 34 H88 L102 8 Z" fill="{i.grad("#FFF3A0", "#FFB020", "#FFD93C")}" stroke="{INK}" stroke-width="6" stroke-linejoin="round"/>')
+
+
+@icon("act_sprint")
+def _(i):
+    for y, x in ((52, 8), (72, 2), (92, 10)):
+        outlined(i, f"M{x + 4} {y} H{x + 24}", "#FFFFFF", 6)
+    i.add(f'<path d="M44 34 Q60 42 70 32 Q80 54 104 62 Q120 68 120 84 V92 H40 Q34 92 35 84 Z" fill="{i.vol("#FF6262")}" stroke="{INK}" stroke-width="6" stroke-linejoin="round"/>')
+    i.add(f'<path d="M34 90 H121 Q124 106 112 106 H44 Q32 106 34 90 Z" fill="{i.vol("#FFF6E5")}" stroke="{INK}" stroke-width="6" stroke-linejoin="round"/>')
+    i.add('<path d="M76 56 L66 64 M86 63 L77 72" stroke="#FFF" stroke-width="6" stroke-linecap="round"/>')
+    i.add(f'<path d="M52 62 Q26 60 18 30 Q34 40 42 36 Q38 26 34 16 Q62 26 64 56 Q60 64 52 62 Z" fill="{i.grad("#FFFFFF", "#CFE6FF")}" stroke="{INK}" stroke-width="6" stroke-linejoin="round"/>')
+
+
+@icon("act_dash")
+def _(i):
+    for d in ("M6 44 H40", "M14 66 H32", "M6 88 H40"):
+        outlined(i, d, "#E8FBFF", 7)
+    for x, c in ((40, "#8FE3FF"), (72, "#FFFFFF")):
+        i.add(f'<path d="M{x} 26 L{x + 34} 66 L{x} 106 L{x + 14} 106 Q{x + 18} 106 {x + 21} 102 L{x + 50} 66 L{x + 21} 30 Q{x + 18} 26 {x + 14} 26 Z" fill="{i.vol(c)}" stroke="{INK}" stroke-width="6" stroke-linejoin="round"/>')
+
+
+@icon("act_throw")
+def _(i):
+    outlined(i, "M14 108 Q18 50 62 40", "#FFFFFF", 7)
+    outlined(i, "M36 112 Q40 76 68 66", "#FFE49A", 6)
+    i.circle(84, 46, 32, i.radial("#FFE9A0", "#FF8A2A"), 6)
+    i.add('<path d="M66 34 Q74 22 88 22" stroke="#FFF" stroke-opacity="0.8" stroke-width="6" fill="none" stroke-linecap="round"/>')
+    i.add(f'<path d="{star_path(86, 50, 15)}" fill="#FFF6D0" stroke="{INK}" stroke-width="4" stroke-linejoin="round"/>')
+
+
+ATLAS4 = ["act_catch", "act_release", "act_drain", "act_sprint", "act_dash", "act_throw"]
+
+
 def main():
     os.makedirs(SVG_DIR, exist_ok=True)
     for name, fn in ICONS.items():
@@ -982,6 +1057,12 @@ def main():
         cells3.append(f'<img src="svg/{name}.svg" style="position:absolute;left:{x + 4}px;top:{y + 4}px;width:120px;height:120px">')
     with open(os.path.join(ROOT, "atlas3.html"), "w", encoding="utf-8") as f:
         f.write('<html><body style="margin:0;background:transparent;width:512px;height:512px;position:relative">' + "".join(cells3) + "</body></html>")
+    cells4 = []
+    for index, name in enumerate(ATLAS4):
+        x, y = (index % 4) * 256, (index // 4) * 256
+        cells4.append(f'<img src="svg/{name}.svg" style="position:absolute;left:{x + 8}px;top:{y + 8}px;width:240px;height:240px">')
+    with open(os.path.join(ROOT, "atlas4.html"), "w", encoding="utf-8") as f:
+        f.write('<html><body style="margin:0;background:transparent;width:1024px;height:512px;position:relative">' + "".join(cells4) + "</body></html>")
     print(f"{len(ICONS)} generated, atlas {len(ATLAS)} cells, atlas2 {len(ATLAS2)} cells")
 
 
