@@ -11,6 +11,7 @@
 ]]
 
 local Players = game:GetService("Players")
+local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
@@ -170,6 +171,9 @@ local function onSkinAction(player: Player, action: string, id: string?): any
 		giveTool(player)
 		return { ok = true }
 	elseif action == "open" then
+		if player:GetAttribute("CapsuleBlocked") ~= false then
+			return { ok = false, reason = "Skin Capsules are not available in your region. You can still find them in chests and achievements" }
+		end
 		if data.sparks < Capsule.COST then
 			return { ok = false, reason = "Not enough Sparks" }
 		end
@@ -200,6 +204,26 @@ local function onSkinAction(player: Player, action: string, id: string?): any
 		return { ok = true, skinId = skinId, duplicate = duplicate, refund = refund }
 	end
 	return { ok = false, reason = "Unknown action" }
+end
+
+-- Правила Roblox о платных случайных предметах: Sparks продаются за Robux, поэтому там, где это запрещено законом,
+-- капсулу купить нельзя (бесплатные капсулы из сундуков и наград остаются). Нет ответа — считаем, что нельзя.
+local function checkCapsulePolicy(player: Player)
+	local blocked = true
+	for attempt = 1, 3 do
+		local ok, info = pcall(function()
+			return PolicyService:GetPolicyInfoForPlayerAsync(player)
+		end)
+		if ok then
+			blocked = info.ArePaidRandomItemsRestricted ~= false
+			break
+		end
+		warn(`[SlimeWorld][Capsule] policy check failed ({attempt}/3): {info}`)
+		task.wait(2 * attempt)
+	end
+	if player.Parent then
+		player:SetAttribute("CapsuleBlocked", blocked)
+	end
 end
 
 local function onLoadoutAction(player: Player, action: string, index: number): any
@@ -245,6 +269,10 @@ local function onLoadoutAction(player: Player, action: string, index: number): a
 end
 
 function VacuumService.Start(_self)
+	Players.PlayerAdded:Connect(checkCapsulePolicy)
+	for _, player in Players:GetPlayers() do
+		task.spawn(checkCapsulePolicy, player)
+	end
 	local function watch(player: Player)
 		player.CharacterAdded:Connect(function(character)
 			task.spawn(onCharacter, player, character)

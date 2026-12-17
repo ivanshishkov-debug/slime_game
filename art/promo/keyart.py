@@ -1,7 +1,7 @@
 """Key art for the Roblox page, rendered from the game's own meshes (art/blender/*.fbx).
 
 blender -b --python art/promo/keyart.py -- <shot> <width> <height> <samples> <out.png>
-shots: hero (thumbnail 16:9), icon (1:1), community (1:1), cover (wide)
+shots: hero, winter, ranch (thumbnails 16:9), icon (1:1), community (1:1), cover (wide)
 Axes: X right, Y away from the camera, Z up. A slime is 1 unit wide, stands on z=0 and looks at -Y.
 """
 import math, os, random, sys
@@ -295,7 +295,7 @@ def ground_height(x, y):
     return h * min(1, max(0, (y + 9) / 8)) + max(0, y - 10) * 0.05
 
 
-def meadow():
+def meadow(grass=True, color="57B33C"):
     n, span = 150, 60
     verts = []
     for j in range(n + 1):
@@ -307,7 +307,9 @@ def meadow():
     me.from_pydata(verts, [], faces)
     for p in me.polygons:
         p.use_smooth = True
-    o = link(bpy.data.objects.new("ground", me), material=mat("57B33C"))
+    o = link(bpy.data.objects.new("ground", me), material=mat(color))
+    if not grass:
+        return o
     # травинки: пучки-лепестки, гуще у камеры
     blade = bpy.data.meshes.new("blade")
     vs, fs = [], []
@@ -565,6 +567,66 @@ if SHOT in ("hero", "cover"):
     lumi((-5.6, 0.4, ground_height(-5.6, 0.4)), 1.5, yaw=24, mood="laugh")
     sparkles(stream(mouth, far, 0.5), (2.2, 1, 1.3), 34)
     camera((0, -13.2, 2.5), (0, 0, 2.75) if SHOT == "hero" else (0, 0, 2.5), 35 if SHOT == "hero" else 24, 10, 5.6)
+elif SHOT == "winter":
+    meadow(False, "E9F3FF")
+    sky("0B1140", "2A2C86", "6C6FD0", 0.75)
+    sun((48, 18, -30), "B9CCFF", 2.0)
+    area((-8, -8, 7), (0, 0, 1.5), 7, "A9C6FF", 520)
+    area((6, 8, 6), (0, 0, 2), 6, "63F5D0", 900)
+    for m in ((-14, 44, 16, 15, 2), (3, 52, 18, 18, 5), (20, 46, 16, 14, 8)):
+        mountain(m[0], m[1], m[2], m[3], "4A4FA0", "E6EEFF", m[4])
+    aurora(44, 12)
+    for _ in range(90):
+        a = (random.uniform(-34, 34), 58, random.uniform(9, 34))
+        ball(None, a, (0.13,) * 3, mat("FFFFFF", "glow", 5))
+    for x, y, k in ((-9, 12, 2.3), (-12.5, 16, 2.8), (-6.8, 19, 2), (9.5, 13, 2.4), (13, 17, 2.8), (7.2, 20, 2), (-15, 22, 2.6), (16, 23, 2.7)):
+        pine(x, y, k)
+    for x, y, k, r in ((-5.2, 1.5, 2.2, 0.2), (5.6, 2.2, 2.7, 1.4), (-7.4, 6, 2.6, 2.2), (7.8, 7, 2.3, 0.6), (6.6, -1.6, 1.2, 2)):
+        use("icecluster", None, (x, y, ground_height(x, y) + k * 0.45), (0.87 * k, 0.84 * k, k), mat("7FDCFF", "glow", 0.5), (0, 0, r))
+    # Hoarhorn: огромный, гордый, сонный, с короной рогов
+    h = root((0.5, 5.2, -0.1), 5.6, yaw=0)
+    use("body", h, (0, 0, CZ), (1.1, 1, H), mat("5E86D8", "jelly"))
+    for sd in (-1, 1):
+        dx, dy, dz = (v * 0.8 for v in ASPECT["antler"])
+        use("antler", h, (sd * (0.14 + dx * 0.44), 0.05, 0.8 + dz * 0.4), (dx, dy, dz), mat("BFF4FF", "glow", 0.9), (0, 0, 0 if sd > 0 else math.pi))
+        ball(h, (sd * 0.18, front(sd * 0.18, 0.5) + 0.0, 0.5), (0.17, 0.1, 0.19), mat("1B2450", "gloss"))
+        ball(h, (sd * 0.18 - 0.03, front(sd * 0.18, 0.5) - 0.045, 0.53), (0.055, 0.03, 0.055), mat("FFFFFF", "glow", 1.5))
+        ball(h, (sd * 0.18, front(sd * 0.18, 0.55) - 0.012, 0.565), (0.21, 0.09, 0.09), mat("4A6DC0"), (0, math.radians(sd * -10), 0))
+        ball(h, (sd * 0.15, front(0.1, 0.31) - 0.01, 0.31), (0.36, 0.14, 0.17), mat("F2F8FF"), (0, math.radians(sd * 14), 0))
+    ball(h, (0, front(0, 0.37) - 0.045, 0.385), (0.13, 0.09, 0.09), mat("2B3A7A", "gloss"))
+    for i in range(16):
+        a = i / 16 * math.tau
+        ball(h, (math.cos(a) * 0.5, math.sin(a) * 0.48, 0.14), (0.26, 0.26, 0.2), mat("F2F8FF"))
+    button((-3.6, -3.1, ground_height(-3.6, -3.1) - 0.05), 1.75, yaw=24, mood="joy", look=1)
+    frostfawn((3.1, -2.4, ground_height(3.1, -2.4) - 0.05), 1.45, yaw=-22, mood="laugh")
+    globelin((4.9, -0.6, ground_height(4.9, -0.6) + 0.35), 1.15, yaw=-18)
+    slime("DCEBFF", (-1.35, -3.2, ground_height(-1.35, -3.2) - 0.05), 1.15, yaw=8, mood="laugh")
+    for _ in range(260):
+        x, y = random.uniform(-9, 9), random.uniform(-9, 12)
+        ball(None, (x, y, random.uniform(0.2, 8)), (random.uniform(0.03, 0.07),) * 3, mat("FFFFFF", "glow", 1.2))
+    camera((0, -13.6, 2.2), (0, 0, 2.62), 34, 11, 6)
+elif SHOT == "ranch":
+    world()
+    wood, rail = mat("9A6238"), mat("B87845")
+    for i in range(-5, 6):
+        x = i * 1.5
+        z = ground_height(x, 4.5)
+        tube([(x, 4.5, z - 0.2), (x, 4.5, z + 0.7), (x, 4.5, z + 1.45)], 0.11, wood)
+        if i < 5:
+            x2 = x + 1.5
+            for hgt in (0.55, 1.1):
+                tube([(x - 0.1, 4.4, z + hgt), ((x + x2) / 2, 4.4, z + hgt + 0.03), (x2 + 0.1, 4.4, ground_height(x2, 4.5) + hgt)], 0.075, rail)
+    # рюкзаки-витрина не нужны: главное — довольные слаймы и их добыча
+    mossbun((-3.4, -1.9, ground_height(-3.4, -1.9) - 0.04), 1.9, yaw=18, mood="laugh")
+    petalpuff((-1.0, -0.4, ground_height(-1, -0.4) + 0.55), 1.75, yaw=8, roll=-8, mood="joy")
+    lumi((1.35, -1.4, ground_height(1.35, -1.4) - 0.04), 1.6, yaw=-10, mood="joy")
+    magma((3.05, 0.7, ground_height(3.05, 0.7) - 0.04), 1.6, yaw=-16, mood="laugh")
+    button((4.55, -1.9, ground_height(4.55, -1.9) - 0.04), 1.55, yaw=-28, mood="wink")
+    globelin((-5.4, 1.3, ground_height(-5.4, 1.3) + 0.35), 1.45, yaw=22)
+    for x, y, c, k in ((-2.1, -4.6, "8FE36A", 0.5), (-0.5, -4.2, "FF9CC6", 0.6), (0.6, -5.0, "B79BFF", 0.5), (2.4, -4.4, "FFB04A", 0.55), (-3.4, -4.9, "7FDCFF", 0.45)):
+        use("crystal", None, (x, y, ground_height(x, y) + k * 0.62), (k * 0.62, k * 0.62, k), mat(c, "glow", 0.7), (0.2, 0.15, x))
+    sparkles((0, -2.5, 1.6), (3, 1.4, 0.8), 30)
+    camera((0, -13.2, 2.7), (0, 0, 1.75), 37, 11, 5.6)
 elif SHOT in ("icon", "community"):
     sky("1A6FE8", "4FB8FF", "BFEFFF", 0.9) if SHOT == "icon" else sky("3B2BA8", "5B43D6", "8A5CF0", 0.9)
     sun((50, 14, -32), "FFE7BD", 4.0)

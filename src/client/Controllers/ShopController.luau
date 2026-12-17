@@ -27,6 +27,7 @@ local BackpackSkins = require(Config:WaitForChild("BackpackSkins"))
 local Rarity = require(Config:WaitForChild("Rarity"))
 local VacuumModels = require(Shared:WaitForChild("Visual"):WaitForChild("VacuumModels"))
 local Showcase = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Showcase"))
+local CapsuleOdds = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("CapsuleOdds"))
 
 local Theme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Theme"))
 local ImageAtlas = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("ImageAtlas"))
@@ -541,8 +542,15 @@ local function capsuleCard(data: any, wide: boolean?)
 			y += 17
 		end
 	end
-	local can = data.sparks >= Capsule.COST
-	local button = Theme.button(card, `Open · {Capsule.COST}`, if can then C.yellow else C.gray, {
+	local details = Theme.button(card, "Details", C.purple, {
+		AnchorPoint = Vector2.new(1, 1),
+		Position = if wide then UDim2.new(1, -190, 1, -56) else UDim2.new(1, -8, 1, -54),
+		Size = if wide then UDim2.fromOffset(120, 34) else UDim2.fromOffset(74, 28),
+	})
+	details.Activated:Connect(CapsuleOdds.open)
+	local blocked = game:GetService("Players").LocalPlayer:GetAttribute("CapsuleBlocked") ~= false
+	local can = data.sparks >= Capsule.COST and not blocked
+	local button = Theme.button(card, if blocked then "Not available in your region" else `Open · {Capsule.COST}`, if can then C.yellow else C.gray, {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -8),
 		Size = UDim2.new(1, -16, 0, 38),
@@ -1000,6 +1008,7 @@ function ShopController.Open(_self, tab: string?)
 end
 
 function ShopController.Close(_self)
+	CapsuleOdds.close()
 	if not window.Visible then
 		return
 	end
@@ -1026,6 +1035,10 @@ function ShopController.Start(_self)
 	if game:GetService("RunService"):IsStudio() then
 		player:GetAttributeChangedSignal("DevOpenShop"):Connect(function()
 			local tab = player:GetAttribute("DevOpenShop")
+			if tab == "Odds" then
+				CapsuleOdds.open()
+				return
+			end
 			if type(tab) == "string" and tab ~= "" then
 				ShopController:Open(tab)
 			else

@@ -122,6 +122,7 @@ function DevCameraController.Start(_self)
 	player:GetAttributeChangedSignal("DevPhoto"):Connect(function()
 		local on = player:GetAttribute("DevPhoto") == true
 		game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.All, not on)
+		game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false) -- свой инвентарь в HUD
 		if on then
 			task.spawn(function()
 				while player:GetAttribute("DevPhoto") == true do
@@ -129,6 +130,7 @@ function DevCameraController.Start(_self)
 						for _, item in root:GetDescendants() do
 							if item:IsA("LayerCollector") and item.Enabled then
 								item.Enabled = false
+								item:SetAttribute("PhotoHidden", true)
 							end
 						end
 					end
@@ -138,8 +140,10 @@ function DevCameraController.Start(_self)
 		else
 			for _, root in { player:WaitForChild("PlayerGui") :: Instance, workspace } do
 				for _, item in root:GetDescendants() do
-					if item:IsA("LayerCollector") then
-						item.Enabled = true
+					if item:GetAttribute("PhotoHidden") then
+						item:SetAttribute("PhotoHidden", nil)
+						local layer = item :: LayerCollector
+						layer.Enabled = true
 					end
 				end
 			end

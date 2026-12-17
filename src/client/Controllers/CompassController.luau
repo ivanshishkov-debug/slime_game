@@ -315,6 +315,7 @@ function CompassController.Start(_self)
 			and ClientSettings.get("compass") ~= false
 			and player:GetAttribute("MenuOpen") ~= true
 			and player:GetAttribute("InCombat") ~= true
+			and player:GetAttribute("DevPhoto") ~= true
 		if gui.Enabled ~= on then
 			gui.Enabled = on
 		end

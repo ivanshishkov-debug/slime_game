@@ -17,6 +17,15 @@ export type NewsItem = {
 
 local News: { NewsItem } = {
 	{
+		id = 8,
+		date = "2026-12-17",
+		category = "Update",
+		title = "A compass, codes and a better tour",
+		summary = "Find your way, redeem codes and see every capsule chance.",
+		body = "There is a compass at the top of the screen now. It shows your goal, your ranch, the Market, the gates and the guardians nearby. Look at a mark to see how far it is.\n\nCodes live in the main menu. They are for members of our community, and joining is free.\n\nButton moved his tour to the top of the screen and learned to talk about Goals.\n\nPlaying on a phone? The action buttons have pictures now.\n\nOpen Details on the Skin Capsule to see the exact chance of every skin.",
+		banner = { kind = "creature", id = "mossbun" },
+	},
+	{
 		id = 7,
 		date = "2026-12-16",
 		category = "Update",

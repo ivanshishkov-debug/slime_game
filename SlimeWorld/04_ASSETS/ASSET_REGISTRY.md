@@ -61,3 +61,9 @@
 |---|---|---|
 | `art/icons/atlas3.*` | 85958525866787 | 11 иконок: предметы Everwinter, Auto-Collector, Backpacks, Button |
 | `art/blender/world_models.fbx` | 91299491363541 | 19 мешей, ID каждого в `Visual/MeshLibrary` |
+
+## PROMPT 10
+| Файл | Asset ID | Что |
+|---|---|---|
+| `art/icons/atlas4.png` | 72864889019768 | 6 иконок тач-кнопок, 4×2 по 256 |
+| `art/promo/*.png` | не загружены | страница игры, [[THUMBNAIL_DESIGN]] |

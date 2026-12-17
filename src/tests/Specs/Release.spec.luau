@@ -67,4 +67,20 @@ return function(t: any)
 	for _, boss in Bosses.list do
 		t.check(`boss {boss.id} has an area for the compass`, WorldAreas.byId[boss.area] ~= nil)
 	end
+
+	-- Окно шансов капсулы: все исходы, сумма 100 %, и выпадает только то, что показано.
+	local Capsule = require(Shared.Logic.Capsule)
+	local sum, shown = 0, {}
+	for _, entry in Capsule.list() do
+		sum += entry.percent
+		shown[entry.id] = true
+	end
+	t.check("capsule odds sum to 100", math.abs(sum - 100) < 1e-6, tostring(sum))
+	local unlisted = false
+	for i = 0, 60 do
+		for k = 0, 20 do
+			unlisted = unlisted or not shown[Capsule.roll(i / 60.001, k / 20.001)]
+		end
+	end
+	t.check("capsule gives only listed skins", not unlisted)
 end

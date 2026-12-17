@@ -1,9 +1,9 @@
 # TUTORIAL: слайм-гид Button (PROMPT 09)
 
-Button встречает новичка, идёт рядом и говорит в окне внизу экрана. Тексты и шаги лежат в `Config/Tutorial`. Чтобы изменить реплику, код трогать не нужно.
+Button встречает новичка, идёт рядом и говорит в окне вверху экрана. Тексты и шаги лежат в `Config/Tutorial`. Чтобы изменить реплику, код трогать не нужно.
 
 ## Шаги
-hello → move → vacuum → catch → bag → ranch → pen → drop → sell → upgrades → map → dex → rarity → solo → goodbye. Всего 15.
+hello → move → vacuum → catch → bag → ranch → pen → drop → sell → upgrades → map → dex → rarity → goals → solo → goodbye. Всего 16. У каждого есть `title` для окна.
 
 | Вид цели | Кто засчитывает |
 |---|---|

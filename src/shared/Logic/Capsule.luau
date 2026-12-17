@@ -65,4 +65,16 @@ function Capsule.odds(): { [string]: number }
 	return result
 end
 
+-- Точный шанс каждого скина в процентах, от частых к редким (окно UI/CapsuleOdds).
+function Capsule.list(): { { id: string, percent: number } }
+	local result = {}
+	local odds = Capsule.odds()
+	for _, rarity in Rarity.ORDER do
+		for _, id in byRarity[rarity] or {} do
+			table.insert(result, { id = id, percent = odds[rarity] / #byRarity[rarity] })
+		end
+	end
+	return result
+end
+
 return Capsule
